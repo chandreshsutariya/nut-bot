@@ -14,6 +14,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     currentDateEl.textContent = new Date().toLocaleDateString(undefined, options);
 
+    const includeInput = document.getElementById('include-filter');
+    const excludeInput = document.getElementById('exclude-filter');
+
+    // Debounce timer for filtering
+    let filterTimeout = null;
+
+    function handleFilterChange() {
+        if (filterTimeout) clearTimeout(filterTimeout);
+        filterTimeout = setTimeout(() => {
+            renderMenu(currentLoc);
+        }, 300);
+    }
+
+    includeInput.addEventListener('input', handleFilterChange);
+    excludeInput.addEventListener('input', handleFilterChange);
+
     // Fetch data from FastAPI backend
     async function fetchMenu() {
         try {
@@ -42,15 +58,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const locationMeals = menuData.locations[locationName];
         
+        const includeTerms = includeInput.value.toLowerCase().split(',').map(s => s.trim()).filter(s => s.length > 0);
+        const excludeTerms = excludeInput.value.toLowerCase().split(',').map(s => s.trim()).filter(s => s.length > 0);
+
         ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
             const categories = locationMeals[meal];
-            if (categories && Object.keys(categories).length > 0) {
+            if (!categories || Object.keys(categories).length === 0) return;
+            
+            // Build filtered categories
+            const filteredCategories = {};
+            let hasItemsInMeal = false;
+
+            for (const [catName, items] of Object.entries(categories)) {
+                const filteredItems = items.filter(item => {
+                    const ing = (item.ingredients || "").toLowerCase();
+                    const name = (item.name || "").toLowerCase();
+                    const textToSearch = name + " " + ing;
+                    
+                    // Exclude check
+                    if (excludeTerms.length > 0) {
+                        for (const term of excludeTerms) {
+                            if (textToSearch.includes(term)) {
+                                return false;
+                            }
+                        }
+                    }
+                    
+                    // Include check (requires ALL terms to be present)
+                    if (includeTerms.length > 0) {
+                        for (const term of includeTerms) {
+                            if (!textToSearch.includes(term)) {
+                                return false; 
+                            }
+                        }
+                    }
+                    
+                    return true;
+                });
+
+                if (filteredItems.length > 0) {
+                    filteredCategories[catName] = filteredItems;
+                    hasItemsInMeal = true;
+                }
+            }
+
+            if (hasItemsInMeal) {
                 const mealTemplate = document.getElementById('meal-template').content.cloneNode(true);
                 mealTemplate.querySelector('.meal-title').textContent = meal;
                 
                 const mealCategories = mealTemplate.querySelector('.meal-categories');
                 
-                for (const [catName, items] of Object.entries(categories)) {
+                for (const [catName, items] of Object.entries(filteredCategories)) {
                     const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
                     categoryTmpl.querySelector('.category-title').textContent = catName;
                     
@@ -91,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // If an entire location has no items that fit
         if (menuContainer.children.length === 0) {
-            menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No Swaminarayan friendly items found today for this location.</p>';
+            menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No items found matching your specific filters for this location.</p>';
         }
     }
 
