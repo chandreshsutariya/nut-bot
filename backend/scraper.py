@@ -104,28 +104,33 @@ def scrape_menus(date_str: str) -> Dict[str, Any]:
             
             location_result = {}
             for meal_name, pane_id in meals_data.items():
-                meal_items = []
+                categories = {}
+                current_category = "General"
+                
                 pane = soup.find("div", id=pane_id)
                 if pane:
-                    # Find all items inside the pane
-                    links = pane.find_all("a")
-                    for link in links:
-                        href = link.get("href", "")
-                        if "label.aspx?RecNumAndPort=" in href:
-                            item_name = link.text.strip()
-                            rec_num = href.split("RecNumAndPort=")[1]
+                    for tag in pane.find_all(['h6', 'h5', 'h4', 'h3', 'h2', 'a']):
+                        if tag.name.startswith('h'):
+                            current_category = tag.text.strip()
+                        elif tag.name == 'a' and "label.aspx?RecNumAndPort=" in tag.get("href", ""):
+                            item_name = tag.text.strip()
+                            rec_num = tag.get("href").split("RecNumAndPort=")[1]
                             
                             # Fetch details
                             details = get_item_details(rec_num)
                             
                             if details['is_swaminarayan']:
-                                meal_items.append({
+                                if current_category not in categories:
+                                    categories[current_category] = []
+                                categories[current_category].append({
                                     "name": item_name,
                                     "recNum": rec_num,
                                     "ingredients": details['ingredients']
                                 })
                 
-                location_result[meal_name] = meal_items
+                # Filter out empty categories
+                filtered_categories = {k: v for k, v in categories.items() if len(v) > 0}
+                location_result[meal_name] = filtered_categories
                 
             result["locations"][loc_name] = location_result
             

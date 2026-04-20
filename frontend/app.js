@@ -43,38 +43,47 @@ document.addEventListener('DOMContentLoaded', () => {
         const locationMeals = menuData.locations[locationName];
         
         ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
-            const items = locationMeals[meal];
-            if (items && items.length > 0) {
+            const categories = locationMeals[meal];
+            if (categories && Object.keys(categories).length > 0) {
                 const mealTemplate = document.getElementById('meal-template').content.cloneNode(true);
                 mealTemplate.querySelector('.meal-title').textContent = meal;
                 
-                const grid = mealTemplate.querySelector('.items-grid');
+                const mealCategories = mealTemplate.querySelector('.meal-categories');
                 
-                items.forEach(item => {
-                    const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
-                    itemTmpl.querySelector('.item-name').textContent = item.name;
+                for (const [catName, items] of Object.entries(categories)) {
+                    const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
+                    categoryTmpl.querySelector('.category-title').textContent = catName;
                     
-                    // Ingredients handling
-                    let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
-                    if (shortIng.length > 150) {
-                        shortIng = shortIng.substring(0, 150) + '...';
-                    }
-                    itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
+                    const grid = categoryTmpl.querySelector('.items-grid');
                     
-                    itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
-                    
-                    // Card click handler to toggle ingredients
-                    const card = itemTmpl.querySelector('.menu-item');
-                    const details = itemTmpl.querySelector('.item-details');
-                    card.addEventListener('click', (e) => {
-                        // Prevent opening details if clicked on link
-                        if (e.target.tagName !== 'A') {
-                            details.classList.toggle('hidden');
+                    items.forEach(item => {
+                        const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
+                        itemTmpl.querySelector('.item-name').textContent = item.name;
+                        
+                        // Ingredients handling
+                        let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
+                        if (shortIng.length > 150) {
+                            shortIng = shortIng.substring(0, 150) + '...';
                         }
+                        itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
+                        
+                        itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
+                        
+                        // Card click handler to toggle ingredients
+                        const card = itemTmpl.querySelector('.menu-item');
+                        const details = itemTmpl.querySelector('.item-details');
+                        card.addEventListener('click', (e) => {
+                            // Prevent opening details if clicked on link
+                            if (e.target.tagName !== 'A') {
+                                details.classList.toggle('hidden');
+                            }
+                        });
+                        
+                        grid.appendChild(itemTmpl);
                     });
                     
-                    grid.appendChild(itemTmpl);
-                });
+                    mealCategories.appendChild(categoryTmpl);
+                }
                 
                 menuContainer.appendChild(mealTemplate);
             }
