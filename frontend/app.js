@@ -1,0 +1,101 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const API_URL = "http://localhost:8000/api/menu";
+    
+    const loader = document.getElementById('loader');
+    const content = document.getElementById('content');
+    const menuContainer = document.getElementById('menu-container');
+    const tabs = document.querySelectorAll('.tab-btn');
+    const currentDateEl = document.getElementById('current-date');
+
+    let menuData = null;
+    let currentLoc = "South Campus";
+
+    // Format date beautifully
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    currentDateEl.textContent = new Date().toLocaleDateString(undefined, options);
+
+    // Fetch data from FastAPI backend
+    async function fetchMenu() {
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) throw new Error("Failed to fetch");
+            menuData = await response.json();
+            
+            loader.classList.add('hidden');
+            content.classList.remove('hidden');
+            
+            renderMenu(currentLoc);
+        } catch (error) {
+            console.error("Error fetching menu:", error);
+            loader.innerHTML = `<p style="color: #e53e3e;">Failed to load menus. Please ensure the backend server is running.</p>`;
+        }
+    }
+
+    // Render logic
+    function renderMenu(locationName) {
+        menuContainer.innerHTML = ''; // clear
+
+        if (!menuData || !menuData.locations[locationName]) {
+            menuContainer.innerHTML = '<p>No data available for this location today.</p>';
+            return;
+        }
+
+        const locationMeals = menuData.locations[locationName];
+        
+        ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
+            const items = locationMeals[meal];
+            if (items && items.length > 0) {
+                const mealTemplate = document.getElementById('meal-template').content.cloneNode(true);
+                mealTemplate.querySelector('.meal-title').textContent = meal;
+                
+                const grid = mealTemplate.querySelector('.items-grid');
+                
+                items.forEach(item => {
+                    const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
+                    itemTmpl.querySelector('.item-name').textContent = item.name;
+                    
+                    // Ingredients handling
+                    let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
+                    if (shortIng.length > 150) {
+                        shortIng = shortIng.substring(0, 150) + '...';
+                    }
+                    itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
+                    
+                    itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
+                    
+                    // Card click handler to toggle ingredients
+                    const card = itemTmpl.querySelector('.menu-item');
+                    const details = itemTmpl.querySelector('.item-details');
+                    card.addEventListener('click', (e) => {
+                        // Prevent opening details if clicked on link
+                        if (e.target.tagName !== 'A') {
+                            details.classList.toggle('hidden');
+                        }
+                    });
+                    
+                    grid.appendChild(itemTmpl);
+                });
+                
+                menuContainer.appendChild(mealTemplate);
+            }
+        });
+        
+        // If an entire location has no items that fit
+        if (menuContainer.children.length === 0) {
+            menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No Swaminarayan friendly items found today for this location.</p>';
+        }
+    }
+
+    // Tab events
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentLoc = tab.getAttribute('data-loc');
+            renderMenu(currentLoc);
+        });
+    });
+
+    // Run
+    fetchMenu();
+});

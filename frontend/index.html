@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UMD Personalized Diet Menu</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>Personalized Diet <span>UMD Menu</span></h1>
+            <p>Vegetarian • No Eggs • No Onion • No Garlic • No Asafoetida</p>
+        </header>
+
+        <div id="loader" class="loader">
+            <div class="spinner"></div>
+            <p>Fetching today's menus from UMD Dining... <br>(This may take a minute initially as we check ingredients for every item!)</p>
+        </div>
+
+        <main id="content" class="hidden">
+            <div class="tabs">
+                <button class="tab-btn active" data-loc="South Campus">South Campus</button>
+                <button class="tab-btn" data-loc="Yahentamitsi Dining Hall">Yahentamitsi</button>
+                <button class="tab-btn" data-loc="251 North">251 North</button>
+            </div>
+
+            <div class="date-header">
+                <h2 id="current-date">Today</h2>
+            </div>
+
+            <div id="menu-container">
+                <!-- Meal sections will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Template for Meals -->
+    <template id="meal-template">
+        <div class="meal-section">
+            <h3 class="meal-title"></h3>
+            <div class="items-grid"></div>
+        </div>
+    </template>
+
+    <!-- Template for Menu Items -->
+    <template id="item-template">
+        <div class="menu-item glass-card">
+            <h4 class="item-name"></h4>
+            <div class="item-details hidden">
+                <strong>Ingredients Preview:</strong>
+                <p class="ingredients-text"></p>
+                <a href="#" class="nutrition-link" target="_blank">View full details</a>
+            </div>
+        </div>
+    </template>
+
+    <script src="app.js"></script>
+</body>
+</html>
