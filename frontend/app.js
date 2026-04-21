@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const API_URL = "http://localhost:8000/api/menu";
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const API_URL = isLocal ? "http://localhost:8000/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
     
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
@@ -13,6 +14,80 @@ document.addEventListener('DOMContentLoaded', () => {
     // Format date beautifully
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     currentDateEl.textContent = new Date().toLocaleDateString(undefined, options);
+
+    // Meal Builder State and DOM
+    let currentMeal = JSON.parse(localStorage.getItem('nutbot_current_meal')) || [];
+    let savedMeals = JSON.parse(localStorage.getItem('nutbot_saved_meals')) || [];
+    let calorieGoal = parseInt(localStorage.getItem('nutbot_cal_goal')) || 2000;
+    let proteinGoal = parseInt(localStorage.getItem('nutbot_pro_goal')) || 150;
+    let carbsGoal = parseInt(localStorage.getItem('nutbot_car_goal')) || 250;
+    let fatGoal = parseInt(localStorage.getItem('nutbot_fat_goal')) || 70;
+    let isPinned = localStorage.getItem('nutbot_meal_pinned') === 'true';
+
+    const mealPanel = document.querySelector('.meal-builder-panel');
+    const pinBtn = document.getElementById('pin-meal-btn');
+    
+    // Macro Inputs
+    const goalInput = document.getElementById('calorie-goal');
+    const proInput = document.getElementById('protein-goal');
+    const carInput = document.getElementById('carbs-goal');
+    const fatInput = document.getElementById('fat-goal');
+
+    // Macro Progress
+    const calProgress = document.getElementById('calorie-progress');
+    const proProgress = document.getElementById('protein-progress');
+    const carProgress = document.getElementById('carbs-progress');
+    const fatProgress = document.getElementById('fat-progress');
+
+    const totCalEl = document.getElementById('tot-cal');
+    const totProEl = document.getElementById('tot-pro');
+    const totCarEl = document.getElementById('tot-car');
+    const totFatEl = document.getElementById('tot-fat');
+    
+    const mealCartItems = document.getElementById('meal-cart-items');
+    const saveMealBtn = document.getElementById('save-meal-btn');
+    const clearMealBtn = document.getElementById('clear-meal-btn');
+    
+    // Setup initial pin state
+    if (isPinned) {
+        mealPanel.classList.add('pinned');
+        pinBtn.classList.add('active');
+    }
+
+    pinBtn.addEventListener('click', () => {
+        isPinned = !isPinned;
+        localStorage.setItem('nutbot_meal_pinned', isPinned);
+        mealPanel.classList.toggle('pinned', isPinned);
+        pinBtn.classList.toggle('active', isPinned);
+    });
+
+    goalInput.value = calorieGoal;
+    goalInput.addEventListener('change', (e) => {
+        calorieGoal = parseInt(e.target.value) || 2000;
+        localStorage.setItem('nutbot_cal_goal', calorieGoal);
+        updateMealCartUI();
+    });
+
+    proInput.value = proteinGoal;
+    proInput.addEventListener('change', (e) => {
+        proteinGoal = parseInt(e.target.value) || 150;
+        localStorage.setItem('nutbot_pro_goal', proteinGoal);
+        updateMealCartUI();
+    });
+
+    carInput.value = carbsGoal;
+    carInput.addEventListener('change', (e) => {
+        carbsGoal = parseInt(e.target.value) || 250;
+        localStorage.setItem('nutbot_car_goal', carbsGoal);
+        updateMealCartUI();
+    });
+
+    fatInput.value = fatGoal;
+    fatInput.addEventListener('change', (e) => {
+        fatGoal = parseInt(e.target.value) || 70;
+        localStorage.setItem('nutbot_fat_goal', fatGoal);
+        updateMealCartUI();
+    });
 
     const includeInput = document.getElementById('include-filter');
     const excludeInput = document.getElementById('exclude-filter');
@@ -86,6 +161,188 @@ document.addEventListener('DOMContentLoaded', () => {
             renderMenu(currentLoc);
         }, 300);
     }
+
+    function updateMealCartUI() {
+        localStorage.setItem('nutbot_current_meal', JSON.stringify(currentMeal));
+        
+        // Calculate totals
+        let tCal = 0, tPro = 0, tCar = 0, tFat = 0;
+        currentMeal.forEach(i => {
+            tCal += (i.nutrition.calories || 0);
+            tPro += (i.nutrition.protein || 0);
+            tCar += (i.nutrition.carbs || 0);
+            tFat += (i.nutrition.fat || 0);
+        });
+
+        totCalEl.textContent = tCal.toFixed(1);
+        totProEl.textContent = tPro.toFixed(1);
+        totCarEl.textContent = tCar.toFixed(1);
+        totFatEl.textContent = tFat.toFixed(1);
+
+        // Progress bars
+        let cPerc = Math.min(100, Math.max(0, (tCal / calorieGoal) * 100));
+        calProgress.style.width = cPerc + "%";
+        if (tCal > calorieGoal) calProgress.classList.add("over-goal");
+        else calProgress.classList.remove("over-goal");
+
+        let pPerc = Math.min(100, Math.max(0, (tPro / proteinGoal) * 100));
+        proProgress.style.width = pPerc + "%";
+        if (tPro > proteinGoal) proProgress.classList.add("over-goal");
+        else proProgress.classList.remove("over-goal");
+
+        let carPerc = Math.min(100, Math.max(0, (tCar / carbsGoal) * 100));
+        carProgress.style.width = carPerc + "%";
+        if (tCar > carbsGoal) carProgress.classList.add("over-goal");
+        else carProgress.classList.remove("over-goal");
+
+        let fPerc = Math.min(100, Math.max(0, (tFat / fatGoal) * 100));
+        fatProgress.style.width = fPerc + "%";
+        if (tFat > fatGoal) fatProgress.classList.add("over-goal");
+        else fatProgress.classList.remove("over-goal");
+
+        const mealItemCountEl = document.getElementById('meal-item-count');
+        if (mealItemCountEl) mealItemCountEl.textContent = `(${currentMeal.length} items)`;
+
+        // Render Items
+        mealCartItems.innerHTML = '';
+        if (currentMeal.length === 0) {
+            mealCartItems.innerHTML = '<p class="empty-cart-msg">Your meal is empty. Add items from the menu below!</p>';
+            saveMealBtn.disabled = true;
+        } else {
+            saveMealBtn.disabled = false;
+            
+            // Group by meal
+            const grouped = {
+                "Breakfast": [],
+                "Lunch": [],
+                "Dinner": [],
+                "Other": []
+            };
+            currentMeal.forEach(item => {
+                const mp = item.mealPeriod || "Other";
+                if (!grouped[mp]) grouped[mp] = [];
+                grouped[mp].push(item);
+            });
+
+            for (const [mp, items] of Object.entries(grouped)) {
+                if (items.length > 0) {
+                    const header = document.createElement('div');
+                    header.innerHTML = `<h5 style="margin-top: 10px; margin-bottom: 5px; color: var(--text-main); font-size: 0.95rem; border-bottom: 1px solid var(--card-border); padding-bottom: 4px;">${mp}</h5>`;
+                    mealCartItems.appendChild(header);
+
+                    items.forEach((item) => {
+                        const idx = currentMeal.indexOf(item);
+                        const el = document.createElement('div');
+                        el.className = 'cart-item';
+                        el.innerHTML = `
+                            <div style="flex: 1;">
+                                <strong>${item.name}</strong> 
+                                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px; display:flex; gap: 8px;">
+                                    <span>🔥 ${item.nutrition.calories} kcal</span>
+                                    <span>🥩 ${item.nutrition.protein}g P</span>
+                                    <span>🍞 ${item.nutrition.carbs}g C</span>
+                                    <span>🥑 ${item.nutrition.fat}g F</span>
+                                </div>
+                            </div>
+                            <button class="cart-item-remove" data-index="${idx}">&times;</button>
+                        `;
+                        mealCartItems.appendChild(el);
+                    });
+                }
+            }
+            
+            // Re-bind removes
+            mealCartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-index'));
+                    currentMeal.splice(idx, 1);
+                    updateMealCartUI();
+                });
+            });
+        }
+
+        // Update all + buttons dynamically
+        const activePairs = currentMeal.map(m => m.recNum + "-" + m.mealPeriod);
+        document.querySelectorAll('.add-to-meal-btn').forEach(btn => {
+            const recNum = btn.getAttribute('data-recnum');
+            const mealP = btn.getAttribute('data-meal');
+            if (activePairs.includes(recNum + "-" + mealP)) {
+                btn.innerHTML = '✓';
+                btn.classList.add('added');
+                btn.title = `Remove from ${mealP}`;
+            } else {
+                btn.innerHTML = mealP.charAt(0);
+                btn.classList.remove('added');
+                btn.title = `Add to ${mealP}`;
+            }
+        });
+    }
+
+    clearMealBtn.addEventListener('click', () => {
+        currentMeal = [];
+        updateMealCartUI();
+    });
+
+    saveMealBtn.addEventListener('click', () => {
+        if (currentMeal.length === 0) return;
+        const mealObj = {
+            id: Date.now(),
+            date: new Date().toLocaleDateString(),
+            items: [...currentMeal]
+        };
+        savedMeals.push(mealObj);
+        localStorage.setItem('nutbot_saved_meals', JSON.stringify(savedMeals));
+        currentMeal = []; // clear current
+        updateMealCartUI();
+        renderSavedMeals();
+    });
+
+    const savedMealsContainer = document.getElementById('saved-meals-container');
+    const savedMealsList = document.getElementById('saved-meals-list');
+    
+    document.getElementById('view-saved-meals').addEventListener('click', () => {
+        savedMealsContainer.classList.toggle('hidden');
+        renderSavedMeals();
+    });
+
+    function renderSavedMeals() {
+        savedMealsList.innerHTML = '';
+        if (savedMeals.length === 0) {
+            savedMealsList.innerHTML = '<p style="color:var(--text-muted);">No saved meals found.</p>';
+            return;
+        }
+        // render backwards
+        for (let i = savedMeals.length - 1; i >= 0; i--) {
+            const sm = savedMeals[i];
+            let tCal = 0; sm.items.forEach(it => tCal += (it.nutrition.calories || 0));
+            
+            const card = document.createElement('div');
+            card.className = 'saved-meal-card';
+            card.innerHTML = `
+                <div class="saved-meal-header">
+                    <span>Meal from ${sm.date}</span>
+                    <span class="saved-meal-delete" data-index="${i}">&times; Delete</span>
+                </div>
+                <div style="font-size:0.85rem; color:var(--text-main); margin-bottom: 0.5rem;">Total kcal: ${tCal.toFixed(1)}</div>
+                <ul style="padding-left:1.5rem; font-size:0.9rem; color:var(--text-muted);">
+                    ${sm.items.map(it => `<li>${it.name}</li>`).join('')}
+                </ul>
+            `;
+            savedMealsList.appendChild(card);
+        }
+        
+        savedMealsList.querySelectorAll('.saved-meal-delete').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = parseInt(e.target.getAttribute('data-index'));
+                savedMeals.splice(idx, 1);
+                localStorage.setItem('nutbot_saved_meals', JSON.stringify(savedMeals));
+                renderSavedMeals();
+            });
+        });
+    }
+
+    // Run initial UI updates
+    updateMealCartUI();
 
     // Fetch data from FastAPI backend
     async function fetchMenu() {
@@ -175,6 +432,23 @@ document.addEventListener('DOMContentLoaded', () => {
                         const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
                         itemTmpl.querySelector('.item-name').textContent = item.name;
                         
+                        // Nutrition Preview
+                        const nutPreview = itemTmpl.querySelector('.item-nutrition-preview');
+                        if (nutPreview && item.nutrition) {
+                            nutPreview.innerHTML = `<strong>${item.nutrition.calories} kcal</strong> | ${item.nutrition.protein}g P | ${item.nutrition.carbs}g C | ${item.nutrition.fat}g F`;
+                        }
+
+                        // Full Nutrition
+                        const nutFull = itemTmpl.querySelector('.nutrition-full');
+                        if (nutFull && item.nutrition) {
+                            nutFull.innerHTML = `
+                                <div>🔥 ${item.nutrition.calories} kcal</div>
+                                <div>🥩 ${item.nutrition.protein}g Protein</div>
+                                <div>🍞 ${item.nutrition.carbs}g Carbs</div>
+                                <div>🥑 ${item.nutrition.fat}g Fat</div>
+                            `;
+                        }
+
                         // Ingredients handling
                         let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
                         if (shortIng.length > 150) {
@@ -184,12 +458,38 @@ document.addEventListener('DOMContentLoaded', () => {
                         
                         itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
                         
+                        // Add to Meal Buttons
+                        const addBtns = itemTmpl.querySelectorAll('.add-to-meal-btn');
+                        addBtns.forEach(addBtn => {
+                            const mealP = addBtn.getAttribute('data-meal');
+                            addBtn.setAttribute('data-recnum', item.recNum);
+                            
+                            // Visual state
+                            const isAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                            if (isAdded) {
+                                addBtn.innerHTML = '✓';
+                                addBtn.classList.add('added');
+                            }
+                            
+                            addBtn.addEventListener('click', (e) => {
+                                e.stopPropagation(); // prevent opening details
+                                const alreadyAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                                if (!alreadyAdded) {
+                                    currentMeal.push({ ...item, mealPeriod: mealP });
+                                } else {
+                                    const indexToRemove = currentMeal.findIndex(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                                    if (indexToRemove !== -1) currentMeal.splice(indexToRemove, 1);
+                                }
+                                updateMealCartUI();
+                            });
+                        });
+
                         // Card click handler to toggle ingredients
                         const card = itemTmpl.querySelector('.menu-item');
                         const details = itemTmpl.querySelector('.item-details');
                         card.addEventListener('click', (e) => {
-                            // Prevent opening details if clicked on link
-                            if (e.target.tagName !== 'A') {
+                            // Prevent opening details if clicked on link or btn
+                            if (e.target.tagName !== 'A' && e.target.tagName !== 'BUTTON') {
                                 details.classList.toggle('hidden');
                             }
                         });

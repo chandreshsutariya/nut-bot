@@ -143,6 +143,261 @@ header p {
     border-color: var(--accent);
 }
 
+/* Meal Builder Panel */
+.meal-builder-panel {
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    border-left: 4px solid #48bb78; /* Green accent */
+    transition: all 0.3s ease;
+}
+
+.meal-builder-panel.pinned {
+    position: sticky;
+    top: 1rem;
+    z-index: 100;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(15px);
+}
+
+@media (prefers-color-scheme: dark) {
+    .meal-builder-panel.pinned {
+        background: rgba(0, 0, 0, 0.9);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+}
+
+.pin-btn {
+    background: none;
+    border: none;
+    font-size: 1.2rem;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: all 0.3s;
+    margin-left: 0.5rem;
+}
+
+.pin-btn.active {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.6));
+}
+
+.pin-btn:hover {
+    opacity: 0.8;
+}
+
+.meal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.meal-header h2 {
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.saved-meals-btn {
+    background: rgba(0, 0, 0, 0.05);
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.saved-meals-btn:hover {
+    background: var(--accent);
+    color: white;
+}
+
+.nutrition-tracker {
+    background: rgba(255, 255, 255, 0.4);
+    padding: 1rem;
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+    .nutrition-tracker { background: rgba(0, 0, 0, 0.2); }
+}
+
+.macro-goals-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+}
+
+@media (max-width: 600px) {
+    .macro-goals-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.macro-goal-item label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    display: block;
+    color: var(--text-main);
+}
+
+.macro-goal-item input {
+    width: 70px;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 0.85rem;
+}
+
+.macro-goal-item small {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.progress-container {
+    height: 10px;
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 0.2rem;
+}
+
+.progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #48bb78, #38a169); /* default green */
+    transition: width 0.4s ease;
+}
+
+.progress-bar.over-goal {
+    background: linear-gradient(90deg, #ed8936, var(--accent)) !important;
+}
+
+.meal-cart-items {
+    min-height: 50px;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-right: 0.5rem;
+}
+
+/* Custom scrollbar for meal cart */
+.meal-cart-items::-webkit-scrollbar {
+    width: 6px;
+}
+.meal-cart-items::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.2);
+    border-radius: 4px;
+}
+@media (prefers-color-scheme: dark) {
+    .meal-cart-items::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,0.3);
+    }
+}
+
+.empty-cart-msg {
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+    padding: 1rem;
+}
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.3);
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    align-items: center;
+    animation: fadeIn 0.3s ease;
+}
+
+@media (prefers-color-scheme: dark) {
+    .cart-item { background: rgba(0,0,0,0.2); }
+}
+
+.cart-item-remove {
+    background: none;
+    border: none;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.meal-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+}
+
+.meal-actions button {
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.save-meal-btn {
+    background: var(--accent);
+    color: white;
+}
+
+.save-meal-btn:disabled {
+    background: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.clear-meal-btn {
+    background: rgba(0,0,0,0.1);
+    color: var(--text-main);
+}
+@media (prefers-color-scheme: dark) {
+    .clear-meal-btn { background: rgba(255,255,255,0.1); }
+}
+
+.saved-meals-container {
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    border-left: 4px solid var(--accent);
+}
+
+.saved-meal-card {
+    background: rgba(255,255,255,0.3);
+    padding: 1rem;
+    border-radius: 8px;
+    margin-top: 1rem;
+}
+@media (prefers-color-scheme: dark) {
+    .saved-meal-card { background: rgba(0,0,0,0.3); }
+}
+
+.saved-meal-header {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.saved-meal-delete {
+    color: var(--accent);
+    cursor: pointer;
+}
+
 .filter-bar {
     display: flex;
     justify-content: center;
@@ -317,6 +572,69 @@ small {
 .nutrition-link:hover {
     color: var(--accent-hover);
     text-decoration: underline;
+}
+
+.item-details a:hover {
+    text-decoration: underline;
+}
+
+.item-header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.meal-add-group {
+    display: flex;
+    gap: 0.3rem;
+    flex-shrink: 0;
+}
+
+.add-to-meal-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    transition: all 0.2s;
+}
+
+.add-to-meal-btn.added {
+    background: #48bb78; /* Green for success/added */
+}
+
+.add-to-meal-btn:hover {
+    transform: scale(1.1);
+}
+
+.item-nutrition-preview {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 0.4rem;
+    margin-bottom: 0.6rem;
+}
+
+.nutrition-full {
+    background: rgba(255,255,255,0.4);
+    padding: 0.6rem;
+    border-radius: 6px;
+    margin-bottom: 0.8rem;
+    display: flex;
+    gap: 0.8rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+    .nutrition-full { background: rgba(0,0,0,0.3); }
 }
 
 .hidden {

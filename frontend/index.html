@@ -20,6 +20,69 @@
         </div>
 
         <main id="content" class="hidden">
+            <!-- Meal Builder Panel -->
+            <div class="meal-builder-panel glass-card">
+                <div class="meal-header">
+                    <h2>
+                        <span class="icon">🍱</span> My Daily Meal 
+                        <span id="meal-item-count" style="font-size: 0.9rem; color: var(--text-muted); font-weight: normal; margin-left: 8px;">(0 items)</span>
+                        <button id="pin-meal-btn" class="pin-btn" title="Toggle Sticky Pin">📌</button>
+                    </h2>
+                    <div class="saved-meals-btn" id="view-saved-meals">Saved Meals</div>
+                </div>
+                
+                <div class="nutrition-tracker">
+                    <div class="macro-goals-grid">
+                        <div class="macro-goal-item">
+                            <label>🔥 Calories</label>
+                            <div style="display:flex;gap:0.5rem;margin-bottom:0.3rem;">
+                                <input type="number" id="calorie-goal" value="2000" step="100">
+                                <small style="line-height:24px;"><span id="tot-cal">0</span> kcal</small>
+                            </div>
+                            <div class="progress-container"><div class="progress-bar" id="calorie-progress" style="width: 0%;"></div></div>
+                        </div>
+                        <div class="macro-goal-item">
+                            <label>🥩 Protein (g)</label>
+                            <div style="display:flex;gap:0.5rem;margin-bottom:0.3rem;">
+                                <input type="number" id="protein-goal" value="150" step="10">
+                                <small style="line-height:24px;"><span id="tot-pro">0</span>g</small>
+                            </div>
+                            <div class="progress-container"><div class="progress-bar" id="protein-progress" style="width: 0%; background: linear-gradient(90deg, #ed8936, #dd6b20);"></div></div>
+                        </div>
+                        <div class="macro-goal-item">
+                            <label>🍞 Carbs (g)</label>
+                            <div style="display:flex;gap:0.5rem;margin-bottom:0.3rem;">
+                                <input type="number" id="carbs-goal" value="250" step="10">
+                                <small style="line-height:24px;"><span id="tot-car">0</span>g</small>
+                            </div>
+                            <div class="progress-container"><div class="progress-bar" id="carbs-progress" style="width: 0%; background: linear-gradient(90deg, #4299e1, #3182ce);"></div></div>
+                        </div>
+                        <div class="macro-goal-item">
+                            <label>🥑 Fat (g)</label>
+                            <div style="display:flex;gap:0.5rem;margin-bottom:0.3rem;">
+                                <input type="number" id="fat-goal" value="70" step="5">
+                                <small style="line-height:24px;"><span id="tot-fat">0</span>g</small>
+                            </div>
+                            <div class="progress-container"><div class="progress-bar" id="fat-progress" style="width: 0%; background: linear-gradient(90deg, #ecc94b, #d69e2e);"></div></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="meal-cart-items" class="meal-cart-items">
+                    <p class="empty-cart-msg">Your meal is empty. Add items from the menu below!</p>
+                </div>
+                
+                <div class="meal-actions">
+                    <button class="save-meal-btn" id="save-meal-btn" disabled>Save Meal</button>
+                    <button class="clear-meal-btn" id="clear-meal-btn">Clear</button>
+                </div>
+            </div>
+            
+            <!-- Saved Meals Modal/Area (Hidden by default) -->
+            <div id="saved-meals-container" class="saved-meals-container hidden glass-card">
+                <h3>Your Stored Meals</h3>
+                <div id="saved-meals-list"></div>
+            </div>
             <div class="tabs">
                 <button class="tab-btn active" data-loc="South Campus">South Campus</button>
                 <button class="tab-btn" data-loc="Yahentamitsi Dining Hall">Yahentamitsi</button>
@@ -70,11 +133,22 @@
     <!-- Template for Menu Items -->
     <template id="item-template">
         <div class="menu-item glass-card">
-            <h4 class="item-name"></h4>
+            <div class="item-header-flex">
+                <h4 class="item-name"></h4>
+                <div class="meal-add-group">
+                    <button class="add-to-meal-btn" data-meal="Breakfast" title="Add to Breakfast">B</button>
+                    <button class="add-to-meal-btn" data-meal="Lunch" title="Add to Lunch">L</button>
+                    <button class="add-to-meal-btn" data-meal="Dinner" title="Add to Dinner">D</button>
+                </div>
+            </div>
+            <div class="item-nutrition-preview">
+                <!-- Short preview of calories + protein -->
+            </div>
             <div class="item-details hidden">
+                <div class="nutrition-full"></div>
                 <strong>Ingredients Preview:</strong>
                 <p class="ingredients-text"></p>
-                <a href="#" class="nutrition-link" target="_blank">View full details</a>
+                <a href="#" class="nutrition-link" target="_blank">View full details on UMD</a>
             </div>
         </div>
     </template>

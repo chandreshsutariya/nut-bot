@@ -53,30 +53,52 @@ def get_item_details(rec_num: str) -> Dict[str, Any]:
     try:
         response = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'})
         if response.status_code != 200:
-            INGREDIENT_CACHE[rec_num] = {'ingredients': '', 'is_swaminarayan': False}
+            INGREDIENT_CACHE[rec_num] = {'ingredients': '', 'is_swaminarayan': False, 'nutrition': {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0}}
             return INGREDIENT_CACHE[rec_num]
             
         soup = BeautifulSoup(response.text, "html.parser")
-        text = soup.get_text(separator=' ', strip=True)
+        text = soup.get_text(separator='\n', strip=True)
         
         ingredients_str = ""
         idx = text.lower().find("ngredient")
         if idx != -1:
-            # Try to grab up to 1000 characters after the word ingredient, stopping reasonably
             ingredients_str = text[idx:idx+1000]
         
         is_swam = check_swaminarayan(ingredients_str)
         
+        nutrition_data = {
+            "calories": 0.0,
+            "protein": 0.0,
+            "carbs": 0.0,
+            "fat": 0.0
+        }
+        
+        for line in text.split('\n'):
+            line = line.strip()
+            if line.startswith("Calories") and not line.startswith("Calories per serving") and "kcal" in line:
+                match = re.search(r"Calories\s+([\d.]+)", line)
+                if match: nutrition_data['calories'] = float(match.group(1))
+            elif line.startswith("Protein"):
+                match = re.search(r"Protein\s+([\d.]+)", line)
+                if match: nutrition_data['protein'] = float(match.group(1))
+            elif line.startswith("Carbohydrates") or (line.startswith("Total Carbohydrate") and "g" in line):
+                match = re.search(r"(?:Carbohydrates|Total Carbohydrate\.?)\s*([\d.]+)", line)
+                if match: nutrition_data['carbs'] = float(match.group(1))
+            elif line.startswith("Fat") and not line.startswith("Fatty Acid"):
+                match = re.search(r"Fat\s+([\d.]+)", line)
+                if match: nutrition_data['fat'] = float(match.group(1))
+        
         res = {
             'ingredients': ingredients_str,
-            'is_swaminarayan': is_swam
+            'is_swaminarayan': is_swam,
+            'nutrition': nutrition_data
         }
         INGREDIENT_CACHE[rec_num] = res
         return res
         
     except Exception as e:
         print(f"Error fetching {rec_num}: {e}")
-        return {'ingredients': '', 'is_swaminarayan': False}
+        return {'ingredients': '', 'is_swaminarayan': False, 'nutrition': {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0}}
 
 def scrape_menus(date_str: str) -> Dict[str, Any]:
     if date_str in MENU_CACHE:
@@ -125,7 +147,8 @@ def scrape_menus(date_str: str) -> Dict[str, Any]:
                                 categories[current_category].append({
                                     "name": item_name,
                                     "recNum": rec_num,
-                                    "ingredients": details['ingredients']
+                                    "ingredients": details['ingredients'],
+                                    "nutrition": details.get('nutrition', {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0})
                                 })
                 
                 # Filter out empty categories
