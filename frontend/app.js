@@ -314,7 +314,21 @@ document.addEventListener('DOMContentLoaded', () => {
         // render backwards
         for (let i = savedMeals.length - 1; i >= 0; i--) {
             const sm = savedMeals[i];
-            let tCal = 0; sm.items.forEach(it => tCal += (it.nutrition.calories || 0));
+            let tCal = 0, tPro = 0, tCar = 0, tFat = 0;
+            sm.items.forEach(it => {
+                tCal += (it.nutrition.calories || 0);
+                tPro += (it.nutrition.protein || 0);
+                tCar += (it.nutrition.carbs || 0);
+                tFat += (it.nutrition.fat || 0);
+            });
+            
+            const itemHTML = sm.items.map(it => {
+                const nut = it.nutrition || {};
+                return `<li style="margin-bottom: 6px;">
+                    ${it.name} <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+                    🔥 ${nut.calories || 0} kcal &nbsp;|&nbsp; 🥩 ${nut.protein || 0}g P &nbsp;|&nbsp; 🍞 ${nut.carbs || 0}g C &nbsp;|&nbsp; 🥑 ${nut.fat || 0}g F</div>
+                </li>`;
+            }).join('');
 
             const card = document.createElement('div');
             card.className = 'saved-meal-card';
@@ -323,9 +337,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span>Meal from ${sm.date}</span>
                     <span class="saved-meal-delete" data-index="${i}">&times; Delete</span>
                 </div>
-                <div style="font-size:0.85rem; color:var(--text-main); margin-bottom: 0.5rem;">Total kcal: ${tCal.toFixed(1)}</div>
-                <ul style="padding-left:1.5rem; font-size:0.9rem; color:var(--text-muted);">
-                    ${sm.items.map(it => `<li>${it.name}</li>`).join('')}
+                <div style="font-size:0.85rem; color:var(--text-main); margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--card-border);">
+                    <strong>Daily Totals:</strong><br>
+                    🔥 ${tCal.toFixed(1)} kcal &nbsp;|&nbsp; 🥩 ${tPro.toFixed(1)}g P &nbsp;|&nbsp; 🍞 ${tCar.toFixed(1)}g C &nbsp;|&nbsp; 🥑 ${tFat.toFixed(1)}g F
+                </div>
+                <ul style="padding-left:1.5rem; font-size:0.9rem; color:var(--text-main);">
+                    ${itemHTML}
                 </ul>
             `;
             savedMealsList.appendChild(card);
