@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>UMD Personalized Diet Menu</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
     <div class="app-container">
@@ -28,12 +28,16 @@
 
             <div class="filter-bar glass-card">
                 <div class="filter-group">
-                    <label for="include-filter">Include Ingredients:</label>
-                    <input type="text" id="include-filter" placeholder="e.g. paneer, tomato">
+                    <label>Include Ingredients: <small>(Matches ANY)</small></label>
+                    <div class="tag-input-container" id="include-tags-container">
+                        <input type="text" id="include-filter" placeholder="Type & press Enter...">
+                    </div>
                 </div>
                 <div class="filter-group">
-                    <label for="exclude-filter">Exclude Ingredients:</label>
-                    <input type="text" id="exclude-filter" placeholder="e.g. milk, nuts">
+                    <label>Exclude Ingredients: <small>(Matches ANY)</small></label>
+                    <div class="tag-input-container" id="exclude-tags-container">
+                        <input type="text" id="exclude-filter" placeholder="Type & press Enter...">
+                    </div>
                 </div>
             </div>
 
@@ -75,6 +79,6 @@
         </div>
     </template>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=2"></script>
 </body>
 </html>

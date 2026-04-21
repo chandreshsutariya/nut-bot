@@ -16,6 +16,66 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const includeInput = document.getElementById('include-filter');
     const excludeInput = document.getElementById('exclude-filter');
+    const includeContainer = document.getElementById('include-tags-container');
+    const excludeContainer = document.getElementById('exclude-tags-container');
+
+    let includeTerms = [];
+    let excludeTerms = [];
+
+    function renderTags() {
+        // Clear existing tags (keep only the input)
+        includeContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
+        excludeContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
+
+        includeTerms.forEach((term, index) => {
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = `${term} <span data-index="${index}" data-type="include">&times;</span>`;
+            includeContainer.insertBefore(tag, includeInput);
+        });
+
+        excludeTerms.forEach((term, index) => {
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = `${term} <span data-index="${index}" data-type="exclude">&times;</span>`;
+            excludeContainer.insertBefore(tag, excludeInput);
+        });
+    }
+
+    function handleTagInput(e, type) {
+        if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault();
+            const val = e.target.value.toLowerCase().trim().replace(/,/g, '');
+            if (val) {
+                if (type === 'include' && !includeTerms.includes(val)) {
+                    includeTerms.push(val);
+                } else if (type === 'exclude' && !excludeTerms.includes(val)) {
+                    excludeTerms.push(val);
+                }
+            }
+            e.target.value = '';
+            renderTags();
+            handleFilterChange();
+        }
+    }
+
+    includeInput.addEventListener('keydown', (e) => handleTagInput(e, 'include'));
+    excludeInput.addEventListener('keydown', (e) => handleTagInput(e, 'exclude'));
+
+    // Handle tag deletion
+    document.addEventListener('click', (e) => {
+        if (e.target.tagName === 'SPAN' && e.target.parentElement.classList.contains('filter-tag')) {
+            const index = e.target.getAttribute('data-index');
+            const type = e.target.getAttribute('data-type');
+            if (type === 'include') {
+                includeTerms.splice(index, 1);
+            } else {
+                excludeTerms.splice(index, 1);
+            }
+            renderTags();
+            handleFilterChange();
+        }
+    });
 
     // Debounce timer for filtering
     let filterTimeout = null;
@@ -26,9 +86,6 @@ document.addEventListener('DOMContentLoaded', () => {
             renderMenu(currentLoc);
         }, 300);
     }
-
-    includeInput.addEventListener('input', handleFilterChange);
-    excludeInput.addEventListener('input', handleFilterChange);
 
     // Fetch data from FastAPI backend
     async function fetchMenu() {
@@ -57,9 +114,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const locationMeals = menuData.locations[locationName];
-        
-        const includeTerms = includeInput.value.toLowerCase().split(',').map(s => s.trim()).filter(s => s.length > 0);
-        const excludeTerms = excludeInput.value.toLowerCase().split(',').map(s => s.trim()).filter(s => s.length > 0);
 
         ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
             const categories = locationMeals[meal];
@@ -75,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const name = (item.name || "").toLowerCase();
                     const textToSearch = name + " " + ing;
                     
-                    // Exclude check
+                    // Exclude check (if it contains ANY exclude term, drop it)
                     if (excludeTerms.length > 0) {
                         for (const term of excludeTerms) {
                             if (textToSearch.includes(term)) {
@@ -84,13 +138,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     }
                     
-                    // Include check (requires ALL terms to be present)
+                    // Include check (Match ANY - OR logic)
                     if (includeTerms.length > 0) {
+                        let matchesAny = false;
                         for (const term of includeTerms) {
-                            if (!textToSearch.includes(term)) {
-                                return false; 
+                            if (textToSearch.includes(term)) {
+                                matchesAny = true;
+                                break;
                             }
                         }
+                        if (!matchesAny) return false;
                     }
                     
                     return true;
