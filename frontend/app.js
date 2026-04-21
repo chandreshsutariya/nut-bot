@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const API_URL = isLocal ? "http://localhost:8000/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
-    
+    const API_URL = isLocal ? "http://5.9.231.70:9088/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
+
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
     const menuContainer = document.getElementById('menu-container');
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const mealPanel = document.querySelector('.meal-builder-panel');
     const pinBtn = document.getElementById('pin-meal-btn');
-    
+
     // Macro Inputs
     const goalInput = document.getElementById('calorie-goal');
     const proInput = document.getElementById('protein-goal');
@@ -43,11 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const totProEl = document.getElementById('tot-pro');
     const totCarEl = document.getElementById('tot-car');
     const totFatEl = document.getElementById('tot-fat');
-    
+
     const mealCartItems = document.getElementById('meal-cart-items');
     const saveMealBtn = document.getElementById('save-meal-btn');
     const clearMealBtn = document.getElementById('clear-meal-btn');
-    
+
     // Setup initial pin state
     if (isPinned) {
         mealPanel.classList.add('pinned');
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateMealCartUI() {
         localStorage.setItem('nutbot_current_meal', JSON.stringify(currentMeal));
-        
+
         // Calculate totals
         let tCal = 0, tPro = 0, tCar = 0, tFat = 0;
         currentMeal.forEach(i => {
@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
             saveMealBtn.disabled = true;
         } else {
             saveMealBtn.disabled = false;
-            
+
             // Group by meal
             const grouped = {
                 "Breakfast": [],
@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
             }
-            
+
             // Re-bind removes
             mealCartItems.querySelectorAll('.cart-item-remove').forEach(btn => {
                 btn.addEventListener('click', (e) => {
@@ -299,7 +299,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const savedMealsContainer = document.getElementById('saved-meals-container');
     const savedMealsList = document.getElementById('saved-meals-list');
-    
+
     document.getElementById('view-saved-meals').addEventListener('click', () => {
         savedMealsContainer.classList.toggle('hidden');
         renderSavedMeals();
@@ -315,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = savedMeals.length - 1; i >= 0; i--) {
             const sm = savedMeals[i];
             let tCal = 0; sm.items.forEach(it => tCal += (it.nutrition.calories || 0));
-            
+
             const card = document.createElement('div');
             card.className = 'saved-meal-card';
             card.innerHTML = `
@@ -330,7 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             savedMealsList.appendChild(card);
         }
-        
+
         savedMealsList.querySelectorAll('.saved-meal-delete').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const idx = parseInt(e.target.getAttribute('data-index'));
@@ -350,10 +350,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch(API_URL);
             if (!response.ok) throw new Error("Failed to fetch");
             menuData = await response.json();
-            
+
             loader.classList.add('hidden');
             content.classList.remove('hidden');
-            
+
             renderMenu(currentLoc);
         } catch (error) {
             console.error("Error fetching menu:", error);
@@ -375,7 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
             const categories = locationMeals[meal];
             if (!categories || Object.keys(categories).length === 0) return;
-            
+
             // Build filtered categories
             const filteredCategories = {};
             let hasItemsInMeal = false;
@@ -385,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const ing = (item.ingredients || "").toLowerCase();
                     const name = (item.name || "").toLowerCase();
                     const textToSearch = name + " " + ing;
-                    
+
                     // Exclude check (if it contains ANY exclude term, drop it)
                     if (excludeTerms.length > 0) {
                         for (const term of excludeTerms) {
@@ -394,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             }
                         }
                     }
-                    
+
                     // Include check (Match ANY - OR logic)
                     if (includeTerms.length > 0) {
                         let matchesAny = false;
@@ -406,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                         if (!matchesAny) return false;
                     }
-                    
+
                     return true;
                 });
 
@@ -419,19 +419,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (hasItemsInMeal) {
                 const mealTemplate = document.getElementById('meal-template').content.cloneNode(true);
                 mealTemplate.querySelector('.meal-title').textContent = meal;
-                
+
                 const mealCategories = mealTemplate.querySelector('.meal-categories');
-                
+
                 for (const [catName, items] of Object.entries(filteredCategories)) {
                     const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
                     categoryTmpl.querySelector('.category-title').textContent = catName;
-                    
+
                     const grid = categoryTmpl.querySelector('.items-grid');
-                    
+
                     items.forEach(item => {
                         const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
                         itemTmpl.querySelector('.item-name').textContent = item.name;
-                        
+
                         // Nutrition Preview
                         const nutPreview = itemTmpl.querySelector('.item-nutrition-preview');
                         if (nutPreview && item.nutrition) {
@@ -455,22 +455,22 @@ document.addEventListener('DOMContentLoaded', () => {
                             shortIng = shortIng.substring(0, 150) + '...';
                         }
                         itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
-                        
+
                         itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
-                        
+
                         // Add to Meal Buttons
                         const addBtns = itemTmpl.querySelectorAll('.add-to-meal-btn');
                         addBtns.forEach(addBtn => {
                             const mealP = addBtn.getAttribute('data-meal');
                             addBtn.setAttribute('data-recnum', item.recNum);
-                            
+
                             // Visual state
                             const isAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
                             if (isAdded) {
                                 addBtn.innerHTML = '✓';
                                 addBtn.classList.add('added');
                             }
-                            
+
                             addBtn.addEventListener('click', (e) => {
                                 e.stopPropagation(); // prevent opening details
                                 const alreadyAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
@@ -493,17 +493,17 @@ document.addEventListener('DOMContentLoaded', () => {
                                 details.classList.toggle('hidden');
                             }
                         });
-                        
+
                         grid.appendChild(itemTmpl);
                     });
-                    
+
                     mealCategories.appendChild(categoryTmpl);
                 }
-                
+
                 menuContainer.appendChild(mealTemplate);
             }
         });
-        
+
         // If an entire location has no items that fit
         if (menuContainer.children.length === 0) {
             menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No items found matching your specific filters for this location.</p>';
