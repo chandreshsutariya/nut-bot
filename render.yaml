@@ -12,7 +12,5 @@ services:
   - type: web
     name: nut-bot-ui
     env: static
-    region: ohio
-    plan: free
     buildCommand: "" # No build required for simple static files
     staticPublishPath: ./frontend
