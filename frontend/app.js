@@ -458,10 +458,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
                         itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
 
+                        // Check which meals this item is actually available in across the day
+                        const availableMeals = [];
+                        ['Breakfast', 'Lunch', 'Dinner'].forEach(mCheck => {
+                            const cats = locationMeals[mCheck];
+                            if (cats) {
+                                for (const arr of Object.values(cats)) {
+                                    if (arr.some(i => i.recNum === item.recNum)) {
+                                        availableMeals.push(mCheck);
+                                        break;
+                                    }
+                                }
+                            }
+                        });
+
                         // Add to Meal Buttons
                         const addBtns = itemTmpl.querySelectorAll('.add-to-meal-btn');
                         addBtns.forEach(addBtn => {
                             const mealP = addBtn.getAttribute('data-meal');
+                            if (!availableMeals.includes(mealP)) {
+                                addBtn.style.display = 'none';
+                                return;
+                            }
+
                             addBtn.setAttribute('data-recnum', item.recNum);
 
                             // Visual state
