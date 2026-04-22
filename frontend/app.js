@@ -322,13 +322,32 @@ document.addEventListener('DOMContentLoaded', () => {
                 tFat += (it.nutrition.fat || 0);
             });
             
-            const itemHTML = sm.items.map(it => {
-                const nut = it.nutrition || {};
-                return `<li style="margin-bottom: 6px;">
-                    ${it.name} <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
-                    🔥 ${nut.calories || 0} kcal &nbsp;|&nbsp; 🥩 ${nut.protein || 0}g P &nbsp;|&nbsp; 🍞 ${nut.carbs || 0}g C &nbsp;|&nbsp; 🥑 ${nut.fat || 0}g F</div>
-                </li>`;
-            }).join('');
+            // Group by meal period
+            const grouped = {
+                "Breakfast": [],
+                "Lunch": [],
+                "Dinner": [],
+                "Other": []
+            };
+            sm.items.forEach(it => {
+                const mp = it.mealPeriod || "Other";
+                if (!grouped[mp]) grouped[mp] = [];
+                grouped[mp].push(it);
+            });
+
+            let itemHTML = "";
+            for (const [mp, items] of Object.entries(grouped)) {
+                if (items.length > 0) {
+                    itemHTML += `<li style="list-style-type: none; margin-top: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--card-border); padding-bottom: 2px; font-weight: bold; color: var(--text-main); font-size: 0.95rem; margin-left: -1.5rem;">${mp}</li>`;
+                    items.forEach(it => {
+                        const nut = it.nutrition || {};
+                        itemHTML += `<li style="margin-bottom: 6px;">
+                            ${it.name} <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
+                            🔥 ${nut.calories || 0} kcal &nbsp;|&nbsp; 🥩 ${nut.protein || 0}g P &nbsp;|&nbsp; 🍞 ${nut.carbs || 0}g C &nbsp;|&nbsp; 🥑 ${nut.fat || 0}g F</div>
+                        </li>`;
+                    });
+                }
+            }
 
             const card = document.createElement('div');
             card.className = 'saved-meal-card';
