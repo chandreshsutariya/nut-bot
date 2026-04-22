@@ -22,7 +22,7 @@ LOCATIONS = {
 
 # Regex to find violations for Swaminarayan diet
 VIOLATION_REGEX = re.compile(
-    r'\b(egg|eggs|onion|onions|scallion|scallions|shallot|shallots|garlic|asafoetida|hing|beef|chicken|pork|fish|shrimp|crab|lamb|veal|turkey|meat|bacon|sausage|gelatin)\b',
+    r'\b(egg|eggs|onion|onions|scallion|scallions|shallot|shallots|garlic|asafoetida|hing|beef|chicken|pork|fish|shrimp|crab|lamb|veal|turkey|meat|bacon|sausage|gelatin|ham|lard)\b',
     re.IGNORECASE
 )
 
