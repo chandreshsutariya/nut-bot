@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 import scraper
 
-app = FastAPI(title="Swaminarayan UMD Menu API")
+app = FastAPI(title="UMD Menu Diet Filter API")
 
 app.add_middleware(
     CORSMiddleware,

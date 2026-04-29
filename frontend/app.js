@@ -1,14 +1,16 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const API_URL = isLocal ? "http://5.9.231.70:9088/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
-
+    //const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    //const API_URL = isLocal ? "http://5.9.231.70:9088/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
+    const isLocal = true; // Hardcoded to true for local testing
+    const API_URL = "http://localhost:9088/api/menu";
+    console.log("isLocal:", isLocal);
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
     const menuContainer = document.getElementById('menu-container');
     const tabs = document.querySelectorAll('.tab-btn');
     const currentDateEl = document.getElementById('current-date');
 
-    let menuData = null;
+    let menuData = null; ``
     let currentLoc = "South Campus";
 
     // Format date beautifully
@@ -94,13 +96,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const includeContainer = document.getElementById('include-tags-container');
     const excludeContainer = document.getElementById('exclude-tags-container');
 
+    const requireDietInput = document.getElementById('require-diet-filter');
+    const excludeDietInput = document.getElementById('exclude-diet-filter');
+    const requireDietContainer = document.getElementById('require-diet-container');
+    const excludeDietContainer = document.getElementById('exclude-diet-container');
+
     let includeTerms = [];
     let excludeTerms = [];
+    let requireDietTerms = [];
+    let excludeDietTerms = [];
 
     function renderTags() {
         // Clear existing tags (keep only the input)
         includeContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
         excludeContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
+        requireDietContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
+        excludeDietContainer.querySelectorAll('.filter-tag').forEach(e => e.remove());
 
         includeTerms.forEach((term, index) => {
             const tag = document.createElement('div');
@@ -114,6 +125,20 @@ document.addEventListener('DOMContentLoaded', () => {
             tag.className = 'filter-tag';
             tag.innerHTML = `${term} <span data-index="${index}" data-type="exclude">&times;</span>`;
             excludeContainer.insertBefore(tag, excludeInput);
+        });
+
+        requireDietTerms.forEach((term, index) => {
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = `${term} <span data-index="${index}" data-type="reqDiet">&times;</span>`;
+            requireDietContainer.insertBefore(tag, requireDietInput);
+        });
+
+        excludeDietTerms.forEach((term, index) => {
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = `${term} <span data-index="${index}" data-type="excDiet">&times;</span>`;
+            excludeDietContainer.insertBefore(tag, excludeDietInput);
         });
     }
 
@@ -134,8 +159,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function handleSelectChange(e, type) {
+        const val = e.target.value;
+        if (val) {
+            if (type === 'reqDiet' && !requireDietTerms.includes(val)) {
+                requireDietTerms.push(val);
+            } else if (type === 'excDiet' && !excludeDietTerms.includes(val)) {
+                excludeDietTerms.push(val);
+            }
+            e.target.value = '';
+            renderTags();
+            handleFilterChange();
+        }
+    }
+
     includeInput.addEventListener('keydown', (e) => handleTagInput(e, 'include'));
     excludeInput.addEventListener('keydown', (e) => handleTagInput(e, 'exclude'));
+    requireDietInput.addEventListener('change', (e) => handleSelectChange(e, 'reqDiet'));
+    excludeDietInput.addEventListener('change', (e) => handleSelectChange(e, 'excDiet'));
 
     // Handle tag deletion
     document.addEventListener('click', (e) => {
@@ -144,8 +185,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const type = e.target.getAttribute('data-type');
             if (type === 'include') {
                 includeTerms.splice(index, 1);
-            } else {
+            } else if (type === 'exclude') {
                 excludeTerms.splice(index, 1);
+            } else if (type === 'reqDiet') {
+                requireDietTerms.splice(index, 1);
+            } else if (type === 'excDiet') {
+                excludeDietTerms.splice(index, 1);
             }
             renderTags();
             handleFilterChange();
@@ -321,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 tCar += (it.nutrition.carbs || 0);
                 tFat += (it.nutrition.fat || 0);
             });
-            
+
             // Group by meal period
             const grouped = {
                 "Breakfast": [],
@@ -421,6 +466,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     const ing = (item.ingredients || "").toLowerCase();
                     const name = (item.name || "").toLowerCase();
                     const textToSearch = name + " " + ing;
+                    const itemTags = (item.tags || []).map(t => t.toLowerCase());
+
+                    // Diet Exclude (If ANY matched, drop)
+                    if (excludeDietTerms.length > 0) {
+                        for (const term of excludeDietTerms) {
+                            if (itemTags.some(t => t.includes(term))) {
+                                return false;
+                            }
+                        }
+                    }
+
+                    // Diet Require (Must match ALL)
+                    if (requireDietTerms.length > 0) {
+                        for (const term of requireDietTerms) {
+                            if (!itemTags.some(t => t.includes(term))) {
+                                return false;
+                            }
+                        }
+                    }
 
                     // Exclude check (if it contains ANY exclude term, drop it)
                     if (excludeTerms.length > 0) {
@@ -467,6 +531,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     items.forEach(item => {
                         const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
                         itemTmpl.querySelector('.item-name').textContent = item.name;
+
+                        // Display Dietary Tags
+                        if (item.tags && item.tags.length > 0) {
+                            const tagsContainer = document.createElement('div');
+                            tagsContainer.className = 'dietary-tags';
+                            item.tags.forEach(tag => {
+                                const badge = document.createElement('span');
+                                badge.className = 'dietary-badge';
+                                badge.textContent = tag;
+                                tagsContainer.appendChild(badge);
+                            });
+                            const headerFlex = itemTmpl.querySelector('.item-header-flex');
+                            headerFlex.parentNode.insertBefore(tagsContainer, headerFlex.nextSibling);
+                        }
 
                         // Nutrition Preview
                         const nutPreview = itemTmpl.querySelector('.item-nutrition-preview');

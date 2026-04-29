@@ -20,30 +20,6 @@ LOCATIONS = {
     51: "251 North"
 }
 
-# Regex to find violations for Swaminarayan diet
-VIOLATION_REGEX = re.compile(
-    r'\b(egg|eggs|onion|onions|scallion|scallions|shallot|shallots|garlic|asafoetida|hing|beef|chicken|pork|fish|shrimp|crab|lamb|veal|turkey|meat|bacon|sausage|gelatin|ham|lard)\b',
-    re.IGNORECASE
-)
-
-# Exception words that might contain "egg" like "eggplant" or "nutmeg"
-# Safe words are sub-strings we should ignore.
-SAFE_WORDS_REGEX = re.compile(r'\b(eggplant|nutmeg)\b', re.IGNORECASE)
-
-def check_swaminarayan(ingredients_text: str) -> bool:
-    if not ingredients_text:
-        # If ingredients are empty/unknown, we probably shouldn't trust it, but typically fresh fruit might lack ingredients.
-        # Let's say if it's completely empty, we allow it (risk of missing data, but user can see it).
-        return True
-    
-    # Remove safe words so they don't trigger violations
-    clean_text = SAFE_WORDS_REGEX.sub('', ingredients_text)
-    
-    match = VIOLATION_REGEX.search(clean_text)
-    if match:
-        return False
-        
-    return True
 
 def get_item_details(rec_num: str) -> Dict[str, Any]:
     if rec_num in INGREDIENT_CACHE:
@@ -63,8 +39,6 @@ def get_item_details(rec_num: str) -> Dict[str, Any]:
         idx = text.lower().find("ngredient")
         if idx != -1:
             ingredients_str = text[idx:idx+1000]
-        
-        is_swam = check_swaminarayan(ingredients_str)
         
         nutrition_data = {
             "calories": 0.0,
@@ -90,7 +64,6 @@ def get_item_details(rec_num: str) -> Dict[str, Any]:
         
         res = {
             'ingredients': ingredients_str,
-            'is_swaminarayan': is_swam,
             'nutrition': nutrition_data
         }
         INGREDIENT_CACHE[rec_num] = res
@@ -138,18 +111,27 @@ def scrape_menus(date_str: str) -> Dict[str, Any]:
                             item_name = tag.text.strip()
                             rec_num = tag.get("href").split("RecNumAndPort=")[1]
                             
+                            # Extract dietary tags from sibling column
+                            dietary_tags = []
+                            row = tag.find_parent('div', class_='menu-item-row')
+                            if row:
+                                for img in row.find_all('img', class_='nutri-icon'):
+                                    alt_text = img.get('alt', '').strip()
+                                    if alt_text:
+                                        dietary_tags.append(alt_text)
+                            
                             # Fetch details
                             details = get_item_details(rec_num)
                             
-                            if details['is_swaminarayan']:
-                                if current_category not in categories:
-                                    categories[current_category] = []
-                                categories[current_category].append({
-                                    "name": item_name,
-                                    "recNum": rec_num,
-                                    "ingredients": details['ingredients'],
-                                    "nutrition": details.get('nutrition', {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0})
-                                })
+                            if current_category not in categories:
+                                categories[current_category] = []
+                            categories[current_category].append({
+                                "name": item_name,
+                                "recNum": rec_num,
+                                "tags": dietary_tags,
+                                "ingredients": details['ingredients'],
+                                "nutrition": details.get('nutrition', {'calories': 0, 'protein': 0, 'carbs': 0, 'fat': 0})
+                            })
                 
                 # Filter out empty categories
                 filtered_categories = {k: v for k, v in categories.items() if len(v) > 0}

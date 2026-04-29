@@ -11,7 +11,7 @@
     <div class="app-container">
         <header>
             <h1>Personalized Diet <span>UMD Menu</span></h1>
-            <p>Vegetarian • No Eggs • No Onion • No Garlic • No Asafoetida</p>
+            <p>Filter UMD Dining items by ingredients and dietary tags</p>
         </header>
 
         <div id="loader" class="loader">
@@ -90,16 +90,60 @@
             </div>
 
             <div class="filter-bar glass-card">
-                <div class="filter-group">
-                    <label>Include Ingredients: <small>(Matches ANY)</small></label>
-                    <div class="tag-input-container" id="include-tags-container">
-                        <input type="text" id="include-filter" placeholder="Type & press Enter...">
+                <div style="display:flex; width: 100%; gap: 2rem; flex-wrap: wrap;">
+                    <div class="filter-group">
+                        <label>Include Ingredients: <small>(Matches ANY)</small></label>
+                        <div class="tag-input-container" id="include-tags-container">
+                            <input type="text" id="include-filter" placeholder="Type & press Enter...">
+                        </div>
+                    </div>
+                    <div class="filter-group">
+                        <label>Exclude Ingredients: <small>(Matches ANY)</small></label>
+                        <div class="tag-input-container" id="exclude-tags-container">
+                            <input type="text" id="exclude-filter" placeholder="Type & press Enter...">
+                        </div>
                     </div>
                 </div>
-                <div class="filter-group">
-                    <label>Exclude Ingredients: <small>(Matches ANY)</small></label>
-                    <div class="tag-input-container" id="exclude-tags-container">
-                        <input type="text" id="exclude-filter" placeholder="Type & press Enter...">
+                <div style="display:flex; width: 100%; gap: 2rem; flex-wrap: wrap; margin-top: 1rem;">
+                    <div class="filter-group">
+                        <label>Require Dietary Tags: <small>(Matches ALL)</small></label>
+                        <div class="tag-input-container" id="require-diet-container">
+                            <select id="require-diet-filter" class="diet-select">
+                                <option value="">Select to require...</option>
+                                <option value="contains dairy">Contains Dairy</option>
+                                <option value="contains egg">Contains Eggs</option>
+                                <option value="contains fish">Contains Fish</option>
+                                <option value="contains gluten">Contains Gluten</option>
+                                <option value="contains nuts">Contains Nuts</option>
+                                <option value="contains sesame">Contains Sesame</option>
+                                <option value="contains shellfish">Contains Shellfish</option>
+                                <option value="contains soy">Contains Soy</option>
+                                <option value="halal friendly">Halal Friendly</option>
+                                <option value="locally grown">Locally Grown</option>
+                                <option value="vegan">Vegan</option>
+                                <option value="vegetarian">Vegetarian</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="filter-group">
+                        <label>Exclude Dietary Tags: <small>(Matches ANY)</small></label>
+                        <div class="tag-input-container" id="exclude-diet-container">
+                            <select id="exclude-diet-filter" class="diet-select">
+                                <option value="">Select to exclude...</option>
+                                <option value="contains dairy">Contains Dairy</option>
+                                <option value="contains egg">Contains Eggs</option>
+                                <option value="contains fish">Contains Fish</option>
+                                <option value="contains gluten">Contains Gluten</option>
+                                <option value="contains nuts">Contains Nuts</option>
+                                <option value="contains sesame">Contains Sesame</option>
+                                <option value="contains shellfish">Contains Shellfish</option>
+                                <option value="contains soy">Contains Soy</option>
+                                <option value="halal friendly">Halal Friendly</option>
+                                <option value="locally grown">Locally Grown</option>
+                                <option value="vegan">Vegan</option>
+                                <option value="vegetarian">Vegetarian</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
             </div>

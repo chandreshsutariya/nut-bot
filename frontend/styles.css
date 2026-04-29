@@ -421,7 +421,7 @@ header p {
     color: var(--text-muted);
 }
 
-.filter-group input {
+.filter-group input, .filter-group select {
     border: none !important;
     background: transparent !important;
     padding: 0.3rem !important;
@@ -431,9 +431,11 @@ header p {
     color: var(--text-main);
     font-family: 'Inter', sans-serif;
     font-size: 1rem;
+    outline: none;
+    cursor: pointer;
 }
 
-.filter-group input:focus {
+.filter-group input:focus, .filter-group select:focus {
     outline: none;
 }
 
@@ -582,6 +584,31 @@ small {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+}
+
+.dietary-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.dietary-badge {
+    background: rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--card-border);
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--primary);
+    text-transform: capitalize;
+}
+
+@media (prefers-color-scheme: dark) {
+    .dietary-badge {
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-muted);
+    }
 }
 
 .meal-add-group {
