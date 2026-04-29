@@ -1,9 +1,19 @@
 document.addEventListener('DOMContentLoaded', () => {
-    //const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    //const API_URL = isLocal ? "http://5.9.231.70:9088/api/menu" : "https://nut-bot-api.onrender.com/api/menu";
-    const isLocal = true; // Hardcoded to true for local testing
-    const API_URL = "http://localhost:9088/api/menu";
-    console.log("isLocal:", isLocal);
+    const hostname = window.location.hostname;
+    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || window.location.protocol === 'file:';
+    const isServer = hostname === '5.9.231.70';
+    
+    let API_URL;
+    if (isLocal) {
+        API_URL = "http://localhost:9088/api/menu";
+    } else if (isServer) {
+        API_URL = "http://5.9.231.70:9088/api/menu";
+    } else {
+        API_URL = "https://nut-bot-api.onrender.com/api/menu";
+    }
+    
+    console.log("Current Environment - isLocal:", isLocal, "isServer:", isServer);
+    console.log("Using API_URL:", API_URL);
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
     const menuContainer = document.getElementById('menu-container');
