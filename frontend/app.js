@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
     const menuContainer = document.getElementById('menu-container');
+    const summaryContainer = document.getElementById('summary-container');
     const tabs = document.querySelectorAll('.tab-btn');
     const currentDateEl = document.getElementById('current-date');
 
@@ -463,15 +464,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const locationMeals = menuData.locations[locationName];
 
+        let totalItemsInMess = 0;
+        let filteredItemsInMess = 0;
+
         ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
             const categories = locationMeals[meal];
             if (!categories || Object.keys(categories).length === 0) return;
+
+            let totalItemsInMeal = 0;
+            let filteredItemsInMeal = 0;
 
             // Build filtered categories
             const filteredCategories = {};
             let hasItemsInMeal = false;
 
             for (const [catName, items] of Object.entries(categories)) {
+                totalItemsInMeal += items.length;
+
                 const filteredItems = items.filter(item => {
                     const ing = (item.ingredients || "").toLowerCase();
                     const name = (item.name || "").toLowerCase();
@@ -520,19 +529,32 @@ document.addEventListener('DOMContentLoaded', () => {
                     return true;
                 });
 
+                filteredItemsInMeal += filteredItems.length;
+
                 if (filteredItems.length > 0) {
                     filteredCategories[catName] = filteredItems;
                     hasItemsInMeal = true;
                 }
             }
 
-            if (hasItemsInMeal) {
+            totalItemsInMess += totalItemsInMeal;
+            filteredItemsInMess += filteredItemsInMeal;
+
+            if (hasItemsInMeal || totalItemsInMeal > 0) {
                 const mealTemplate = document.getElementById('meal-template').content.cloneNode(true);
-                mealTemplate.querySelector('.meal-title').textContent = meal;
+                mealTemplate.querySelector('.meal-title').innerHTML = `${meal} <span style="font-size: 1rem; color: var(--text-muted); font-weight: normal; margin-left: 0.5rem;">(${filteredItemsInMeal} / ${totalItemsInMeal} items)</span>`;
 
                 const mealCategories = mealTemplate.querySelector('.meal-categories');
 
-                for (const [catName, items] of Object.entries(filteredCategories)) {
+                if (filteredItemsInMeal === 0) {
+                    const emptyMsg = document.createElement('p');
+                    emptyMsg.style.color = "var(--text-muted)";
+                    emptyMsg.style.padding = "1rem";
+                    emptyMsg.style.fontStyle = "italic";
+                    emptyMsg.textContent = "All items in this meal were filtered out.";
+                    mealCategories.appendChild(emptyMsg);
+                } else {
+                    for (const [catName, items] of Object.entries(filteredCategories)) {
                     const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
                     categoryTmpl.querySelector('.category-title').textContent = catName;
 
@@ -642,12 +664,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     mealCategories.appendChild(categoryTmpl);
                 }
-
-                menuContainer.appendChild(mealTemplate);
             }
-        });
 
-        // If an entire location has no items that fit
+            menuContainer.appendChild(mealTemplate);
+        }
+    });
+
+    if (summaryContainer) {
+        if (totalItemsInMess > 0) {
+            summaryContainer.innerHTML = `Showing <strong>${filteredItemsInMess}</strong> out of <strong>${totalItemsInMess}</strong> total items today at ${locationName}.`;
+        } else {
+            summaryContainer.innerHTML = '';
+        }
+    }
+
+    // If an entire location has no items that fit
         if (menuContainer.children.length === 0) {
             menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No items found matching your specific filters for this location.</p>';
         }
