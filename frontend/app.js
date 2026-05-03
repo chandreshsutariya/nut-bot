@@ -466,7 +466,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mealOrder = ['Breakfast', 'Brunch', 'Lunch', 'Dinner'];
 
         // Get all meal keys from the data and sort them logically
-        const availableMeals = Object.keys(locationMeals).sort((a, b) => {
+        const allMealPeriods = Object.keys(locationMeals).sort((a, b) => {
             let indexA = mealOrder.indexOf(a);
             let indexB = mealOrder.indexOf(b);
             if (indexA === -1) indexA = 99;
@@ -477,7 +477,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let totalItemsInMess = 0;
         let filteredItemsInMess = 0;
 
-        availableMeals.forEach(meal => {
+        allMealPeriods.forEach(meal => {
             const categories = locationMeals[meal];
             if (!categories || Object.keys(categories).length === 0) return;
 
@@ -615,13 +615,13 @@ document.addEventListener('DOMContentLoaded', () => {
                             itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
 
                             // Check which meals this item is actually available in across the day
-                            const availableMeals = [];
-                            ['Breakfast', 'Lunch', 'Dinner'].forEach(mCheck => {
+                            const itemAvailableIn = [];
+                            allMealPeriods.forEach(mCheck => {
                                 const cats = locationMeals[mCheck];
                                 if (cats) {
                                     for (const arr of Object.values(cats)) {
                                         if (arr.some(i => i.recNum === item.recNum)) {
-                                            availableMeals.push(mCheck);
+                                            itemAvailableIn.push(mCheck);
                                             break;
                                         }
                                     }
@@ -632,7 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             const addGroup = itemTmpl.querySelector('.meal-add-group');
                             addGroup.innerHTML = ''; // Clear hardcoded B/L/D fallback
 
-                            availableMeals.forEach(mealP => {
+                            itemAvailableIn.forEach(mealP => {
                                 const addBtn = document.createElement('button');
                                 addBtn.className = 'add-to-meal-btn';
                                 addBtn.textContent = mealP === 'Brunch' ? 'Br' : mealP[0].toUpperCase();
