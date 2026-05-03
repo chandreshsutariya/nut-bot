@@ -2,16 +2,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const hostname = window.location.hostname;
     const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || window.location.protocol === 'file:';
     const isServer = hostname === '5.9.231.70';
-    
+
     let API_URL;
     if (isLocal) {
         API_URL = "http://localhost:9088/api/menu";
     } else if (isServer) {
-        API_URL = "http://5.9.231.70:9088/api/menu";
+        API_URL = "http://35.225.223.86:9088/api/menu";
     } else {
         API_URL = "https://nut-bot-api.onrender.com/api/menu";
     }
-    
+
     console.log("Current Environment - isLocal:", isLocal, "isServer:", isServer);
     console.log("Using API_URL:", API_URL);
     const loader = document.getElementById('loader');
@@ -464,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const locationMeals = menuData.locations[locationName];
         const mealOrder = ['Breakfast', 'Brunch', 'Lunch', 'Dinner'];
-        
+
         // Get all meal keys from the data and sort them logically
         const availableMeals = Object.keys(locationMeals).sort((a, b) => {
             let indexA = mealOrder.indexOf(a);
@@ -565,133 +565,133 @@ document.addEventListener('DOMContentLoaded', () => {
                     mealCategories.appendChild(emptyMsg);
                 } else {
                     for (const [catName, items] of Object.entries(filteredCategories)) {
-                    const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
-                    categoryTmpl.querySelector('.category-title').textContent = catName;
+                        const categoryTmpl = document.getElementById('category-template').content.cloneNode(true);
+                        categoryTmpl.querySelector('.category-title').textContent = catName;
 
-                    const grid = categoryTmpl.querySelector('.items-grid');
+                        const grid = categoryTmpl.querySelector('.items-grid');
 
-                    items.forEach(item => {
-                        const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
-                        itemTmpl.querySelector('.item-name').textContent = item.name;
+                        items.forEach(item => {
+                            const itemTmpl = document.getElementById('item-template').content.cloneNode(true);
+                            itemTmpl.querySelector('.item-name').textContent = item.name;
 
-                        // Display Dietary Tags
-                        if (item.tags && item.tags.length > 0) {
-                            const tagsContainer = document.createElement('div');
-                            tagsContainer.className = 'dietary-tags';
-                            item.tags.forEach(tag => {
-                                const badge = document.createElement('span');
-                                badge.className = 'dietary-badge';
-                                badge.textContent = tag;
-                                tagsContainer.appendChild(badge);
-                            });
-                            const headerFlex = itemTmpl.querySelector('.item-header-flex');
-                            headerFlex.parentNode.insertBefore(tagsContainer, headerFlex.nextSibling);
-                        }
+                            // Display Dietary Tags
+                            if (item.tags && item.tags.length > 0) {
+                                const tagsContainer = document.createElement('div');
+                                tagsContainer.className = 'dietary-tags';
+                                item.tags.forEach(tag => {
+                                    const badge = document.createElement('span');
+                                    badge.className = 'dietary-badge';
+                                    badge.textContent = tag;
+                                    tagsContainer.appendChild(badge);
+                                });
+                                const headerFlex = itemTmpl.querySelector('.item-header-flex');
+                                headerFlex.parentNode.insertBefore(tagsContainer, headerFlex.nextSibling);
+                            }
 
-                        // Nutrition Preview
-                        const nutPreview = itemTmpl.querySelector('.item-nutrition-preview');
-                        if (nutPreview && item.nutrition) {
-                            nutPreview.innerHTML = `<strong>${item.nutrition.calories} kcal</strong> | ${item.nutrition.protein}g P | ${item.nutrition.carbs}g C | ${item.nutrition.fat}g F`;
-                        }
+                            // Nutrition Preview
+                            const nutPreview = itemTmpl.querySelector('.item-nutrition-preview');
+                            if (nutPreview && item.nutrition) {
+                                nutPreview.innerHTML = `<strong>${item.nutrition.calories} kcal</strong> | ${item.nutrition.protein}g P | ${item.nutrition.carbs}g C | ${item.nutrition.fat}g F`;
+                            }
 
-                        // Full Nutrition
-                        const nutFull = itemTmpl.querySelector('.nutrition-full');
-                        if (nutFull && item.nutrition) {
-                            nutFull.innerHTML = `
+                            // Full Nutrition
+                            const nutFull = itemTmpl.querySelector('.nutrition-full');
+                            if (nutFull && item.nutrition) {
+                                nutFull.innerHTML = `
                                 <div>🔥 ${item.nutrition.calories} kcal</div>
                                 <div>🥩 ${item.nutrition.protein}g Protein</div>
                                 <div>🍞 ${item.nutrition.carbs}g Carbs</div>
                                 <div>🥑 ${item.nutrition.fat}g Fat</div>
                             `;
-                        }
+                            }
 
-                        // Ingredients handling
-                        let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
-                        if (shortIng.length > 150) {
-                            shortIng = shortIng.substring(0, 150) + '...';
-                        }
-                        itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
+                            // Ingredients handling
+                            let shortIng = item.ingredients || "Ingredients info unavailable. Usually fresh or custom.";
+                            if (shortIng.length > 150) {
+                                shortIng = shortIng.substring(0, 150) + '...';
+                            }
+                            itemTmpl.querySelector('.ingredients-text').textContent = shortIng;
 
-                        itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
+                            itemTmpl.querySelector('.nutrition-link').href = `https://nutrition.umd.edu/label.aspx?RecNumAndPort=${item.recNum}`;
 
-                        // Check which meals this item is actually available in across the day
-                        const availableMeals = [];
-                        ['Breakfast', 'Lunch', 'Dinner'].forEach(mCheck => {
-                            const cats = locationMeals[mCheck];
-                            if (cats) {
-                                for (const arr of Object.values(cats)) {
-                                    if (arr.some(i => i.recNum === item.recNum)) {
-                                        availableMeals.push(mCheck);
-                                        break;
+                            // Check which meals this item is actually available in across the day
+                            const availableMeals = [];
+                            ['Breakfast', 'Lunch', 'Dinner'].forEach(mCheck => {
+                                const cats = locationMeals[mCheck];
+                                if (cats) {
+                                    for (const arr of Object.values(cats)) {
+                                        if (arr.some(i => i.recNum === item.recNum)) {
+                                            availableMeals.push(mCheck);
+                                            break;
+                                        }
                                     }
                                 }
-                            }
-                        });
-
-                        // Add to Meal Buttons - Dynamically create buttons for each available meal period
-                        const addGroup = itemTmpl.querySelector('.meal-add-group');
-                        addGroup.innerHTML = ''; // Clear hardcoded B/L/D fallback
-                        
-                        availableMeals.forEach(mealP => {
-                            const addBtn = document.createElement('button');
-                            addBtn.className = 'add-to-meal-btn';
-                            addBtn.textContent = mealP === 'Brunch' ? 'Br' : mealP[0].toUpperCase();
-                            addBtn.title = `Add to ${mealP}`;
-                            addBtn.setAttribute('data-meal', mealP);
-                            addBtn.setAttribute('data-recnum', item.recNum);
-
-                            // Visual state
-                            const isAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
-                            if (isAdded) {
-                                addBtn.innerHTML = '✓';
-                                addBtn.classList.add('added');
-                            }
-
-                            addBtn.addEventListener('click', (e) => {
-                                e.stopPropagation(); // prevent opening details
-                                const alreadyAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
-                                if (!alreadyAdded) {
-                                    currentMeal.push({ ...item, mealPeriod: mealP });
-                                } else {
-                                    const indexToRemove = currentMeal.findIndex(m => m.recNum === item.recNum && m.mealPeriod === mealP);
-                                    if (indexToRemove !== -1) currentMeal.splice(indexToRemove, 1);
-                                }
-                                updateMealCartUI();
                             });
-                            
-                            addGroup.appendChild(addBtn);
+
+                            // Add to Meal Buttons - Dynamically create buttons for each available meal period
+                            const addGroup = itemTmpl.querySelector('.meal-add-group');
+                            addGroup.innerHTML = ''; // Clear hardcoded B/L/D fallback
+
+                            availableMeals.forEach(mealP => {
+                                const addBtn = document.createElement('button');
+                                addBtn.className = 'add-to-meal-btn';
+                                addBtn.textContent = mealP === 'Brunch' ? 'Br' : mealP[0].toUpperCase();
+                                addBtn.title = `Add to ${mealP}`;
+                                addBtn.setAttribute('data-meal', mealP);
+                                addBtn.setAttribute('data-recnum', item.recNum);
+
+                                // Visual state
+                                const isAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                                if (isAdded) {
+                                    addBtn.innerHTML = '✓';
+                                    addBtn.classList.add('added');
+                                }
+
+                                addBtn.addEventListener('click', (e) => {
+                                    e.stopPropagation(); // prevent opening details
+                                    const alreadyAdded = currentMeal.some(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                                    if (!alreadyAdded) {
+                                        currentMeal.push({ ...item, mealPeriod: mealP });
+                                    } else {
+                                        const indexToRemove = currentMeal.findIndex(m => m.recNum === item.recNum && m.mealPeriod === mealP);
+                                        if (indexToRemove !== -1) currentMeal.splice(indexToRemove, 1);
+                                    }
+                                    updateMealCartUI();
+                                });
+
+                                addGroup.appendChild(addBtn);
+                            });
+
+                            // Card click handler to toggle ingredients
+                            const card = itemTmpl.querySelector('.menu-item');
+                            const details = itemTmpl.querySelector('.item-details');
+                            card.addEventListener('click', (e) => {
+                                // Prevent opening details if clicked on link or btn
+                                if (e.target.tagName !== 'A' && e.target.tagName !== 'BUTTON') {
+                                    details.classList.toggle('hidden');
+                                }
+                            });
+
+                            grid.appendChild(itemTmpl);
                         });
 
-                        // Card click handler to toggle ingredients
-                        const card = itemTmpl.querySelector('.menu-item');
-                        const details = itemTmpl.querySelector('.item-details');
-                        card.addEventListener('click', (e) => {
-                            // Prevent opening details if clicked on link or btn
-                            if (e.target.tagName !== 'A' && e.target.tagName !== 'BUTTON') {
-                                details.classList.toggle('hidden');
-                            }
-                        });
-
-                        grid.appendChild(itemTmpl);
-                    });
-
-                    mealCategories.appendChild(categoryTmpl);
+                        mealCategories.appendChild(categoryTmpl);
+                    }
                 }
+
+                menuContainer.appendChild(mealTemplate);
             }
+        });
 
-            menuContainer.appendChild(mealTemplate);
+        if (summaryContainer) {
+            if (totalItemsInMess > 0) {
+                summaryContainer.innerHTML = `Showing <strong>${filteredItemsInMess}</strong> out of <strong>${totalItemsInMess}</strong> total items today at ${locationName}.`;
+            } else {
+                summaryContainer.innerHTML = '';
+            }
         }
-    });
 
-    if (summaryContainer) {
-        if (totalItemsInMess > 0) {
-            summaryContainer.innerHTML = `Showing <strong>${filteredItemsInMess}</strong> out of <strong>${totalItemsInMess}</strong> total items today at ${locationName}.`;
-        } else {
-            summaryContainer.innerHTML = '';
-        }
-    }
-
-    // If an entire location has no items that fit
+        // If an entire location has no items that fit
         if (menuContainer.children.length === 0) {
             menuContainer.innerHTML = '<p style="text-align:center; padding: 2rem;">No items found matching your specific filters for this location.</p>';
         }
