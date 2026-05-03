@@ -97,15 +97,22 @@ def scrape_menus(date_str: str) -> Dict[str, Any]:
             res = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'})
             soup = BeautifulSoup(res.text, "html.parser")
             
-            # The page puts menus in tabs "pane-1" (Breakfast), "pane-2" (Lunch), "pane-3" (Dinner)
-            meals_data = {
-                "Breakfast": "pane-1",
-                "Lunch": "pane-2",
-                "Dinner": "pane-3"
-            }
+            # Dynamic meal period detection from tabs
+            tabs = soup.select('ul.nav-tabs a')
+            meals_on_page = {}
+            for tab in tabs:
+                href = tab.get('href')
+                if href and href.startswith('#'):
+                    pane_id = href.replace('#', '')
+                    meal_name = tab.text.strip()
+                    meals_on_page[meal_name] = pane_id
             
             location_result = {}
-            for meal_name, pane_id in meals_data.items():
+            # If no tabs found, fallback to old hardcoded logic just in case
+            if not meals_on_page:
+                meals_on_page = {"Breakfast": "pane-1", "Lunch": "pane-2", "Dinner": "pane-3"}
+
+            for meal_name, pane_id in meals_on_page.items():
                 categories = {}
                 current_category = "General"
                 

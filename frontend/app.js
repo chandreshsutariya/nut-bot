@@ -463,11 +463,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const locationMeals = menuData.locations[locationName];
+        const mealOrder = ['Breakfast', 'Brunch', 'Lunch', 'Dinner'];
+        
+        // Get all meal keys from the data and sort them logically
+        const availableMeals = Object.keys(locationMeals).sort((a, b) => {
+            let indexA = mealOrder.indexOf(a);
+            let indexB = mealOrder.indexOf(b);
+            if (indexA === -1) indexA = 99;
+            if (indexB === -1) indexB = 99;
+            return indexA - indexB;
+        });
 
         let totalItemsInMess = 0;
         let filteredItemsInMess = 0;
 
-        ['Breakfast', 'Lunch', 'Dinner'].forEach(meal => {
+        availableMeals.forEach(meal => {
             const categories = locationMeals[meal];
             if (!categories || Object.keys(categories).length === 0) return;
 
@@ -618,15 +628,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             }
                         });
 
-                        // Add to Meal Buttons
-                        const addBtns = itemTmpl.querySelectorAll('.add-to-meal-btn');
-                        addBtns.forEach(addBtn => {
-                            const mealP = addBtn.getAttribute('data-meal');
-                            if (!availableMeals.includes(mealP)) {
-                                addBtn.style.display = 'none';
-                                return;
-                            }
-
+                        // Add to Meal Buttons - Dynamically create buttons for each available meal period
+                        const addGroup = itemTmpl.querySelector('.meal-add-group');
+                        addGroup.innerHTML = ''; // Clear hardcoded B/L/D fallback
+                        
+                        availableMeals.forEach(mealP => {
+                            const addBtn = document.createElement('button');
+                            addBtn.className = 'add-to-meal-btn';
+                            addBtn.textContent = mealP === 'Brunch' ? 'Br' : mealP[0].toUpperCase();
+                            addBtn.title = `Add to ${mealP}`;
+                            addBtn.setAttribute('data-meal', mealP);
                             addBtn.setAttribute('data-recnum', item.recNum);
 
                             // Visual state
@@ -647,6 +658,8 @@ document.addEventListener('DOMContentLoaded', () => {
                                 }
                                 updateMealCartUI();
                             });
+                            
+                            addGroup.appendChild(addBtn);
                         });
 
                         // Card click handler to toggle ingredients
