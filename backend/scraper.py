@@ -36,9 +36,16 @@ def get_item_details(rec_num: str) -> Dict[str, Any]:
         text = soup.get_text(separator='\n', strip=True)
         
         ingredients_str = ""
-        idx = text.lower().find("ngredient")
-        if idx != -1:
-            ingredients_str = text[idx:idx+1000]
+        lower_text = text.lower()
+        start_idx = lower_text.find("ngredient")
+        if start_idx != -1:
+            # Find the end of the relevant data section (the disclaimer footer)
+            end_idx = lower_text.find("the nutrient composition of food may vary")
+            if end_idx != -1 and end_idx > start_idx:
+                ingredients_str = text[start_idx:end_idx].strip()
+            else:
+                # Fallback to a large chunk if disclaimer is missing
+                ingredients_str = text[start_idx:start_idx+5000].strip()
         
         nutrition_data = {
             "calories": 0.0,
