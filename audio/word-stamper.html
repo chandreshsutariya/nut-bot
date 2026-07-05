@@ -665,6 +665,9 @@
   $('rate').addEventListener('change', e => player.playbackRate = parseFloat(e.target.value));
   $('stampMode').addEventListener('change', () => {
     updateCursor(cursor);   // snap cursor to line start & toggle line highlight
+    // force the playback highlight to re-apply in the new mode
+    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    activeIdx = -1;
     saveLocal();
     toast(lineMode() ? 'Line-by-line mode: one stamp per line' : 'Word-by-word mode');
   });
