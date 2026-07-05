@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Stamper — MP3 word/line timing & SRT export</title>
+<style>
+  :root {
+    --bg: #10141c;
+    --panel: #181e2a;
+    --panel2: #1f2736;
+    --border: #2c3752;
+    --text: #e8ecf4;
+    --dim: #8b95ab;
+    --accent: #4ade80;
+    --accent-dark: #14532d;
+    --blue: #60a5fa;
+    --danger: #f87171;
+    --word-size: 28px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Gujarati", "Noto Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ---------- Sidebar ---------- */
+  #sidebar {
+    width: 330px;
+    min-width: 330px;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+  h2 {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--dim); margin-bottom: 6px;
+  }
+  section { border-top: 1px solid var(--border); padding-top: 12px; }
+
+  button {
+    font: inherit; color: var(--text);
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    white-space: nowrap;
+  }
+  button:hover { background: #273349; border-color: #3d4d73; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent-dark); border-color: var(--accent); color: #d9ffe6; }
+  button.primary:hover { background: #166534; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row button { flex: 1; }
+  .btn-col { display: flex; flex-direction: column; gap: 8px; }
+
+  input[type="file"] { display: none; }
+  .filelabel {
+    display: block; text-align: center;
+    background: var(--panel2); border: 1px dashed var(--border);
+    border-radius: 10px; padding: 10px; cursor: pointer;
+    color: var(--dim); font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .filelabel:hover { border-color: var(--blue); color: var(--text); }
+  .filelabel.loaded { color: var(--accent); border-style: solid; }
+
+  textarea {
+    width: 100%; min-height: 110px; resize: vertical;
+    font: inherit; font-size: 14px;
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px;
+  }
+  input[type="number"], select {
+    width: 100%; font: inherit;
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--blue); }
+  .hint { font-size: 11.5px; color: var(--dim); line-height: 1.45; margin-top: 5px; }
+
+  audio { width: 100%; height: 36px; }
+
+  #stampBtn {
+    font-size: 18px; font-weight: 700; padding: 16px;
+    border-radius: 14px;
+    background: var(--accent-dark); border: 2px solid var(--accent); color: #d9ffe6;
+  }
+  #stampBtn:hover { background: #166534; }
+
+  .stats { display: flex; gap: 8px; }
+  .stat {
+    flex: 1; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .stat b { font-size: 20px; display: block; }
+  .stat span { font-size: 10.5px; color: var(--dim); }
+
+  #toast {
+    position: fixed; left: 16px; bottom: 16px; z-index: 50;
+    background: var(--accent-dark); border: 1px solid var(--accent);
+    color: #d9ffe6; padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { background: #57272b; border-color: var(--danger); color: #ffe2e2; }
+
+  /* ---------- Main word area ---------- */
+  #main {
+    flex: 1; height: 100vh; overflow-y: auto;
+    padding: 40px 48px 50vh 48px;
+  }
+  #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
+  #placeholder kbd {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 5px; padding: 1px 7px; font-size: 12px;
+  }
+
+  .line { display: flex; flex-wrap: wrap; gap: 14px 26px; margin-bottom: 34px; }
+
+  .word {
+    position: relative;
+    font-size: var(--word-size);
+    line-height: 1.25;
+    padding: 6px 14px 4px;
+    border-radius: 12px;
+    cursor: pointer;
+    color: var(--dim);
+    border: 2px solid transparent;
+    transition: background .1s, color .1s;
+    user-select: none;
+  }
+  .word .num {
+    position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-weight: 600;
+    background: #2a3040; color: #aab4c8;
+    border-radius: 6px; padding: 1px 6px;
+    pointer-events: none;
+  }
+  .word.stamped { color: var(--text); }
+  .word.stamped .num { background: #1e3a5f; color: var(--blue); }
+  .word.cursor { border-color: var(--blue); color: var(--text); }
+  .word.active {
+    background: var(--accent); color: #06220f !important;
+    font-weight: 700;
+  }
+  .word.active .num { background: #06220f; color: var(--accent); }
+  .word:hover { background: var(--panel2); }
+  .word.active:hover { background: var(--accent); }
+  .word .time {
+    position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+    font-size: 9.5px; color: var(--dim); white-space: nowrap;
+    opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  .word:hover .time, body.show-times .word.stamped .time { opacity: 1; }
+
+  @media (max-width: 760px) {
+    body { flex-direction: column; overflow: auto; }
+    #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    #main { height: auto; padding: 24px 18px 40vh; }
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>🎙️ Word Stamper</h1>
+
+  <div>
+    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio (mp3 / wav / m4a)</label>
+    <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
+    <audio id="player" controls style="margin-top:8px;"></audio>
+  </div>
+
+  <section>
+    <h2>Lyrics / text</h2>
+    <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
+    <div class="btn-row" style="margin-top:8px;">
+      <button id="loadWordsBtn" class="primary">Load words</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Playback</h2>
+    <div class="btn-col">
+      <div class="btn-row">
+        <button id="playBtn" class="primary">Play / Pause</button>
+        <button id="restartBtn">Restart</button>
+      </div>
+      <div class="btn-row">
+        <button id="back5">⟲ 5 sec</button>
+        <button id="fwd5">5 sec ⟳</button>
+      </div>
+      <select id="rate">
+        <option value="0.5">Speed 0.5×</option>
+        <option value="0.65">Speed 0.65×</option>
+        <option value="0.8">Speed 0.8×</option>
+        <option value="1" selected>Speed 1×</option>
+        <option value="1.25">Speed 1.25×</option>
+        <option value="1.5">Speed 1.5×</option>
+      </select>
+    </div>
+  </section>
+
+  <section>
+    <h2>Stamping</h2>
+    <div class="btn-col">
+      <button id="stampBtn">⏱ STAMP (Space)</button>
+      <div class="btn-row">
+        <button id="undoBtn">↩ Undo (⌫)</button>
+        <button id="clearBtn">Clear all</button>
+      </div>
+    </div>
+    <div class="hint">
+      Play the audio and hit <b>Space</b> (or the STAMP button) exactly when each
+      word is sung. Click any word to jump the cursor there; if it's already
+      stamped, clicking also seeks the audio to it. <b>Backspace</b> undoes the
+      last stamp and rewinds slightly.
+    </div>
+  </section>
+
+  <section>
+    <h2>Timing offset</h2>
+    <input type="number" id="offset" step="0.1" value="0">
+    <div class="hint">Timing offset in seconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
+    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
+      <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
+    </label>
+  </section>
+
+  <section>
+    <h2>Word display size</h2>
+    <input type="range" id="sizeSlider" min="16" max="64" value="28">
+    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
+      <input type="checkbox" id="showTimes"> Always show stamped times under words
+    </label>
+  </section>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><b id="statWords">0</b><span>Displayed tokens</span></div>
+      <div class="stat"><b id="statStamped">0</b><span>Stamped</span></div>
+      <div class="stat"><b id="statDur">0:00</b><span>Audio duration</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Export</h2>
+    <div class="btn-col">
+      <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
+      <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
+      <div class="btn-row">
+        <button id="saveProject">💾 Save project</button>
+        <label class="filelabel" for="loadProjectFile" style="flex:1;border-radius:22px;padding:9px 14px;">📁 Load project / SRT</label>
+      </div>
+      <input type="file" id="loadProjectFile" accept=".json,.srt">
+    </div>
+    <div class="hint">Progress also autosaves in this browser. "Load project / SRT" restores a saved .json project, or imports timings from a word-by-word .srt onto the current words.</div>
+  </section>
+</div>
+
+<div id="main">
+  <div id="placeholder">
+    <p style="font-size:22px;margin-bottom:14px;">👋 How to use</p>
+    <p>1. <b>Load your MP3</b> on the left.</p>
+    <p>2. <b>Paste the lyrics</b> (any language — Gujarati, Hindi, English…) and press <b>Load words</b>. Each text line becomes one subtitle line.</p>
+    <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> on every word as it is sung. <kbd>⌫ Backspace</kbd> = undo &amp; rewind. Slow the speed down for fast songs.</p>
+    <p>4. During playback, stamped words highlight karaoke-style so you can check your timing. Fine-tune with the offset box, or re-stamp any word by clicking it and pressing <kbd>Space</kbd>.</p>
+    <p>5. <b>Export</b> the word-by-word or line-by-line <b>.srt</b>.</p>
+  </div>
+  <div id="wordsArea"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- state ----------
+  // words: flat array of {text, line, start} ; start === null when unstamped
+  let words = [];
+  let lineCount = 0;
+  let cursor = 0;              // index of next word to stamp
+  let activeIdx = -1;          // currently highlighted word during playback
+  let audioName = '';
+  let undoStack = [];          // [{idx, prevStart}]
+
+  const $ = id => document.getElementById(id);
+  const player = $('player');
+  const wordsArea = $('wordsArea');
+
+  // ---------- helpers ----------
+  function toast(msg, err = false) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'show' + (err ? ' err' : '');
+    clearTimeout(toast._h);
+    toast._h = setTimeout(() => t.className = '', 2600);
+  }
+
+  function fmtClock(sec) {
+    if (!isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  function fmtSrt(sec) {
+    sec = Math.max(0, sec);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor(sec / 60) % 60;
+    const s = Math.floor(sec % 60);
+    const ms = Math.round((sec - Math.floor(sec)) * 1000);
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' +
+           String(s).padStart(2, '0') + ',' + String(ms).padStart(3, '0');
+  }
+
+  function offsetVal() { return parseFloat($('offset').value) || 0; }
+
+  // ---------- rendering ----------
+  function render() {
+    wordsArea.innerHTML = '';
+    $('placeholder').style.display = words.length ? 'none' : 'block';
+    let currentLine = -1, lineEl = null;
+    words.forEach((w, i) => {
+      if (w.line !== currentLine) {
+        currentLine = w.line;
+        lineEl = document.createElement('div');
+        lineEl.className = 'line';
+        wordsArea.appendChild(lineEl);
+      }
+      const el = document.createElement('div');
+      el.className = 'word';
+      el.dataset.i = i;
+      el.innerHTML = '<span class="num">' + (i + 1) + '</span>' +
+                     '<span class="txt"></span>' +
+                     '<span class="time"></span>';
+      el.querySelector('.txt').textContent = w.text;
+      lineEl.appendChild(el);
+      w.el = el;
+      updateWordEl(i);
+    });
+    updateCursor(cursor);
+    updateStats();
+  }
+
+  function updateWordEl(i) {
+    const w = words[i];
+    if (!w.el) return;
+    w.el.classList.toggle('stamped', w.start !== null);
+    w.el.querySelector('.time').textContent = w.start !== null ? w.start.toFixed(2) + 's' : '';
+  }
+
+  function updateCursor(i) {
+    if (words[cursor] && words[cursor].el) words[cursor].el.classList.remove('cursor');
+    cursor = Math.max(0, Math.min(i, words.length));
+    if (words[cursor] && words[cursor].el) {
+      words[cursor].el.classList.add('cursor');
+      words[cursor].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }
+
+  function updateStats() {
+    $('statWords').textContent = words.length;
+    $('statStamped').textContent = words.filter(w => w.start !== null).length;
+  }
+
+  // ---------- loading words ----------
+  function loadWords() {
+    const text = $('lyrics').value.trim();
+    if (!text) { toast('Paste some lyrics first', true); return; }
+    if (words.some(w => w.start !== null) &&
+        !confirm('Loading new words clears existing stamps. Continue?')) return;
+    words = [];
+    lineCount = 0;
+    undoStack = [];
+    text.split(/\n+/).forEach(line => {
+      const parts = line.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return;
+      parts.forEach(p => words.push({ text: p, line: lineCount, start: null }));
+      lineCount++;
+    });
+    cursor = 0;
+    render();
+    saveLocal();
+    toast(words.length + ' words loaded in ' + lineCount + ' lines');
+  }
+
+  // ---------- stamping ----------
+  function stamp() {
+    if (!words.length) { toast('Load words first', true); return; }
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    if (cursor >= words.length) { toast('All words stamped ✔'); return; }
+    const t = player.currentTime;
+    undoStack.push({ idx: cursor, prevStart: words[cursor].start });
+    words[cursor].start = t;
+    updateWordEl(cursor);
+    updateCursor(cursor + 1);
+    updateStats();
+    saveLocal();
+  }
+
+  function undo() {
+    const u = undoStack.pop();
+    if (!u) { toast('Nothing to undo', true); return; }
+    words[u.idx].start = u.prevStart;
+    updateWordEl(u.idx);
+    updateCursor(u.idx);
+    updateStats();
+    player.currentTime = Math.max(0, player.currentTime - 2.5);
+    saveLocal();
+  }
+
+  function clearAll() {
+    if (!words.length) return;
+    if (!confirm('Clear ALL stamps?')) return;
+    words.forEach((w, i) => { w.start = null; updateWordEl(i); });
+    undoStack = [];
+    updateCursor(0);
+    updateStats();
+    saveLocal();
+  }
+
+  // ---------- playback highlight ----------
+  function tick() {
+    if (words.length && !player.paused) {
+      const t = player.currentTime - offsetVal();
+      let idx = -1;
+      for (let i = 0; i < words.length; i++) {
+        if (words[i].start !== null && words[i].start <= t) idx = i;
+        else if (words[i].start !== null && words[i].start > t) break;
+      }
+      if (idx !== activeIdx) {
+        if (activeIdx >= 0 && words[activeIdx] && words[activeIdx].el)
+          words[activeIdx].el.classList.remove('active');
+        activeIdx = idx;
+        if (activeIdx >= 0 && words[activeIdx].el) {
+          words[activeIdx].el.classList.add('active');
+          words[activeIdx].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---------- SRT building ----------
+  function stampedWords() {
+    return words.map((w, i) => ({ ...w, i })).filter(w => w.start !== null);
+  }
+
+  function buildWordSrt() {
+    const sw = stampedWords();
+    const off = $('applyOffsetExport').checked ? offsetVal() : 0;
+    const dur = isFinite(player.duration) ? player.duration : Infinity;
+    let out = '', n = 1;
+    for (let k = 0; k < sw.length; k++) {
+      const start = sw[k].start + off;
+      let end = (k + 1 < sw.length) ? sw[k + 1].start + off : Math.min(start + 1.5, dur);
+      if (end <= start) end = start + 0.3;
+      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + sw[k].text + '\n\n';
+    }
+    return out;
+  }
+
+  function buildLineSrt() {
+    const off = $('applyOffsetExport').checked ? offsetVal() : 0;
+    const dur = isFinite(player.duration) ? player.duration : Infinity;
+    // group stamped words by line
+    const lines = [];
+    for (const w of stampedWords()) {
+      if (!lines.length || lines[lines.length - 1].line !== w.line)
+        lines.push({ line: w.line, text: [], start: w.start, lastStart: w.start });
+      const L = lines[lines.length - 1];
+      L.text.push(w.text);
+      L.lastStart = w.start;
+    }
+    let out = '', n = 1;
+    for (let k = 0; k < lines.length; k++) {
+      const start = lines[k].start + off;
+      let end = (k + 1 < lines.length)
+        ? lines[k + 1].start + off
+        : Math.min(lines[k].lastStart + off + 2.5, dur);
+      if (end <= start) end = start + 0.5;
+      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
+             lines[k].text.join(' ') + '\n\n';
+    }
+    return out;
+  }
+
+  function download(content, filename, mime) {
+    const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  function baseName() {
+    return (audioName || 'subtitles').replace(/\.[^.]+$/, '');
+  }
+
+  // ---------- SRT import ----------
+  function parseSrtTimes(text) {
+    // returns array of {start, end, text}
+    const cues = [];
+    const re = /(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/;
+    const blocks = text.replace(/\r/g, '').split(/\n\n+/);
+    for (const b of blocks) {
+      const lines = b.trim().split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(re);
+        if (m) {
+          const start = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4].padEnd(3, '0')) / 1000;
+          const end = (+m[5]) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8].padEnd(3, '0')) / 1000;
+          cues.push({ start, end, text: lines.slice(i + 1).join(' ').trim() });
+          break;
+        }
+      }
+    }
+    return cues;
+  }
+
+  function importSrt(text) {
+    const cues = parseSrtTimes(text);
+    if (!cues.length) { toast('No cues found in that SRT', true); return; }
+    if (!words.length) {
+      // no words loaded — build words from the SRT itself (each cue = one word, all one line per cue gap)
+      words = [];
+      lineCount = 0;
+      cues.forEach(c => {
+        const parts = c.text.split(/\s+/).filter(Boolean);
+        if (parts.length === 1) {
+          words.push({ text: parts[0], line: lineCount, start: c.start });
+        } else {
+          parts.forEach(p => words.push({ text: p, line: lineCount, start: null }));
+          if (words.length) words[words.length - parts.length].start = c.start;
+          lineCount++;
+        }
+      });
+      if (cues.every(c => c.text.split(/\s+/).length === 1)) lineCount = 1;
+      cursor = words.length;
+      render();
+      saveLocal();
+      toast('Built ' + words.length + ' words from SRT');
+      return;
+    }
+    // words already loaded: map cue times onto words in order
+    const n = Math.min(cues.length, words.length);
+    for (let i = 0; i < n; i++) words[i].start = cues[i].start;
+    cursor = n;
+    undoStack = [];
+    words.forEach((w, i) => updateWordEl(i));
+    updateCursor(n);
+    updateStats();
+    saveLocal();
+    toast('Applied ' + n + ' timings from SRT');
+  }
+
+  // ---------- project save/load ----------
+  function projectData() {
+    return {
+      app: 'word-stamper', v: 1,
+      audioName,
+      lyrics: $('lyrics').value,
+      offset: offsetVal(),
+      words: words.map(w => ({ t: w.text, l: w.line, s: w.start }))
+    };
+  }
+
+  function loadProject(d) {
+    if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
+    $('lyrics').value = d.lyrics || '';
+    $('offset').value = d.offset || 0;
+    words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
+    lineCount = words.length ? words[words.length - 1].line + 1 : 0;
+    cursor = words.findIndex(w => w.start === null);
+    if (cursor < 0) cursor = words.length;
+    undoStack = [];
+    render();
+    toast('Project loaded — ' + words.length + ' words');
+  }
+
+  const LS_KEY = 'word-stamper-autosave';
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(projectData())); } catch (e) {}
+  }
+  function restoreLocal() {
+    try {
+      const d = JSON.parse(localStorage.getItem(LS_KEY));
+      if (d && d.words && d.words.length) {
+        loadProject(d);
+        if (d.audioName) toast('Restored autosave. Re-load the audio file: ' + d.audioName);
+      }
+    } catch (e) {}
+  }
+
+  // ---------- events ----------
+  $('audioFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    audioName = f.name;
+    player.src = URL.createObjectURL(f);
+    const lbl = $('audioLabel');
+    lbl.textContent = '🎵 ' + f.name;
+    lbl.classList.add('loaded');
+    saveLocal();
+  });
+
+  player.addEventListener('loadedmetadata', () => {
+    $('statDur').textContent = fmtClock(player.duration);
+  });
+
+  $('loadWordsBtn').addEventListener('click', loadWords);
+  $('playBtn').addEventListener('click', () => player.paused ? player.play() : player.pause());
+  $('restartBtn').addEventListener('click', () => { player.currentTime = 0; player.play(); });
+  $('back5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
+  $('fwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
+  $('rate').addEventListener('change', e => player.playbackRate = parseFloat(e.target.value));
+  $('stampBtn').addEventListener('click', stamp);
+  $('undoBtn').addEventListener('click', undo);
+  $('clearBtn').addEventListener('click', clearAll);
+  $('offset').addEventListener('change', saveLocal);
+
+  $('sizeSlider').addEventListener('input', e =>
+    document.documentElement.style.setProperty('--word-size', e.target.value + 'px'));
+  $('showTimes').addEventListener('change', e =>
+    document.body.classList.toggle('show-times', e.target.checked));
+
+  $('exportWordSrt').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    download(buildWordSrt(), baseName() + '_word_by_word.srt');
+    toast('Word-by-word SRT exported');
+  });
+  $('exportLineSrt').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    download(buildLineSrt(), baseName() + '_lines.srt');
+    toast('Line-by-line SRT exported');
+  });
+  $('saveProject').addEventListener('click', () => {
+    download(JSON.stringify(projectData(), null, 2), baseName() + '_project.json', 'application/json');
+    toast('Project saved');
+  });
+  $('loadProjectFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const txt = reader.result;
+      if (f.name.toLowerCase().endsWith('.srt')) importSrt(txt);
+      else {
+        try { loadProject(JSON.parse(txt)); }
+        catch (err) { toast('Could not parse that file', true); }
+      }
+      saveLocal();
+    };
+    reader.readAsText(f, 'utf-8');
+    e.target.value = '';
+  });
+
+  // click word: move cursor there; if stamped, also seek audio to it
+  wordsArea.addEventListener('click', e => {
+    const el = e.target.closest('.word');
+    if (!el) return;
+    const i = +el.dataset.i;
+    updateCursor(i);
+    if (words[i].start !== null && player.src) {
+      player.currentTime = Math.max(0, words[i].start + offsetVal());
+    }
+  });
+
+  // keyboard
+  document.addEventListener('keydown', e => {
+    const tag = document.activeElement.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); stamp(); }
+    else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
+    else if (e.code === 'Enter') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); player.currentTime += 5; }
+  });
+
+  restoreLocal();
+})();
+</script>
+</body>
+</html>

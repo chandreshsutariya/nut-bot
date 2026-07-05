@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Gujarati Lyrics Studio Pro</title>
+    
+    <!-- 🌊 WAVESURFER DIRECT LINK (No separate file needed if online) -->
+    <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+
+    <style>
+        /* 🌟 PRO STUDIO THEME & iOS 26 OPTIMIZATIONS 🌟 */
+        :root {
+            --bg-dark: #0f172a; --bg-panel: #1e293b; --bg-card: #334155;
+            --text-main: #f8fafc; --text-muted: #94a3b8;
+            --accent: #6366f1; --accent-hover: #4f46e5;
+            --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --radius: 12px;
+            env-safe-top: env(safe-area-inset-top, 0px);
+            env-safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-dark); color: var(--text-main);
+            margin: 0; padding: var(--env-safe-top) 15px var(--env-safe-bottom) 15px;
+            height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* 🎬 FULL SCREEN KARAOKE PREVIEW */
+        #karaokePreview {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 9999; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center; padding: 20px;
+        }
+        #karaokeText { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 20px var(--accent); line-height: 1.5; }
+        .close-karaoke { position: absolute; top: 40px; right: 30px; font-size: 20px; background: var(--danger); color: white; border: none; padding: 10px 20px; border-radius: 20px; }
+
+        /* HEADER */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--bg-card); flex-shrink: 0; }
+        .header h1 { margin: 0; font-size: 20px; font-weight: 800; background: linear-gradient(to right, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header-actions { display: flex; gap: 8px; }
+
+        /* MAIN LAYOUT */
+        .studio-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 15px; flex-grow: 1; min-height: 0; padding-top: 15px; }
+
+        /* CARDS */
+        .panel { background: var(--bg-panel); border-radius: var(--radius); padding: 15px; display: flex; flex-direction: column; border: 1px solid var(--bg-card); overflow: hidden; }
+        .panel-full { grid-column: 1 / span 2; flex-shrink: 0; }
+        .panel-title { font-size: 14px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin: 0 0 10px 0; border-bottom: 1px solid var(--bg-card); padding-bottom: 8px; display: flex; justify-content: space-between; }
+
+        /* BUTTONS & INPUTS */
+        button, select, input {
+            background: var(--bg-card); color: var(--text-main); border: 1px solid transparent;
+            padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; outline: none;
+        }
+        button:active { transform: scale(0.96); }
+        .btn-primary { background: var(--accent); }
+        .btn-success { background: var(--success); }
+        .btn-warning { background: var(--warning); color: #000; }
+        
+        textarea { width: 100%; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--bg-card); border-radius: 8px; padding: 12px; resize: none; flex-grow: 1; font-size: 15px; }
+
+        /* AUDIO & WAVEFORM */
+        .audio-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; align-items: center; }
+        #waveform { width: 100%; height: 70px; background: var(--bg-dark); border-radius: 8px; border: 1px solid var(--bg-card); overflow: hidden; position: relative; }
+        #track-markers { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .marker-line { position: absolute; top: 0; height: 100%; border-left: 2px solid var(--success); background: rgba(16, 185, 129, 0.15); border-right: 1px dashed rgba(16, 185, 129, 0.4); }
+        .marker-text { position: absolute; top: 2px; left: 4px; font-size: 10px; font-weight: bold; background: rgba(0,0,0,0.6); padding: 2px 4px; border-radius: 4px; }
+
+        /* SYNC DASHBOARD */
+        .sync-hud { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .time-clock { font-family: monospace; font-size: 24px; font-weight: 900; color: var(--warning); background: #000; padding: 5px 15px; border-radius: 8px; flex-shrink: 0; }
+        .capture-big { flex-grow: 1; height: 50px; font-size: 18px; font-weight: 800; border-radius: 12px; }
+
+        #listView { background: var(--bg-dark); flex-grow: 1; border-radius: 8px; border: 1px solid var(--bg-card); padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+        .list-item { display: flex; justify-content: space-between; background: var(--bg-card); padding: 8px 12px; border-radius: 6px; font-size: 14px; cursor: pointer; transition: 0.2s; border: 1px solid transparent; }
+        .list-item.captured { border-color: var(--success); }
+        .list-item.active-play { background: var(--accent); color: white; transform: scale(1.02); }
+        .item-time { font-family: monospace; color: var(--text-muted); font-size: 12px; }
+
+        /* TABS */
+        .tabs { display: flex; gap: 5px; margin-bottom: 10px; background: var(--bg-dark); padding: 4px; border-radius: 8px; }
+        .tab { flex: 1; text-align: center; padding: 6px; font-size: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; color: var(--text-muted); }
+        .tab.active { background: var(--bg-panel); color: var(--text-main); }
+        .tab-content { display: none; flex-direction: column; flex-grow: 1; }
+        .tab-content.active { display: flex; }
+
+        /* EXPORT GRID */
+        .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+
+        /* iOS FIXES */
+        @media (max-width: 800px) {
+            .studio-grid { display: flex; flex-direction: column; height: auto; overflow-y: auto; padding-bottom: 50px; }
+            body { overflow-y: auto; }
+            .panel { min-height: 300px; flex-shrink: 0; }
+            .panel-full { min-height: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 🎬 KARAOKE FULLSCREEN -->
+    <div id="karaokePreview">
+        <button class="close-karaoke" onclick="toggleKaraoke()">✖ Close Preview</button>
+        <div id="karaokeText">તમારા શબ્દો અહીં દેખાશે...</div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="header">
+        <h1>Gujarati Lyrics Studio Pro</h1>
+        <div class="header-actions">
+            <button onclick="saveProject()" class="btn-success">💾 Save Project</button>
+            <button onclick="document.getElementById('loadProject').click()">📂 Load</button>
+            <input type="file" id="loadProject" style="display: none;" onchange="loadProject(event)" accept=".json">
+        </div>
+    </header>
+
+    <!-- MAIN STUDIO -->
+    <div class="studio-grid">
+        
+        <!-- PANEL 1: AUDIO & WAVEFORM -->
+        <div class="panel panel-full">
+            <div class="panel-title">
+                <span>1. Audio Dashboard</span>
+                <span id="audioStatus" style="color: var(--danger);">No Audio</span>
+            </div>
+            
+            <div class="audio-controls">
+                <input type="file" id="audioInput" accept="audio/*, video/*" style="width: 200px;">
+                <button class="btn-primary" id="playBtn" onclick="togglePlay()">▶ Play/Pause (Enter)</button>
+                <select id="playbackSpeed" onchange="changeSpeed()">
+                    <option value="0.25">Speed: 0.25x</option>
+                    <option value="0.5">Speed: 0.50x</option>
+                    <option value="0.75">Speed: 0.75x</option>
+                    <option value="1" selected>Speed: Normal</option>
+                    <option value="1.25">Speed: 1.25x</option>
+                    <option value="1.5">Speed: 1.50x</option>
+                    <option value="2">Speed: 2.00x</option>
+                </select>
+                <button onclick="skip(-0.5)">⏪ -0.5s</button>
+                <button onclick="skip(0.5)">⏩ +0.5s</button>
+                
+                <!-- A-B Loop Tool -->
+                <button id="btnLoopA" onclick="setLoop('A')" style="margin-left: auto;">🔁 Set A</button>
+                <button id="btnLoopB" onclick="setLoop('B')">🔁 Set B</button>
+                <button onclick="clearLoop()" style="color: var(--danger);">✖ Clear Loop</button>
+                
+                <!-- Zoom -->
+                <span style="font-size:12px; font-weight:bold; margin-left:10px;">🔍 Zoom:</span>
+                <input type="range" id="zoomSlider" min="10" max="500" value="50" style="width:100px;" oninput="updateZoom()">
+            </div>
+
+            <div id="waveform">
+                <div id="track-markers"></div>
+            </div>
+        </div>
+
+        <!-- PANEL 2: LYRICS INPUT & AI TOOLS -->
+        <div class="panel">
+            <div class="panel-title">2. Text Processing</div>
+            
+            <!-- Tabs for Tools -->
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('tab-input', this)">Lyrics Input</div>
+                <div class="tab" onclick="switchTab('tab-tools', this)">AI & Text Tools</div>
+            </div>
+
+            <!-- Tab 1: Input -->
+            <div id="tab-input" class="tab-content active">
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                    <select id="parseMode" style="flex-grow: 1;">
+                        <option value="word">📝 Word by Word</option>
+                        <option value="line">📜 Line by Line</option>
+                        <option value="para">📚 Paragraph</option>
+                    </select>
+                    <button class="btn-primary" onclick="processText()">Generate</button>
+                </div>
+                <textarea id="lyricsBox" placeholder="અહીં લિરેક્સ પેસ્ટ કરો..."></textarea>
+            </div>
+
+            <!-- Tab 2: AI Tools -->
+            <div id="tab-tools" class="tab-content">
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <div style="background:var(--bg-dark); padding:10px; border-radius:8px;">
+                        <b style="font-size:12px; display:block; margin-bottom:5px;">🎭 Text Presets (Auto Format):</b>
+                        <div style="display:flex; gap:5px;">
+                            <button onclick="applyPreset('sanskrit')">🕉 Sanskrit Shloka</button>
+                            <button onclick="applyPreset('kirtan')">🪘 Kirtan Mode</button>
+                        </div>
+                    </div>
+                    
+                    <div style="background:var(--bg-dark); padding:10px; border-radius:8px;">
+                        <b style="font-size:12px; display:block; margin-bottom:5px;">🔍 Search & Replace:</b>
+                        <input type="text" id="searchTxt" placeholder="Find..." style="width:100%; margin-bottom:5px;">
+                        <input type="text" id="replaceTxt" placeholder="Replace with..." style="width:100%; margin-bottom:5px;">
+                        <button onclick="searchReplace()" class="btn-warning" style="width:100%;">Replace All</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL 3: SYNC DASHBOARD -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>3. Live Sync Dashboard</span>
+                <span id="progressCount" style="color:var(--success);">0 / 0</span>
+            </div>
+
+            <div class="sync-hud">
+                <div class="time-clock" id="clock">00:00.000</div>
+                <button class="btn-success capture-big" id="captureBtn" onclick="captureTime()">📍 CAPTURE (Space)</button>
+            </div>
+            
+            <div style="display:flex; gap:10px; margin-bottom:10px;">
+                <button onclick="undoCapture()" class="btn-warning" style="flex:1;">↩️ Undo (Z)</button>
+                <button onclick="toggleKaraoke()" class="btn-primary" style="flex:1;">🎬 Full Preview</button>
+            </div>
+
+            <div id="listView">
+                <div style="text-align:center; padding:20px; color:var(--text-muted);">Text જનરેટ કરશો એટલે લિસ્ટ અહીં દેખાશે.</div>
+            </div>
+        </div>
+
+        <!-- PANEL 4: EXPORT SUITE -->
+        <div class="panel panel-full" style="min-height: 200px;">
+            <div class="panel-title">4. Universal Export Suite</div>
+            
+            <div style="display:flex; gap:20px; height:100%;">
+                
+                <div style="flex:1; display:flex; flex-direction:column; gap:10px;">
+                    <b style="font-size:12px; color:var(--text-muted);">🎥 Video Editors:</b>
+                    <div class="export-grid">
+                        <button onclick="exportData('srt-line')">Premiere Pro (SRT)</button>
+                        <button onclick="exportData('srt-capcut')">CapCut (SRT)</button>
+                        <button onclick="exportData('srt-vn')">VN App (SRT)</button>
+                        <button onclick="exportData('csv-davinci')">DaVinci (CSV)</button>
+                    </div>
+                    
+                    <b style="font-size:12px; color:var(--text-muted); margin-top:5px;">🎵 Audio & Text Formats:</b>
+                    <div class="export-grid">
+                        <button onclick="exportData('srt-word')">Word SRT</button>
+                        <button onclick="exportData('lrc-basic')">LRC File</button>
+                        <button onclick="exportData('lrc-enhanced')">Enhanced LRC</button>
+                        <button onclick="exportData('json')">Developer JSON</button>
+                        <button onclick="exportData('txt')">Plain TXT</button>
+                    </div>
+                </div>
+
+                <div style="flex:1; display:flex; flex-direction:column;">
+                    <textarea id="outputBox" placeholder="તમારું રિઝલ્ટ અહીં દેખાશે..." readonly></textarea>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button onclick="copyOutput()" class="btn-primary" style="flex:1;">📋 Copy Text</button>
+                        <button onclick="downloadOutput()" class="btn-success" style="flex:1;">💾 Download File</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 🌊 CORE WAVESURFER & AUDIO VARIABLES ---
+        let ws = null;
+        let audioPlayer = null;
+        let isReady = false;
+        
+        // Data Structure
+        let subtitles = [];
+        let currentIndex = 0;
+        
+        // A-B Loop
+        let loopA = null;
+        let loopB = null;
+
+        // UI Elements
+        const clock = document.getElementById('clock');
+        const listView = document.getElementById('listView');
+        const outputBox = document.getElementById('outputBox');
+        const captureBtn = document.getElementById('captureBtn');
+
+        // --- 🚀 1. INITIALIZATION ---
+        window.onload = () => {
+            initWaveSurfer();
+            loadAutoSave();
+            
+            // Core Animation Loop for UI Sync
+            requestAnimationFrame(coreLoop);
+        };
+
+        function initWaveSurfer() {
+            if (typeof WaveSurfer === 'undefined') {
+                alert("ઇન્ટરનેટ કનેક્શન નથી. લાઈબ્રેરી લોડ થઈ નથી."); return;
+            }
+            ws = WaveSurfer.create({
+                container: '#waveform',
+                waveColor: '#4f46e5',
+                progressColor: '#818cf8',
+                cursorColor: '#10b981',
+                barWidth: 2,
+                height: 70,
+                normalize: true,
+                minPxPerSec: 50
+            });
+
+            ws.on('ready', () => {
+                isReady = true;
+                audioPlayer = ws.getMediaElement();
+                document.getElementById('audioStatus').innerText = "✅ Ready";
+                document.getElementById('audioStatus').style.color = "var(--success)";
+                syncMarkersWidth();
+            });
+
+            ws.on('zoom', syncMarkersWidth);
+            
+            // A-B Loop Engine
+            ws.on('timeupdate', (time) => {
+                if(loopA !== null && loopB !== null && time >= loopB) {
+                    ws.setTime(loopA);
+                }
+            });
+        }
+
+        // --- 🎵 2. AUDIO CONTROLS ---
+        document.getElementById('audioInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('audioStatus').innerText = "⏳ Loading...";
+                ws.load(URL.createObjectURL(file));
+            }
+        });
+
+        function togglePlay() { if(isReady) ws.playPause(); }
+        function skip(sec) { if(isReady) ws.setTime(ws.getCurrentTime() + sec); }
+        function changeSpeed() { if(isReady) ws.setPlaybackRate(Number(document.getElementById('playbackSpeed').value)); }
+        function updateZoom() { if(isReady) ws.zoom(Number(document.getElementById('zoomSlider').value)); }
+
+        function setLoop(point) {
+            if(!isReady) return;
+            let time = ws.getCurrentTime();
+            if(point === 'A') { loopA = time; document.getElementById('btnLoopA').innerText = `A: ${time.toFixed(1)}s`; document.getElementById('btnLoopA').classList.add('btn-success'); }
+            if(point === 'B') { loopB = time; document.getElementById('btnLoopB').innerText = `B: ${time.toFixed(1)}s`; document.getElementById('btnLoopB').classList.add('btn-success'); }
+        }
+        function clearLoop() {
+            loopA = null; loopB = null;
+            document.getElementById('btnLoopA').innerText = "🔁 Set A"; document.getElementById('btnLoopA').classList.remove('btn-success');
+            document.getElementById('btnLoopB').innerText = "🔁 Set B"; document.getElementById('btnLoopB').classList.remove('btn-success');
+        }
+
+        // --- 📝 3. TEXT PROCESSING ---
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        function applyPreset(type) {
+            let txt = document.getElementById('lyricsBox').value;
+            if(type === 'sanskrit') {
+                txt = txt.replace(/।/g, "।\n").replace(/॥/g, "॥\n\n");
+                document.getElementById('parseMode').value = 'line';
+            } else if (type === 'kirtan') {
+                document.getElementById('parseMode').value = 'line';
+            }
+            document.getElementById('lyricsBox').value = txt;
+        }
+
+        function searchReplace() {
+            let find = document.getElementById('searchTxt').value;
+            let rep = document.getElementById('replaceTxt').value;
+            if(!find) return;
+            let txt = document.getElementById('lyricsBox').value;
+            document.getElementById('lyricsBox').value = txt.split(find).join(rep);
+        }
+
+        function processText() {
+            let text = document.getElementById('lyricsBox').value.trim();
+            if(!text) { alert("Please input text."); return; }
+            
+            let mode = document.getElementById('parseMode').value;
+            let raw = [];
+            
+            if(mode === 'word') { raw = text.split(/\s+/).filter(w => w); }
+            else if (mode === 'line') { raw = text.split(/\n+/).filter(l => l.trim()); }
+            else if (mode === 'para') { raw = text.split(/\n\n+/).filter(p => p.trim()); }
+
+            subtitles = raw.map((item, i) => ({ id: i, text: item.trim(), start: null, end: null }));
+            currentIndex = 0;
+            renderList();
+            renderMarkers();
+            updateCount();
+            autoSave();
+        }
+
+        // --- 🎯 4. CAPTURE ENGINE ---
+        function triggerHaptic() {
+            // iPhone Haptic implementation
+            if (window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(50); 
+            }
+            // Visual feedback for iOS Safari where vibrate is blocked
+            captureBtn.style.transform = "scale(0.95)";
+            captureBtn.style.background = "#fff";
+            setTimeout(() => { 
+                captureBtn.style.transform = ""; 
+                captureBtn.style.background = "var(--success)";
+            }, 100);
+        }
+
+        function captureTime() {
+            if(!isReady) { alert("Load audio first!"); return; }
+            if(currentIndex >= subtitles.length) { alert("Done!"); return; }
+            
+            let time = ws.getCurrentTime();
+            
+            // Auto-End previous
+            if(currentIndex > 0 && subtitles[currentIndex-1].start !== null && subtitles[currentIndex-1].end === null) {
+                subtitles[currentIndex-1].end = time;
+            }
+
+            subtitles[currentIndex].start = time;
+            
+            // If it's the last item, assign a default 2s duration
+            if(currentIndex === subtitles.length - 1) {
+                subtitles[currentIndex].end = time + 2.0;
+            }
+
+            triggerHaptic();
+            currentIndex++;
+            renderList();
+            renderMarkers();
+            updateCount();
+            autoSave();
+
+            // Auto-scroll list
+            let activeEl = document.getElementById(`item-${currentIndex}`);
+            if(activeEl) activeEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+        }
+
+        function undoCapture() {
+            if(currentIndex > 0) {
+                currentIndex--;
+                subtitles[currentIndex].start = null;
+                subtitles[currentIndex].end = null;
+                if(currentIndex > 0) subtitles[currentIndex-1].end = null; // Un-end the previous one
+                renderList();
+                renderMarkers();
+                updateCount();
+                autoSave();
+            }
+        }
+
+        function clickItem(index) {
+            if(subtitles[index].start !== null && isReady) {
+                ws.setTime(subtitles[index].start);
+                ws.play();
+            }
+        }
+
+        // --- 🎨 5. UI RENDERERS ---
+        function renderList() {
+            listView.innerHTML = '';
+            subtitles.forEach((s, i) => {
+                let div = document.createElement('div');
+                div.className = `list-item ${s.start !== null ? 'captured' : ''}`;
+                div.id = `item-${i}`;
+                
+                let tHTML = s.start !== null ? `<span class="item-time">${s.start.toFixed(2)}s</span>` : '';
+                div.innerHTML = `<span>${s.text}</span> ${tHTML}`;
+                div.onclick = () => clickItem(i);
+                
+                listView.appendChild(div);
+            });
+        }
+
+        function renderMarkers() {
+            const track = document.getElementById('track-markers');
+            track.innerHTML = '';
+            if(!isReady) return;
+            
+            let dur = ws.getDuration();
+            subtitles.forEach(s => {
+                if(s.start !== null) {
+                    let end = s.end ? s.end : s.start + 1.0;
+                    let left = (s.start / dur) * 100;
+                    let width = ((end - s.start) / dur) * 100;
+                    
+                    let m = document.createElement('div');
+                    m.className = 'marker-line';
+                    m.style.left = left + '%';
+                    m.style.width = width + '%';
+                    m.innerHTML = `<span class="marker-text">${s.text}</span>`;
+                    track.appendChild(m);
+                }
+            });
+        }
+
+        function syncMarkersWidth() {
+            if(!ws) return;
+            const scrollEl = ws.getWrapper().shadowRoot ? ws.getWrapper().shadowRoot.querySelector('div') : ws.getWrapper().querySelector('div');
+            if(scrollEl) {
+                document.getElementById('track-markers').style.width = scrollEl.scrollWidth + 'px';
+            }
+            renderMarkers();
+        }
+
+        function updateCount() { document.getElementById('progressCount').innerText = `${currentIndex} / ${subtitles.length}`; }
+
+        // --- 🎬 6. KARAOKE & CORE LOOP ---
+        let isKaraokeOn = false;
+        function toggleKaraoke() {
+            isKaraokeOn = !isKaraokeOn;
+            document.getElementById('karaokePreview').style.display = isKaraokeOn ? 'flex' : 'none';
+        }
+
+        function coreLoop() {
+            if(isReady) {
+                let t = ws.getCurrentTime();
+                
+                // Clock update
+                let m = Math.floor((t % 3600) / 60);
+                let s = Math.floor(t % 60);
+                let ms = Math.floor((t % 1) * 1000);
+                clock.innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
+                
+                // Waveform scroll sync for markers
+                const scrollEl = ws.getWrapper().shadowRoot ? ws.getWrapper().shadowRoot.querySelector('div') : ws.getWrapper().querySelector('div');
+                if(scrollEl) {
+                    document.getElementById('track-markers').style.transform = `translateX(-${scrollEl.scrollLeft}px)`;
+                }
+
+                // Highlight active item & Karaoke
+                let activeText = "";
+                subtitles.forEach((sub, i) => {
+                    let el = document.getElementById(`item-${i}`);
+                    if(!el) return;
+                    
+                    let isPlaying = false;
+                    if(sub.start !== null) {
+                        let end = sub.end ? sub.end : (i < subtitles.length - 1 && subtitles[i+1].start ? subtitles[i+1].start : sub.start + 2.0);
+                        if(t >= sub.start && t < end) {
+                            isPlaying = true;
+                            activeText = sub.text;
+                        }
+                    }
+                    
+                    if(isPlaying) el.classList.add('active-play');
+                    else el.classList.remove('active-play');
+                });
+
+                if(isKaraokeOn) {
+                    document.getElementById('karaokeText').innerText = activeText || "🎵";
+                }
+            }
+            requestAnimationFrame(coreLoop);
+        }
+
+        // --- ⌨️ 7. KEYBOARD SHORTCUTS ---
+        window.addEventListener('keydown', (e) => {
+            if(e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+            if(e.code === 'Space') { e.preventDefault(); captureTime(); }
+            if(e.code === 'Enter') { e.preventDefault(); togglePlay(); }
+            if(e.code === 'KeyZ') { e.preventDefault(); undoCapture(); }
+            if(e.code === 'ArrowLeft') { e.preventDefault(); skip(-0.5); }
+            if(e.code === 'ArrowRight') { e.preventDefault(); skip(0.5); }
+        });
+
+        // --- 💾 8. STORAGE & EXPORT ---
+        function autoSave() {
+            const data = { lyrics: document.getElementById('lyricsBox').value, subs: subtitles, idx: currentIndex };
+            localStorage.setItem('GujStudioPro', JSON.stringify(data));
+        }
+
+        function loadAutoSave() {
+            try {
+                let saved = localStorage.getItem('GujStudioPro');
+                if(saved) {
+                    let d = JSON.parse(saved);
+                    document.getElementById('lyricsBox').value = d.lyrics;
+                    subtitles = d.subs;
+                    currentIndex = d.idx;
+                    if(subtitles.length > 0) { renderList(); updateCount(); }
+                }
+            } catch(e){}
+        }
+
+        function saveProject() {
+            const data = { version: "Pro 1.0", subs: subtitles, idx: currentIndex };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            triggerDownload(blob, 'Studio_Project.json');
+        }
+
+        function loadProject(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const r = new FileReader();
+            r.onload = (ev) => {
+                let d = JSON.parse(ev.target.result);
+                subtitles = d.subs; currentIndex = d.idx;
+                renderList(); renderMarkers(); updateCount(); autoSave();
+                alert("Project Loaded!");
+            };
+            r.readAsText(file);
+        }
+
+        // 📤 UNIVERSAL EXPORTER
+        function fmtSRT(sec) {
+            let d = new Date(sec * 1000);
+            return `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}:${String(d.getUTCSeconds()).padStart(2,'0')},${String(d.getUTCMilliseconds()).padStart(3,'0')}`;
+        }
+        
+        function fmtLRC(sec) {
+            let m = Math.floor(sec / 60); let s = Math.floor(sec % 60); let ms = Math.floor((sec % 1) * 100);
+            return `[${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(2,'0')}]`;
+        }
+
+        function exportData(type) {
+            let valid = subtitles.filter(s => s.start !== null);
+            if(valid.length === 0) { alert("No timestamps!"); return; }
+            
+            let out = "";
+            let ext = "";
+
+            if(type.startsWith('srt')) {
+                // Word, Line, CapCut, VN (All standard SRT format essentially)
+                valid.forEach((s, i) => {
+                    let end = s.end ? s.end : (i < valid.length -1 ? valid[i+1].start : s.start + 2.0);
+                    out += `${i+1}\n${fmtSRT(s.start)} --> ${fmtSRT(end)}\n${s.text}\n\n`;
+                });
+                ext = "srt";
+            }
+            else if (type === 'csv-davinci') {
+                // Premiere/DaVinci basic CSV: Start, End, Text
+                out += "Start,End,Text\n";
+                valid.forEach((s, i) => {
+                    let end = s.end ? s.end : (i < valid.length -1 ? valid[i+1].start : s.start + 2.0);
+                    out += `${s.start.toFixed(3)},${end.toFixed(3)},"${s.text.replace(/"/g, '""')}"\n`;
+                });
+                ext = "csv";
+            }
+            else if (type === 'lrc-basic') {
+                valid.forEach(s => { out += `${fmtLRC(s.start)} ${s.text}\n`; });
+                ext = "lrc";
+            }
+            else if (type === 'lrc-enhanced') {
+                out += "[ar:Artist]\n[ti:Title]\n";
+                valid.forEach((s, i) => { 
+                    // Enhanced puts timestamp per word inline: <mm:ss.xx> word
+                    let end = s.end ? s.end : s.start + 1.0;
+                    out += `${fmtLRC(s.start)}<${fmtLRC(s.start).replace(/[\[\]]/g,'')}> ${s.text} <${fmtLRC(end).replace(/[\[\]]/g,'')}>\n`; 
+                });
+                ext = "lrc";
+            }
+            else if (type === 'json') {
+                out = JSON.stringify(valid, null, 2);
+                ext = "json";
+            }
+            else if (type === 'txt') {
+                valid.forEach(s => { out += `${s.text}\n`; });
+                ext = "txt";
+            }
+
+            outputBox.value = out;
+            outputBox.dataset.ext = ext;
+        }
+
+        function copyOutput() {
+            outputBox.select();
+            document.execCommand('copy');
+            alert("Copied!");
+        }
+
+        function triggerDownload(blob, filename) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+        }
+
+        function downloadOutput() {
+            let txt = outputBox.value;
+            if(!txt) return;
+            let ext = outputBox.dataset.ext || 'txt';
+            const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+            triggerDownload(blob, `Export_${Date.now()}.${ext}`);
+        }
+    </script>
+</body>
+</html>
