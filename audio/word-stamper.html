@@ -657,9 +657,21 @@
     $('statDur').textContent = fmtClock(player.duration);
   });
 
+  // after any seek (restart, 5-sec skips, clicking a stamped word),
+  // drop the stale highlight so tick() re-applies it at the new position
+  player.addEventListener('seeked', () => {
+    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    activeIdx = -1;
+  });
+
   $('loadWordsBtn').addEventListener('click', loadWords);
   $('playBtn').addEventListener('click', () => player.paused ? player.play() : player.pause());
-  $('restartBtn').addEventListener('click', () => { player.currentTime = 0; player.play(); });
+  $('restartBtn').addEventListener('click', () => {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    player.currentTime = 0;
+    const p = player.play();
+    if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
+  });
   $('back5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
   $('fwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
   $('rate').addEventListener('change', e => player.playbackRate = parseFloat(e.target.value));
