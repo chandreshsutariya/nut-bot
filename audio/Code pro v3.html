@@ -417,6 +417,7 @@
 
         function captureTime() {
             if(!isReady) { alert("Load audio first!"); return; }
+            if(subtitles.length === 0) { alert("Generate text first!"); return; }
             if(currentIndex >= subtitles.length) { alert("Done!"); return; }
             
             let time = ws.getCurrentTime();
