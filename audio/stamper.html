@@ -601,11 +601,9 @@
         head.className = 'line-head';
         head.innerHTML =
           '<button class="stampline" data-line="' + ln + '">⏱ Stamp</button>' +
-          '<button class="playline">▶ Play</button>' +
           '<button class="editline">✏ Edit</button>' +
           '<span class="line-badge" data-line="' + ln + '"></span>';
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
-        head.querySelector('.playline').addEventListener('click', () => playLine(ln));
         head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
         lineEl.appendChild(head);
         wordsArea.appendChild(lineEl);
@@ -737,17 +735,6 @@
     updateStats();
     updateCursor(nextLineIdx(i));
     saveLocal();
-  }
-
-  function playLine(ln) {
-    if (!player.src) { toast('Load an audio file first', true); return; }
-    const s = lineStartTime(ln);
-    if (s === null) { toast('Stamp this line first', true); return; }
-    const e = lineEndTime(ln);
-    player.currentTime = Math.max(0, s + offsetVal());
-    previewEndTime = ((e !== null && e > s) ? e : s + 3) + offsetVal();
-    const p = player.play();
-    if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
   }
 
   function togglePlay() {
