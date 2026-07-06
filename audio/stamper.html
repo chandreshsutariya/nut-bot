@@ -376,7 +376,7 @@
       <button id="copySrtBtn">📋 Copy SRT — line by line</button>
       <button id="resetBtn" class="danger">♻ Reset project</button>
     </div>
-    <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes lyrics, stamps and the autosave to start fresh (the loaded audio stays).</div>
+    <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
   </section>
 </div>
 
@@ -881,7 +881,7 @@
   }
 
   function resetAll() {
-    if (!confirm('Reset the whole project? This clears the lyrics, all words and stamps, the offset, and the browser autosave. The loaded audio is kept.')) return;
+    if (!confirm('Reset the whole project? This clears the lyrics, all words and stamps, the offset, the loaded audio, and the browser autosave.')) return;
     words = [];
     lineCount = 0;
     cursor = 0;
@@ -892,9 +892,22 @@
     $('lyrics').value = '';
     $('offset').value = 0;
     $('applyOffsetExport').checked = false;
+    // unload the audio and forget the remembered copy
+    player.pause();
+    if (player.src) { try { URL.revokeObjectURL(player.src); } catch (e) {} }
+    player.removeAttribute('src');
+    player.load();
+    audioBlob = null;
+    audioName = '';
+    const lbl = $('audioLabel');
+    lbl.textContent = '📂 Load audio (mp3 / wav / m4a)';
+    lbl.classList.remove('loaded');
+    $('trackName').textContent = 'No track loaded';
+    $('statDur').textContent = '0:00';
+    idbDeleteAudio();
     try { localStorage.removeItem(LS_KEY); } catch (e) {}
     render();
-    toast('Project reset — paste new lyrics to start again');
+    toast('Project reset — load audio and paste new lyrics to start again');
   }
 
   // ---------- playback highlight ----------
@@ -1128,6 +1141,10 @@
       q.onsuccess = () => res(q.result || null);
       q.onerror = () => rej(q.error);
     }));
+  }
+  function idbDeleteAudio() {
+    idbOpen().then(db => db.transaction('audio', 'readwrite')
+      .objectStore('audio').delete('current')).catch(() => {});
   }
 
   function setAudio(blob, name) {
