@@ -88,7 +88,7 @@
     border: 1px solid var(--border); border-radius: 10px;
     padding: 8px;
   }
-  input[type="number"], select {
+  input[type="number"], input[type="text"], select {
     width: 100%; font: inherit;
     background: var(--panel2); color: var(--text);
     border: 1px solid var(--border); border-radius: 10px;
@@ -98,6 +98,18 @@
   .hint { font-size: 11.5px; color: var(--dim); line-height: 1.45; margin-top: 5px; }
 
   audio { width: 100%; height: 36px; }
+
+  .time-box {
+    display: flex; justify-content: space-between; align-items: center; margin-top: 6px;
+  }
+  #clock {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 15px; font-weight: 700; color: var(--accent);
+  }
+  #trackName {
+    font-size: 11.5px; color: var(--dim); max-width: 55%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 
   #stampBtn {
     font-size: 18px; font-weight: 700; padding: 16px;
@@ -137,6 +149,62 @@
 
   .line { display: flex; flex-wrap: wrap; gap: 14px 26px; margin-bottom: 34px; border-radius: 12px; }
   .line.cursor-line { background: rgba(96,165,250,.08); outline: 1px dashed #3d4d73; outline-offset: 6px; }
+
+  .line-head {
+    flex-basis: 100%; display: flex; align-items: center; gap: 6px;
+    border-left: 3px solid var(--blue); padding-left: 8px;
+  }
+  .line-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  .line-head .stampline.stamped {
+    background: var(--accent-dark); border-color: var(--accent); color: #d9ffe6;
+  }
+  .line-badge {
+    margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; color: var(--dim); white-space: nowrap;
+  }
+
+  /* ---------- Overlays & modals ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(8, 10, 16, .92);
+    display: none; justify-content: center; align-items: center; z-index: 100;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; width: 92%; max-width: 430px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .modal-linetext {
+    background: var(--bg); border: 1px dashed var(--border); border-radius: 10px;
+    padding: 8px; font-size: 14px; text-align: center; line-height: 1.5; margin-bottom: 12px;
+  }
+  .input-group { margin-bottom: 12px; }
+  .input-group label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 5px; }
+  .input-group input {
+    text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent); font-size: 16px;
+  }
+  .ms-row { display: flex; gap: 6px; margin-top: 6px; }
+  .ms-row button { flex: 1; padding: 6px 2px; font-size: 12px; }
+  #dataText {
+    height: 200px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; color: var(--accent); margin-bottom: 10px;
+  }
+
+  #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
+  #previewText {
+    font-size: 34px; font-weight: 700; color: var(--accent); text-align: center;
+    line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
+  }
+  #previewClose {
+    position: absolute; top: 20px; right: 20px;
+    background: #57272b; border-color: var(--danger); color: #ffe2e2;
+  }
+  #previewPlay { position: absolute; bottom: 30px; }
 
   .word {
     position: relative;
@@ -190,6 +258,10 @@
     <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio (mp3 / wav / m4a)</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
     <audio id="player" controls style="margin-top:8px;"></audio>
+    <div class="time-box">
+      <span id="clock">00:00.000</span>
+      <span id="trackName">No track loaded</span>
+    </div>
   </div>
 
   <section>
@@ -219,6 +291,12 @@
         <option value="1.25">Speed 1.25×</option>
         <option value="1.5">Speed 1.5×</option>
       </select>
+      <div class="btn-row">
+        <button id="spdDown">➖ 0.1×</button>
+        <button id="spdReset">⚡ 1.0×</button>
+        <button id="spdUp">➕ 0.1×</button>
+      </div>
+      <button id="previewBtn">📺 Full preview</button>
     </div>
   </section>
 
@@ -279,9 +357,14 @@
         <label class="filelabel" for="loadProjectFile" style="flex:1;border-radius:22px;padding:9px 14px;">📁 Load project / SRT</label>
       </div>
       <input type="file" id="loadProjectFile" accept=".json,.srt">
+      <div class="btn-row">
+        <button id="copyDataBtn">📋 Copy data</button>
+        <button id="pasteDataBtn">📥 Paste &amp; load</button>
+      </div>
+      <button id="copySrtBtn">📋 Copy SRT — line by line</button>
       <button id="resetBtn" class="danger">♻ Reset project</button>
     </div>
-    <div class="hint">Progress also autosaves in this browser. "Load project / SRT" restores a saved .json project, or imports timings from a word-by-word .srt onto the current words. "Reset project" wipes lyrics, stamps and the autosave to start fresh (the loaded audio stays).</div>
+    <div class="hint">Progress also autosaves in this browser. "Load project / SRT" restores a saved .json project, or imports timings from a word-by-word .srt onto the current words. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text — handy on iPhone where downloads are awkward. "Reset project" wipes lyrics, stamps and the autosave to start fresh (the loaded audio stays).</div>
   </section>
 </div>
 
@@ -297,6 +380,59 @@
   <div id="wordsArea"></div>
 </div>
 
+<div class="overlay" id="previewOverlay">
+  <button id="previewClose">✖ Close</button>
+  <div id="previewText">🎵</div>
+  <button id="previewPlay" class="primary">▶ Play / Pause</button>
+</div>
+
+<div class="overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-head">
+      <button id="editPrev">⏮ Prev</button>
+      <b>Line <span id="editLineNum">1</span></b>
+      <button id="editNext">Next ⏭</button>
+    </div>
+    <div class="modal-linetext" id="editLineText"></div>
+    <div class="input-group">
+      <label>Start time (seconds)</label>
+      <input type="text" id="editStart" inputmode="decimal" placeholder="0.000">
+      <div class="ms-row">
+        <button data-t="start" data-d="-0.1">−100</button>
+        <button data-t="start" data-d="-0.05">−50</button>
+        <button data-t="start" data-d="0.05">+50</button>
+        <button data-t="start" data-d="0.1">+100</button>
+      </div>
+    </div>
+    <div class="input-group">
+      <label>End time (seconds)</label>
+      <input type="text" id="editEnd" inputmode="decimal" placeholder="0.000">
+      <div class="ms-row">
+        <button data-t="end" data-d="-0.1">−100</button>
+        <button data-t="end" data-d="-0.05">−50</button>
+        <button data-t="end" data-d="0.05">+50</button>
+        <button data-t="end" data-d="0.1">+100</button>
+      </div>
+    </div>
+    <button id="editPreview" style="width:100%;margin-bottom:8px;">▶ Preview time (auto-stop)</button>
+    <div class="btn-row">
+      <button id="editCancel">Cancel</button>
+      <button id="editSave" class="primary">💾 Save &amp; close</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dataModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b id="dataTitle">💾 Data box</b>
+      <button id="dataClose">✖</button>
+    </div>
+    <textarea id="dataText"></textarea>
+    <div class="btn-row" id="dataBtns"></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -310,7 +446,11 @@
   let cursor = 0;              // index of next word to stamp
   let activeIdx = -1;          // currently highlighted word during playback
   let audioName = '';
-  let undoStack = [];          // [{idx, prevStart}]
+  let undoStack = [];          // [{idx, prevStart, line?, prevEnd?}]
+  let lineEnds = {};           // explicit per-line end times (line -> seconds); unset = derived
+  let previewEndTime = null;   // auto-pause target for segment/edit previews
+  let previewing = false;      // fullscreen preview overlay open
+  let editingLine = null;      // line index open in the edit modal
 
   const $ = id => document.getElementById(id);
   const player = $('player');
@@ -356,6 +496,47 @@
     return i;
   }
 
+  function fmtMs(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(Math.floor(sec % 60)).padStart(2, '0');
+    const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
+    return m + ':' + s + '.' + ms;
+  }
+
+  // first word index of a line (-1 if the line doesn't exist)
+  function lineFirstIdx(line) {
+    for (let i = 0; i < words.length; i++) if (words[i].line === line) return i;
+    return -1;
+  }
+
+  // index of the word that carries the line's start: first stamped word,
+  // falling back to the line's first word
+  function lineStartWordIdx(line) {
+    let first = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].line !== line) continue;
+      if (first < 0) first = i;
+      if (words[i].start !== null) return i;
+    }
+    return first;
+  }
+
+  function lineStartTime(line) {
+    for (const w of words) if (w.line === line && w.start !== null) return w.start;
+    return null;
+  }
+
+  // explicit end if set, else the next stamped line's start, else null
+  function lineEndTime(line) {
+    if (lineEnds[line] != null) return lineEnds[line];
+    for (let l = line + 1; l < lineCount; l++) {
+      const s = lineStartTime(l);
+      if (s !== null) return s;
+    }
+    return null;
+  }
+
   // ---------- rendering ----------
   function render() {
     wordsArea.innerHTML = '';
@@ -364,8 +545,20 @@
     words.forEach((w, i) => {
       if (w.line !== currentLine) {
         currentLine = w.line;
+        const ln = currentLine;
         lineEl = document.createElement('div');
         lineEl.className = 'line';
+        const head = document.createElement('div');
+        head.className = 'line-head';
+        head.innerHTML =
+          '<button class="stampline" data-line="' + ln + '">⏱ Stamp</button>' +
+          '<button class="playline">▶ Play</button>' +
+          '<button class="editline">✏ Edit</button>' +
+          '<span class="line-badge" data-line="' + ln + '"></span>';
+        head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
+        head.querySelector('.playline').addEventListener('click', () => playLine(ln));
+        head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
+        lineEl.appendChild(head);
         wordsArea.appendChild(lineEl);
       }
       const el = document.createElement('div');
@@ -388,6 +581,20 @@
     if (!w.el) return;
     w.el.classList.toggle('stamped', w.start !== null);
     w.el.querySelector('.time').textContent = w.start !== null ? w.start.toFixed(2) + 's' : '';
+    // a stamp can change the derived end of any earlier line — refresh all badges
+    for (let l = 0; l < lineCount; l++) updateLineUI(l);
+  }
+
+  function updateLineUI(line) {
+    const btn = wordsArea.querySelector('.stampline[data-line="' + line + '"]');
+    const badge = wordsArea.querySelector('.line-badge[data-line="' + line + '"]');
+    if (!btn || !badge) return;
+    const s = lineStartTime(line);
+    const e = lineEndTime(line);
+    btn.classList.toggle('stamped', s !== null);
+    btn.textContent = s !== null ? '✓ Line ' + (line + 1) : '⏱ Stamp';
+    badge.textContent = '[' + (s !== null ? s.toFixed(2) + 's' : '--') +
+                        ' → ' + (e !== null ? e.toFixed(2) + 's' : '--') + ']';
   }
 
   function updateCursor(i) {
@@ -416,6 +623,7 @@
     words = [];
     lineCount = 0;
     undoStack = [];
+    lineEnds = {};
     text.split(/\n+/).forEach(line => {
       const parts = line.trim().split(/\s+/).filter(Boolean);
       if (!parts.length) return;
@@ -446,6 +654,10 @@
     const u = undoStack.pop();
     if (!u) { toast('Nothing to undo', true); return; }
     words[u.idx].start = u.prevStart;
+    if (u.line !== undefined) {
+      if (u.prevEnd == null) delete lineEnds[u.line];
+      else lineEnds[u.line] = u.prevEnd;
+    }
     updateWordEl(u.idx);
     updateCursor(u.idx);
     updateStats();
@@ -456,11 +668,163 @@
   function clearAll() {
     if (!words.length) return;
     if (!confirm('Clear ALL stamps?')) return;
+    lineEnds = {};
     words.forEach((w, i) => { w.start = null; updateWordEl(i); });
     undoStack = [];
     updateCursor(0);
     updateStats();
     saveLocal();
+  }
+
+  // ---------- per-line stamping / playback / editing ----------
+  function stampLine(ln) {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    const i = lineFirstIdx(ln);
+    if (i < 0) return;
+    const t = player.currentTime;
+    undoStack.push({ idx: i, prevStart: words[i].start });
+    words[i].start = t;
+    updateWordEl(i);
+    updateStats();
+    updateCursor(nextLineIdx(i));
+    saveLocal();
+  }
+
+  function playLine(ln) {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    const s = lineStartTime(ln);
+    if (s === null) { toast('Stamp this line first', true); return; }
+    const e = lineEndTime(ln);
+    player.currentTime = Math.max(0, s + offsetVal());
+    previewEndTime = ((e !== null && e > s) ? e : s + 3) + offsetVal();
+    const p = player.play();
+    if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
+  }
+
+  function togglePlay() {
+    previewEndTime = null; // manual play cancels any auto-stop target
+    if (player.paused) {
+      const p = player.play();
+      if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
+    } else player.pause();
+  }
+
+  // ---------- edit modal ----------
+  function openEditModal(ln) {
+    editingLine = ln;
+    $('editLineNum').textContent = ln + 1;
+    $('editLineText').textContent = words.filter(w => w.line === ln).map(w => w.text).join(' ');
+    const s = lineStartTime(ln), e = lineEndTime(ln);
+    $('editStart').value = s !== null ? s.toFixed(3) : '0.000';
+    $('editEnd').value = e !== null ? e.toFixed(3) : '0.000';
+    $('editModal').classList.add('show');
+  }
+
+  function closeEditModal() {
+    $('editModal').classList.remove('show');
+    editingLine = null;
+  }
+
+  function adjustEditTime(which, delta) {
+    const inp = $(which === 'start' ? 'editStart' : 'editEnd');
+    let v = parseFloat(inp.value) || 0;
+    v = Math.max(0, v + delta);
+    inp.value = v.toFixed(3);
+    previewEditLine(); // hear the new timing instantly
+  }
+
+  function previewEditLine() {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    const s = parseFloat($('editStart').value);
+    const e = parseFloat($('editEnd').value);
+    if (isNaN(s)) return;
+    player.currentTime = Math.max(0, s + offsetVal());
+    previewEndTime = ((!isNaN(e) && e > s) ? e : s + 3) + offsetVal();
+    const p = player.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  function saveEditTime(close) {
+    if (editingLine === null) return;
+    const ln = editingLine;
+    const i = lineStartWordIdx(ln);
+    if (i < 0) return;
+    const s = parseFloat($('editStart').value);
+    const e = parseFloat($('editEnd').value);
+    undoStack.push({ idx: i, prevStart: words[i].start, line: ln, prevEnd: lineEnds[ln] });
+    words[i].start = isNaN(s) ? null : s;
+    if (!isNaN(e) && e > 0) lineEnds[ln] = e; else delete lineEnds[ln];
+    updateWordEl(i);
+    updateStats();
+    saveLocal();
+    if (close) closeEditModal();
+  }
+
+  function editStep(dir) {
+    if (editingLine === null) return;
+    const next = editingLine + dir;
+    if (next < 0 || next >= lineCount) return;
+    saveEditTime(false);
+    openEditModal(next);
+    setTimeout(previewEditLine, 150); // auto-play the next line
+  }
+
+  // ---------- fullscreen preview ----------
+  function openPreview() {
+    if (!words.length) { toast('Load words first', true); return; }
+    previewing = true;
+    $('previewOverlay').classList.add('show');
+  }
+  function closePreview() {
+    previewing = false;
+    $('previewOverlay').classList.remove('show');
+  }
+
+  // ---------- copy/paste data box ----------
+  function openDataBox(title, content, loadMode) {
+    $('dataTitle').textContent = title;
+    const tx = $('dataText');
+    tx.value = content;
+    tx.readOnly = !loadMode;
+    tx.placeholder = loadMode ? 'Paste your copied project data here…' : '';
+    const box = $('dataBtns');
+    box.innerHTML = '';
+    const btn = document.createElement('button');
+    btn.style.flex = '1';
+    if (loadMode) {
+      btn.className = 'primary';
+      btn.textContent = '✅ Load now';
+      btn.addEventListener('click', () => {
+        try {
+          const d = JSON.parse(tx.value);
+          if (!d || !Array.isArray(d.words)) { toast('Not valid project data', true); return; }
+          loadProject(d);
+          saveLocal();
+          closeDataBox();
+        } catch (err) { toast('Could not parse that data', true); }
+      });
+    } else {
+      btn.className = 'primary';
+      btn.textContent = '📋 Copy all';
+      btn.addEventListener('click', () => {
+        tx.select();
+        const done = () => { toast('Copied to clipboard'); closeDataBox(); };
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(tx.value).then(done, () => { document.execCommand('copy'); done(); });
+        else { document.execCommand('copy'); done(); }
+      });
+    }
+    box.appendChild(btn);
+    $('dataModal').classList.add('show');
+  }
+  function closeDataBox() { $('dataModal').classList.remove('show'); }
+
+  // ---------- fine speed control ----------
+  let currentSpeed = 1.0;
+  function setSpeed(v) {
+    currentSpeed = Math.min(3, Math.max(0.3, Math.round(v * 10) / 10));
+    player.playbackRate = currentSpeed;
+    $('spdReset').textContent = '⚡ ' + currentSpeed.toFixed(1) + '×';
   }
 
   function resetAll() {
@@ -470,6 +834,8 @@
     cursor = 0;
     activeIdx = -1;
     undoStack = [];
+    lineEnds = {};
+    previewEndTime = null;
     $('lyrics').value = '';
     $('offset').value = 0;
     $('applyOffsetExport').checked = false;
@@ -480,6 +846,11 @@
 
   // ---------- playback highlight ----------
   function tick() {
+    $('clock').textContent = fmtMs(player.currentTime || 0);
+    if (previewEndTime !== null && player.currentTime >= previewEndTime) {
+      player.pause();
+      previewEndTime = null;
+    }
     if (words.length && !player.paused) {
       const t = player.currentTime - offsetVal();
       let idx = -1;
@@ -500,6 +871,16 @@
           words[activeIdx].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
       }
+    }
+    if (previewing) {
+      let txt = '';
+      if (activeIdx >= 0 && words[activeIdx]) {
+        const ln = words[activeIdx].line;
+        const e = lineEnds[ln];
+        if (e == null || player.currentTime - offsetVal() <= e)
+          txt = words.filter(w => w.line === ln).map(w => w.text).join(' ');
+      }
+      $('previewText').textContent = txt || '🎵';
     }
     requestAnimationFrame(tick);
   }
@@ -527,24 +908,31 @@
   function buildLineSrt() {
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
-    // group stamped words by line
+    // every line with a start gets a cue carrying the FULL line text
+    // (in line mode only the first word is stamped — the text must not shrink to it)
     const lines = [];
-    for (const w of stampedWords()) {
-      if (!lines.length || lines[lines.length - 1].line !== w.line)
-        lines.push({ line: w.line, text: [], start: w.start, lastStart: w.start });
-      const L = lines[lines.length - 1];
-      L.text.push(w.text);
-      L.lastStart = w.start;
+    for (let ln = 0; ln < lineCount; ln++) {
+      const s = lineStartTime(ln);
+      if (s === null) continue;
+      let lastStart = s;
+      const text = [];
+      for (const w of words) {
+        if (w.line !== ln) continue;
+        text.push(w.text);
+        if (w.start !== null && w.start > lastStart) lastStart = w.start;
+      }
+      lines.push({ line: ln, start: s, lastStart, text: text.join(' ') });
     }
     let out = '', n = 1;
     for (let k = 0; k < lines.length; k++) {
       const start = lines[k].start + off;
-      let end = (k + 1 < lines.length)
-        ? lines[k + 1].start + off
-        : Math.min(lines[k].lastStart + off + 2.5, dur);
+      let end;
+      if (lineEnds[lines[k].line] != null) end = lineEnds[lines[k].line] + off;
+      else if (k + 1 < lines.length) end = lines[k + 1].start + off;
+      else end = Math.min(lines[k].lastStart + off + 2.5, dur);
       if (end <= start) end = start + 0.5;
       out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
-             lines[k].text.join(' ') + '\n\n';
+             lines[k].text + '\n\n';
     }
     return out;
   }
@@ -627,6 +1015,7 @@
       lyrics: $('lyrics').value,
       offset: offsetVal(),
       mode: $('stampMode').value,
+      ends: lineEnds,
       words: words.map(w => ({ t: w.text, l: w.line, s: w.start }))
     };
   }
@@ -636,6 +1025,7 @@
     $('lyrics').value = d.lyrics || '';
     $('offset').value = d.offset || 0;
     if (d.mode === 'line' || d.mode === 'word') $('stampMode').value = d.mode;
+    lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
     cursor = words.findIndex(w => w.start === null);
@@ -668,6 +1058,7 @@
     const lbl = $('audioLabel');
     lbl.textContent = '🎵 ' + f.name;
     lbl.classList.add('loaded');
+    $('trackName').textContent = '🎵 ' + f.name;
     saveLocal();
   });
 
@@ -683,16 +1074,43 @@
   });
 
   $('loadWordsBtn').addEventListener('click', loadWords);
-  $('playBtn').addEventListener('click', () => player.paused ? player.play() : player.pause());
+  $('playBtn').addEventListener('click', togglePlay);
   $('restartBtn').addEventListener('click', () => {
     if (!player.src) { toast('Load an audio file first', true); return; }
+    previewEndTime = null;
     player.currentTime = 0;
     const p = player.play();
     if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
   });
   $('back5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
   $('fwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
-  $('rate').addEventListener('change', e => player.playbackRate = parseFloat(e.target.value));
+  $('rate').addEventListener('change', e => setSpeed(parseFloat(e.target.value)));
+  $('spdDown').addEventListener('click', () => setSpeed(currentSpeed - 0.1));
+  $('spdUp').addEventListener('click', () => setSpeed(currentSpeed + 0.1));
+  $('spdReset').addEventListener('click', () => { setSpeed(1); $('rate').value = '1'; });
+
+  $('previewBtn').addEventListener('click', openPreview);
+  $('previewClose').addEventListener('click', closePreview);
+  $('previewPlay').addEventListener('click', togglePlay);
+
+  $('editPrev').addEventListener('click', () => editStep(-1));
+  $('editNext').addEventListener('click', () => editStep(1));
+  $('editPreview').addEventListener('click', previewEditLine);
+  $('editCancel').addEventListener('click', closeEditModal);
+  $('editSave').addEventListener('click', () => saveEditTime(true));
+  document.querySelectorAll('#editModal .ms-row button').forEach(b =>
+    b.addEventListener('click', () => adjustEditTime(b.dataset.t, parseFloat(b.dataset.d))));
+
+  $('dataClose').addEventListener('click', closeDataBox);
+  $('copyDataBtn').addEventListener('click', () => {
+    if (!words.length) { toast('Load words first', true); return; }
+    openDataBox('💾 Save project (copy data)', JSON.stringify(projectData(), null, 2), false);
+  });
+  $('pasteDataBtn').addEventListener('click', () => openDataBox('📥 Paste & load project', '', true));
+  $('copySrtBtn').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    openDataBox('📋 Line SRT (copy)', buildLineSrt(), false);
+  });
   $('stampMode').addEventListener('change', () => {
     updateCursor(cursor);   // snap cursor to line start & toggle line highlight
     // force the playback highlight to re-apply in the new mode
@@ -757,11 +1175,18 @@
 
   // keyboard
   document.addEventListener('keydown', e => {
+    if (document.querySelector('.overlay.show')) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        closePreview(); closeEditModal(); closeDataBox();
+      }
+      return; // don't stamp/seek while a modal or the preview is open
+    }
     const tag = document.activeElement.tagName;
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
     if (e.code === 'Space') { e.preventDefault(); stamp(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
-    else if (e.code === 'Enter') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    else if (e.code === 'Enter') { e.preventDefault(); togglePlay(); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); player.currentTime += 5; }
   });

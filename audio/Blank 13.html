@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Lyric Studio Pro (Live Feedback)</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --accent: #00ffcc;       
+            --line-accent: #ffaa00;  
+            --text-main: #ffffff;
+            --text-muted: #888888;
+            --btn-bg: #2d2d2d;
+            --btn-hover: #3d3d3d;
+            --word-bg: #333333;
+        }
+
+        html, body {
+            height: 100vh; width: 100vw;
+            margin: 0; padding: 0; overflow: hidden; position: fixed; top: 0; left: 0;
+            background-color: var(--bg-color); color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            touch-action: none; overscroll-behavior: none;
+            -webkit-user-select: none; user-select: none;
+        }
+
+        .main-container {
+            display: flex; flex-direction: column; height: 100%;
+            padding: env(safe-area-inset-top, 15px) 15px 15px 15px; box-sizing: border-box;
+        }
+
+        h2 { margin: 0 0 8px 0; font-size: 18px; color: var(--accent); flex-shrink: 0; }
+
+        .toolbar {
+            display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+            background: var(--panel-bg); padding: 8px; border-radius: 8px; flex-shrink: 0;
+            align-items: center;
+        }
+
+        button, .file-upload {
+            background: var(--btn-bg); color: var(--text-main); border: none;
+            padding: 8px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; min-height: 38px;
+            touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+            font-weight: bold;
+        }
+        button:active, .file-upload:active { background: var(--btn-hover); }
+        .file-upload input[type="file"] { display: none; }
+
+        .btn-blue { background: #0088ff; color: white; }
+        .btn-red { background: #ff3333; color: white; }
+        .btn-green { background: #00cc66; color: white; }
+        .btn-purple { background: #8800ff; color: white; }
+        .btn-orange { background: #ff7700; color: white; }
+        .btn-speed { background: #333; color: #ff00aa; border: 1px solid #ff00aa; }
+        .btn-speed-reset { background: #ff00aa; color: white; }
+        .btn-undo { background: #ffcc00; color: #000; font-weight: 900; font-size: 13px; }
+
+        #player-container {
+            background: var(--panel-bg); border-radius: 8px; padding: 10px; margin-bottom: 8px; flex-shrink: 0;
+        }
+        
+        #ios-native-audio { width: 100%; margin-bottom: 6px; display: block; accent-color: var(--accent); }
+        
+        .time-box { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+        #time-display { font-family: monospace; font-size: 16px; color: var(--accent); font-weight: bold; }
+        #track-name-display { font-size: 13px; color: var(--text-muted); max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .workspace { display: flex; flex-direction: column; gap: 8px; flex: 1; overflow: hidden; }
+
+        textarea {
+            width: 100%; height: 50px; background: var(--panel-bg); color: var(--text-main);
+            border: 1px solid var(--btn-bg); border-radius: 8px; padding: 8px; font-size: 15px;
+            box-sizing: border-box; resize: none; flex-shrink: 0;
+            -webkit-user-select: auto; user-select: auto; touch-action: pan-y;
+        }
+
+        #lyrics-display {
+            flex: 1; background: var(--panel-bg); border-radius: 8px; padding: 12px;
+            overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+        }
+
+        .lyric-line { margin-bottom: 16px; border-bottom: 1px solid #333; padding-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+        .line-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; background: #252525; padding: 6px 8px; border-radius: 6px; border-left: 4px solid var(--line-accent); }
+        .line-stamp-btn { background: var(--line-accent); color: #000; font-weight: bold; padding: 6px 10px; min-height: 30px; font-size: 12px; border-radius: 4px; }
+        .line-stamp-btn.stamped { background: #44aa00; color: #fff; }
+        .line-action-btn { background: #333; color: #fff; padding: 6px 10px; min-height: 30px; font-size: 12px; border-radius: 4px; }
+        .line-time-badge { font-family: monospace; font-size: 12px; color: var(--line-accent); font-weight: bold; margin-left: auto; }
+        .line-words { line-height: 1.8; padding-left: 4px; }
+
+        .lyric-word { display: inline-block; background: var(--word-bg); padding: 4px 8px; margin: 2px; border-radius: 4px; cursor: pointer; transition: background 0.1s; font-size: 14px; }
+        .lyric-word.stamped { background: var(--accent); color: #000; font-weight: bold; }
+
+        /* Overlays & Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.95); display: none; justify-content: center; align-items: center;
+            z-index: 9000; touch-action: none;
+        }
+        .modal-content {
+            background: #252525; padding: 18px; border-radius: 12px; width: 90%; max-width: 400px;
+            border: 1px solid #444; box-shadow: 0px 10px 30px rgba(0,0,0,0.8);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .modal-title { font-size: 16px; color: var(--accent); font-weight: bold; }
+        .modal-line-text {
+            background: #111; padding: 8px; border-radius: 6px; font-size: 14px; color: #fff;
+            margin-bottom: 12px; text-align: center; border: 1px dashed #555; line-height: 1.4;
+        }
+        .input-group { margin-bottom: 12px; }
+        .input-group label { display: block; font-size: 11px; color: #aaa; margin-bottom: 6px; }
+        .input-group input { 
+            width: 100%; padding: 10px; background: #000; border: 1px solid #555; color: #00ffcc; 
+            border-radius: 6px; font-family: monospace; font-size: 16px; text-align: center; 
+            box-sizing: border-box; pointer-events: none; -webkit-user-select: none;
+        }
+        .ms-buttons { display: flex; gap: 5px; margin-top: 6px; }
+        .ms-btn { flex: 1; background: #333; font-size: 13px; padding: 8px 2px; font-weight: bold; color: #fff; border-radius: 4px; }
+
+        #save-modal-textarea {
+            width: 100%; height: 180px; background: #000; color: #00ffcc; font-family: monospace;
+            font-size: 12px; border: 1px solid #555; border-radius: 6px; padding: 10px;
+            box-sizing: border-box; resize: none; -webkit-user-select: auto; user-select: auto;
+            touch-action: pan-y; margin-bottom: 10px;
+        }
+        
+        #preview-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; z-index: 10000; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+        #preview-text {
+            font-size: 26px; font-weight: bold; color: var(--accent); text-align: center;
+            padding: 20px; text-shadow: 2px 2px 5px rgba(0,0,0,0.8); line-height: 1.5; max-width: 90%;
+        }
+        .close-preview-btn {
+            position: absolute; top: env(safe-area-inset-top, 20px); right: 20px;
+            background: #ff3333; color: white; border: none; padding: 10px 20px;
+            border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <h2>🎵 Lyric Studio (Live Auto-Preview)</h2>
+
+    <div class="toolbar">
+        <label class="file-upload">
+            <input type="file" id="audio-upload" accept=".mp3,.wav,.m4a,audio/*">
+            🎵 Load MP3
+        </label>
+        
+        <button type="button" class="btn-orange" onclick="openPasteLoadModal()">📋 Paste & Load</button>
+        <button type="button" id="play-btn">▶️ Play/Pause</button>
+        <button type="button" class="btn-undo" id="undo-btn">↩️ Undo</button>
+        
+        <button type="button" class="btn-speed" onclick="changeSpeed(-0.1)">➖ 0.1x</button>
+        <button type="button" class="btn-speed-reset" id="speed-btn" onclick="resetSpeed()">⚡ 1.0x</button>
+        <button type="button" class="btn-speed" onclick="changeSpeed(0.1)">➕ 0.1x</button>
+
+        <button type="button" class="btn-green" onclick="openPreviewMode()">📺 Full Preview</button>
+        <button type="button" class="btn-purple" onclick="saveProjectSafe()">💾 Save Project</button>
+        <button type="button" id="export-line-srt">📤 Save SRT</button>
+        <button type="button" class="btn-red" onclick="cleanProject()">🗑️ Clean</button>
+    </div>
+
+    <div id="player-container">
+        <audio id="ios-native-audio" controls></audio>
+        <div class="time-box">
+            <div id="time-display">00:00.000</div>
+            <div id="track-name-display">No Track Loaded</div>
+        </div>
+    </div>
+
+    <div class="workspace">
+        <textarea id="lyrics-input" placeholder="અહીં તમારા લિરિક્સ પેસ્ટ કરો..."></textarea>
+        <button type="button" id="process-lyrics" style="width: 100%; background: var(--accent); color: #000; font-weight: bold; flex-shrink: 0; padding:10px;">📝 Process Word + Line Mode</button>
+        
+        <div id="lyrics-display"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="save-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="modal-title" id="save-modal-title">💾 Data Box</div>
+            <button type="button" onclick="closeSaveModal()" style="background:#ff3333; color:#fff; border:none; border-radius:4px; padding:4px 8px;">✖</button>
+        </div>
+        <textarea id="save-modal-textarea"></textarea>
+        <div style="display:flex; gap:10px;" id="save-modal-buttons-container"></div>
+    </div>
+</div>
+
+<div id="preview-overlay">
+    <button class="close-preview-btn" onclick="closePreviewMode()">✖ Close</button>
+    <div id="preview-text">ગીત ચાલુ કરો...</div>
+    <div style="position: absolute; bottom: env(safe-area-inset-bottom, 30px);">
+        <button type="button" class="btn-blue" style="padding:12px 24px; font-size:16px;" onclick="togglePlayPause()">▶️ Play / Pause</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="edit-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <button type="button" class="line-action-btn" onclick="prevLine()">⏮ Prev</button>
+            <div class="modal-title">Line <span id="modal-line-num">1</span></div>
+            <button type="button" class="line-action-btn" onclick="nextLine()">Next ⏭</button>
+        </div>
+        <div class="modal-line-text" id="modal-lyric-text">અહીં લાઈન દેખાશે...</div>
+        
+        <div class="input-group">
+            <label>Start Time</label>
+            <input type="text" id="modal-start-input" readonly placeholder="000.000">
+            <div class="ms-buttons">
+                <button type="button" class="ms-btn" onclick="adjustTime('start', -0.100)">-100</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('start', -0.050)">-50</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('start', 0.050)">+50</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('start', 0.100)">+100</button>
+            </div>
+        </div>
+        <div class="input-group">
+            <label>End Time</label>
+            <input type="text" id="modal-end-input" readonly placeholder="000.000">
+            <div class="ms-buttons">
+                <button type="button" class="ms-btn" onclick="adjustTime('end', -0.100)">-100</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('end', -0.050)">-50</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('end', 0.050)">+50</button>
+                <button type="button" class="ms-btn" onclick="adjustTime('end', 0.100)">+100</button>
+            </div>
+        </div>
+        <div style="display:flex; margin-top:12px;">
+            <button type="button" onclick="previewModalLine()" style="flex:1; background:#0088ff; color:#fff; font-weight:bold; padding: 12px; border-radius:6px;">▶️ Preview Time (Auto-Stop)</button>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:8px;">
+            <button type="button" onclick="closeModal()" style="flex:1; background:#444; padding: 12px; border-radius:6px; color:#fff;">Cancel</button>
+            <button type="button" onclick="saveModalTime(true)" style="flex:1; background:var(--accent); color:#000; font-weight:bold; padding: 12px; border-radius:6px;">💾 Save & Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- iPhone Scroll Force Lock ---
+    window.addEventListener('scroll', () => { window.scrollTo(0, 0); });
+    document.addEventListener('touchmove', function(e) {
+        const scrollableEl = e.target.closest('#lyrics-display') || e.target.closest('textarea') || e.target.closest('#save-modal-textarea');
+        if (!scrollableEl) { e.preventDefault(); }
+    }, { passive: false, capture: true });
+
+    const nativeAudio = document.getElementById('ios-native-audio');
+    let wordsData = [];
+    let linesData = [];
+    let historyStack = [];
+    let editingLineId = null;
+    let isPreviewing = false;
+    let currentFileName = "My_Song_Project";
+    let currentSpeed = 1.0;
+    
+    // Auto-Pause Engine
+    let previewTargetEndTime = null;
+
+    // --- AUTO-RECOVERY ---
+    window.addEventListener('DOMContentLoaded', () => {
+        const saved = localStorage.getItem('studio_auto_save_project');
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                if (data && data.lines && data.lines.length > 0) {
+                    currentFileName = data.trackName || "Auto_Recovered_Project";
+                    document.getElementById('track-name-display').innerText = "🔄 " + currentFileName;
+                    document.getElementById('lyrics-input').value = data.rawText || "";
+                    linesData = data.lines; wordsData = data.words;
+                    renderWorkspace();
+                }
+            } catch (e) { }
+        }
+    });
+
+    function triggerAutoSave() {
+        const projectData = { trackName: currentFileName, rawText: document.getElementById('lyrics-input').value, lines: linesData, words: wordsData };
+        localStorage.setItem('studio_auto_save_project', JSON.stringify(projectData));
+    }
+
+    // Speed Logic
+    function changeSpeed(step) {
+        currentSpeed = Math.round((currentSpeed + step) * 10) / 10;
+        if (currentSpeed < 0.3) currentSpeed = 0.3;
+        if (currentSpeed > 3.0) currentSpeed = 3.0;
+        nativeAudio.playbackRate = currentSpeed;
+        document.getElementById('speed-btn').innerText = `⚡ ${currentSpeed.toFixed(1)}x`;
+    }
+    function resetSpeed() {
+        currentSpeed = 1.0; nativeAudio.playbackRate = currentSpeed;
+        document.getElementById('speed-btn').innerText = `⚡ 1.0x`;
+    }
+    function togglePlayPause() {
+        previewTargetEndTime = null; // Clear auto-pause target when manually played
+        if (nativeAudio.paused) { nativeAudio.play(); } else { nativeAudio.pause(); }
+    }
+    document.getElementById('play-btn').addEventListener('click', (e) => { e.preventDefault(); togglePlayPause(); });
+
+    nativeAudio.addEventListener('timeupdate', () => {
+        const time = nativeAudio.currentTime;
+        document.getElementById('time-display').innerText = formatTime(time); 
+        
+        // AUTO-PAUSE LOGIC
+        if (previewTargetEndTime !== null && time >= previewTargetEndTime) {
+            nativeAudio.pause();
+            previewTargetEndTime = null;
+        }
+
+        if (isPreviewing) {
+            let activeText = "";
+            for (let i = 0; i < linesData.length; i++) {
+                let l = linesData[i];
+                if (l.startTime !== null && time >= l.startTime) {
+                    let endTime = l.endTime || (i + 1 < linesData.length && linesData[i+1].startTime ? linesData[i+1].startTime : l.startTime + 4);
+                    if (time <= endTime) { activeText = l.text; }
+                }
+            }
+            document.getElementById('preview-text').innerText = activeText;
+        }
+    });
+
+    document.getElementById('audio-upload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        currentFileName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+        document.getElementById('track-name-display').innerText = "🎵 " + currentFileName;
+        nativeAudio.src = URL.createObjectURL(file);
+        nativeAudio.load();
+        triggerAutoSave();
+    });
+
+    // --- IPHONE SAFE WORKBOX (SAVE & LOAD) ---
+    function openSaveBox(title, content, isLoadMode = false) {
+        document.getElementById('save-modal-title').innerText = title;
+        const tx = document.getElementById('save-modal-textarea');
+        tx.value = content;
+        
+        const btnContainer = document.getElementById('save-modal-buttons-container');
+        btnContainer.innerHTML = ''; 
+        
+        if (isLoadMode) {
+            tx.readOnly = false;
+            tx.placeholder = "અહીં તમારો કૉપી કરેલો પ્રોજેક્ટ ડેટા પેસ્ટ કરો...";
+            
+            const loadBtn = document.createElement('button');
+            loadBtn.type = "button"; loadBtn.className = "btn-orange"; loadBtn.style.flex = "1";
+            loadBtn.innerText = "✅ Load Now";
+            loadBtn.onclick = function() {
+                try {
+                    const parsed = JSON.parse(tx.value);
+                    if (parsed && parsed.lines && parsed.words) {
+                        currentFileName = parsed.trackName || "Loaded_Project";
+                        document.getElementById('track-name-display').innerText = "📂 " + currentFileName;
+                        document.getElementById('lyrics-input').value = parsed.rawText || "";
+                        linesData = parsed.lines; wordsData = parsed.words;
+                        renderWorkspace(); triggerAutoSave(); closeSaveModal();
+                        alert("✅ પ્રોજેક્ટ સફળતાપૂર્વક લોડ થઈ ગયો છે!");
+                    } else { alert("❌ ખોટો ડેટા છે!"); }
+                } catch(err) { alert("❌ ડેટા પેસ્ટ કરવામાં ભૂલ છે. બરાબર ચેક કરો!"); }
+            };
+            btnContainer.appendChild(loadBtn);
+        } else {
+            tx.readOnly = true;
+            const copyBtn = document.createElement('button');
+            copyBtn.type = "button"; copyBtn.className = "btn-undo"; copyBtn.style.flex = "1";
+            copyBtn.innerText = "📋 Copy All Data";
+            copyBtn.onclick = function() {
+                tx.select(); document.execCommand("Copy");
+                alert("✅ ડેટા કૉપી થઈ ગયો છે!"); closeSaveModal();
+            };
+            btnContainer.appendChild(copyBtn);
+        }
+        document.getElementById('save-modal').style.display = 'flex';
+    }
+
+    function closeSaveModal() { document.getElementById('save-modal').style.display = 'none'; }
+    function openPasteLoadModal() { openSaveBox("📋 Paste & Load Project", "", true); }
+
+    function saveProjectSafe() {
+        if (linesData.length === 0) { alert("કોઈ ડેટા નથી!"); return; }
+        const projectData = { trackName: currentFileName, rawText: document.getElementById('lyrics-input').value, lines: linesData, words: wordsData };
+        openSaveBox("💾 Save Project (Copy Data)", JSON.stringify(projectData, null, 2), false);
+    }
+
+    document.getElementById('export-line-srt').addEventListener('click', (e) => {
+        e.preventDefault(); const srtText = getSRTContent();
+        if (!srtText) { alert("કોઈ ટાઈમસ્ટેમ્પ નથી!"); return; }
+        openSaveBox("📤 Subtitle SRT (Copy Data)", srtText, false);
+    });
+
+    function cleanProject() {
+        if (confirm("બધો ડેટા ડિલીટ કરવો છે?")) {
+            linesData = []; wordsData = [];
+            document.getElementById('lyrics-input').value = "";
+            document.getElementById('lyrics-display').innerHTML = "";
+            document.getElementById('track-name-display').innerText = "No Track Loaded";
+            document.getElementById('time-display').innerText = "00:00.000";
+            currentFileName = "My_Song_Project";
+            nativeAudio.pause(); nativeAudio.src = "";
+            localStorage.removeItem('studio_auto_save_project');
+        }
+    }
+
+    // Process Lyrics
+    document.getElementById('process-lyrics').addEventListener('click', (e) => {
+        e.preventDefault();
+        const text = document.getElementById('lyrics-input').value;
+        const rawLines = text.split('\n').filter(line => line.trim() !== '');
+        wordsData = []; linesData = []; let wordIndex = 0;
+        
+        rawLines.forEach((lineText, lIndex) => {
+            linesData.push({ id: lIndex, text: lineText, startTime: null, endTime: null });
+            const words = lineText.split(' ').filter(w => w.trim() !== '');
+            words.forEach((word) => {
+                wordsData.push({ id: wordIndex, text: word, time: null, lineId: lIndex });
+                wordIndex++;
+            });
+        });
+        renderWorkspace(); triggerAutoSave();
+    });
+
+    function renderWorkspace() {
+        const display = document.getElementById('lyrics-display'); display.innerHTML = '';
+        linesData.forEach((lObj, lIndex) => {
+            const lineDiv = document.createElement('div'); lineDiv.className = 'lyric-line';
+            const headerDiv = document.createElement('div'); headerDiv.className = 'line-header';
+
+            const lineBtn = document.createElement('button'); lineBtn.type = "button"; lineBtn.className = 'line-stamp-btn';
+            lineBtn.innerText = `⏱️ Stamp`; lineBtn.dataset.lineId = lIndex;
+
+            const playSegBtn = document.createElement('button'); playSegBtn.type = "button"; playSegBtn.className = 'line-action-btn';
+            playSegBtn.innerText = `▶️ Play`; playSegBtn.onclick = (ev) => { ev.preventDefault(); playSegment(lIndex); };
+
+            const editBtn = document.createElement('button'); editBtn.type = "button"; editBtn.className = 'line-action-btn';
+            editBtn.innerText = `✏️ Edit`; editBtn.onclick = (ev) => { ev.preventDefault(); openEditModal(lIndex); };
+
+            const timeBadge = document.createElement('span'); timeBadge.className = 'line-time-badge'; timeBadge.id = `line-time-${lIndex}`;
+            timeBadge.innerText = "[--:-- -> --:--]";
+
+            lineBtn.addEventListener('click', function(ev) {
+                ev.preventDefault(); saveState();
+                const currentTime = nativeAudio.currentTime; const lId = parseInt(this.dataset.lineId);
+                linesData[lId].startTime = currentTime;
+                if (lId > 0 && linesData[lId - 1].endTime === null) { linesData[lId - 1].endTime = currentTime; updateLineUI(lId - 1); }
+                updateLineUI(lId); triggerAutoSave();
+            });
+
+            headerDiv.appendChild(lineBtn); headerDiv.appendChild(playSegBtn); headerDiv.appendChild(editBtn); headerDiv.appendChild(timeBadge); lineDiv.appendChild(headerDiv);
+
+            const wordsDiv = document.createElement('div'); wordsDiv.className = 'line-words';
+            const lineWords = wordsData.filter(w => w.lineId === lIndex);
+            
+            lineWords.forEach((wObj) => {
+                const span = document.createElement('span'); span.className = 'lyric-word'; span.innerText = wObj.text; span.dataset.id = wObj.id;
+                if (wObj.time !== null) span.classList.add('stamped');
+                
+                span.addEventListener('click', function(ev) {
+                    ev.preventDefault(); saveState();
+                    const currentTime = nativeAudio.currentTime; const id = parseInt(this.dataset.id);
+                    wordsData[id].time = currentTime; this.classList.add('stamped');
+                    if (linesData[lIndex].startTime === null) { linesData[lIndex].startTime = currentTime; updateLineUI(lIndex); }
+                    triggerAutoSave();
+                });
+                wordsDiv.appendChild(span);
+            });
+            lineDiv.appendChild(wordsDiv); display.appendChild(lineDiv); updateLineUI(lIndex);
+        });
+    }
+
+    // --- AUTO-PAUSE FOR OUTSIDE PLAY BUTTON ---
+    function playSegment(lineId) {
+        if (linesData[lineId].startTime === null) { alert("પહેલા આ લાઈન સ્ટેમ્પ કરો!"); return; }
+        nativeAudio.currentTime = linesData[lineId].startTime; 
+        
+        let endT = linesData[lineId].endTime;
+        if (!endT && lineId + 1 < linesData.length && linesData[lineId+1].startTime !== null) {
+            endT = linesData[lineId+1].startTime;
+        }
+        if (!endT) { endT = linesData[lineId].startTime + 3.0; } 
+        
+        previewTargetEndTime = endT;
+        nativeAudio.play();
+    }
+
+    // Modal & Live Preview Logic
+    function openEditModal(lineId) {
+        editingLineId = lineId; const line = linesData[lineId];
+        document.getElementById('modal-line-num').innerText = lineId + 1;
+        document.getElementById('modal-lyric-text').innerText = line.text;
+        document.getElementById('modal-start-input').value = line.startTime !== null ? line.startTime.toFixed(3) : "0.000";
+        document.getElementById('modal-end-input').value = line.endTime !== null ? line.endTime.toFixed(3) : "0.000";
+        document.getElementById('edit-modal').style.display = 'flex';
+    }
+    
+    function closeModal() { document.getElementById('edit-modal').style.display = 'none'; editingLineId = null; }
+    
+    // NEW: Auto Play on Next/Prev
+    function prevLine() { 
+        if (editingLineId > 0) { 
+            saveModalTime(false); 
+            openEditModal(editingLineId - 1); 
+            setTimeout(previewModalLine, 150); // Play instantly
+        } 
+    }
+    
+    function nextLine() { 
+        if (editingLineId !== null && editingLineId < linesData.length - 1) { 
+            saveModalTime(false); 
+            openEditModal(editingLineId + 1); 
+            setTimeout(previewModalLine, 150); // Play instantly
+        } 
+    }
+    
+    function previewModalLine() {
+        const startVal = parseFloat(document.getElementById('modal-start-input').value);
+        const endVal = parseFloat(document.getElementById('modal-end-input').value);
+        if (!isNaN(startVal)) { 
+            nativeAudio.currentTime = startVal; 
+            if (!isNaN(endVal) && endVal > startVal) { previewTargetEndTime = endVal; } 
+            else { previewTargetEndTime = startVal + 3.0; }
+            nativeAudio.play(); 
+        }
+    }
+    
+    // NEW: Auto Play on +/- Adjustment
+    function adjustTime(type, msChange) {
+        const inputId = type === 'start' ? 'modal-start-input' : 'modal-end-input';
+        const input = document.getElementById(inputId);
+        let val = parseFloat(input.value) || 0; val = Math.max(0, val + msChange); input.value = val.toFixed(3);
+        
+        // Play the preview instantly after setting new time
+        previewModalLine();
+    }
+    
+    function saveModalTime(shouldClose = true) {
+        if (editingLineId === null) return;
+        saveState();
+        const startVal = parseFloat(document.getElementById('modal-start-input').value);
+        const endVal = parseFloat(document.getElementById('modal-end-input').value);
+        linesData[editingLineId].startTime = !isNaN(startVal) ? startVal : null;
+        linesData[editingLineId].endTime = !isNaN(endVal) ? endVal : null;
+        updateLineUI(editingLineId); triggerAutoSave();
+        if (shouldClose) closeModal();
+    }
+
+    function updateLineUI(lId) {
+        const lBtn = document.querySelector(`.line-stamp-btn[data-line-id="${lId}"]`);
+        const badge = document.getElementById(`line-time-${lId}`);
+        if (!lBtn || !badge) return; const l = linesData[lId];
+        if (l.startTime !== null) {
+            lBtn.classList.add('stamped'); lBtn.innerText = `✅ Line ${lId + 1}`;
+            badge.innerText = `[${formatTimeLRC(l.startTime)} -> ${l.endTime !== null ? formatTimeLRC(l.endTime) : "--:--"}]`;
+        } else { lBtn.classList.remove('stamped'); lBtn.innerText = `⏱️ Stamp`; badge.innerText = "[--:-- -> --:--]"; }
+    }
+
+    function saveState() {
+        historyStack.push({ words: JSON.parse(JSON.stringify(wordsData)), lines: JSON.parse(JSON.stringify(linesData)) });
+        if(historyStack.length > 20) historyStack.shift(); 
+    }
+
+    document.getElementById('undo-btn').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (historyStack.length > 0) {
+            const lastState = historyStack.pop(); wordsData = lastState.words; linesData = lastState.lines;
+            document.querySelectorAll('.lyric-word').forEach(span => {
+                const id = parseInt(span.dataset.id);
+                if (wordsData[id].time !== null) span.classList.add('stamped'); else span.classList.remove('stamped');
+            });
+            linesData.forEach(l => updateLineUI(l.id)); triggerAutoSave();
+        }
+    });
+
+    function openPreviewMode() { if (linesData.length === 0) return; document.getElementById('preview-overlay').style.display = 'flex'; isPreviewing = true; }
+    function closePreviewMode() { document.getElementById('preview-overlay').style.display = 'none'; isPreviewing = false; }
+
+    function getSRTContent() {
+        let srtText = ""; let counter = 1;
+        linesData.forEach((l, index) => {
+            if (l.startTime !== null) {
+                let endSeconds = l.endTime || (index + 1 < linesData.length && linesData[index+1].startTime ? linesData[index+1].startTime : l.startTime + 3);
+                srtText += `${counter}\n${formatTimeSRT(l.startTime)} --> ${formatTimeSRT(endSeconds)}\n${l.text}\n\n`; counter++;
+            }
+        }); return srtText;
+    }
+
+    document.getElementById('copy-srt-btn').addEventListener('click', (e) => {
+        e.preventDefault(); const srtText = getSRTContent(); if (!srtText) return;
+        navigator.clipboard.writeText(srtText).then(() => alert("✅ SRT કૉપી થઈ ગયું છે!"));
+    });
+
+    function formatTime(seconds) {
+        if (!seconds && seconds !== 0) return "00:00.000";
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0'); const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+        return `${m}:${s}.${Math.floor((seconds % 1) * 1000).toString().padStart(3, '0')}`;
+    }
+    function formatTimeLRC(seconds) {
+        if (!seconds && seconds !== 0) return "00:00.00";
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0'); const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+        return `${m}:${s}.${Math.floor((seconds % 1) * 100).toString().padStart(2, '0')}`;
+    }
+    function formatTimeSRT(seconds) {
+        if (!seconds && seconds !== 0) return "00:00:00,000";
+        const h = Math.floor(seconds / 3600).toString().padStart(2, '0'); const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+        const s = Math.floor(seconds % 60).toString().padStart(2, '0'); return `${h}:${m}:${s},${Math.floor((seconds % 1) * 1000).toString().padStart(3, '0')}`;
+    }
+</script>
+</body>
+</html>
