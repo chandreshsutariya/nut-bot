@@ -376,7 +376,7 @@
       <button id="copySrtBtn">📋 Copy SRT — line by line</button>
       <button id="resetBtn" class="danger">♻ Reset project</button>
     </div>
-    <div class="hint">Progress also autosaves in this browser. "Load project / SRT" restores a saved .json project, or imports timings from a word-by-word .srt onto the current words. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text — handy on iPhone where downloads are awkward. "Reset project" wipes lyrics, stamps and the autosave to start fresh (the loaded audio stays).</div>
+    <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes lyrics, stamps and the autosave to start fresh (the loaded audio stays).</div>
   </section>
 </div>
 
@@ -495,6 +495,7 @@
   let cursor = 0;              // index of next word to stamp
   let activeIdx = -1;          // currently highlighted word during playback
   let audioName = '';
+  let audioBlob = null;        // the loaded audio file, kept for save-with-audio
   let undoStack = [];          // [{idx, prevStart, line?, prevEnd?}]
   let lineEnds = {};           // explicit per-line end times (line -> seconds); unset = derived
   let previewEndTime = null;   // auto-pause target for segment/edit previews
@@ -1084,7 +1085,59 @@
     if (cursor < 0) cursor = words.length;
     undoStack = [];
     render();
-    toast('Project loaded — ' + words.length + ' words');
+    // complete-project files carry the audio itself as a data URL
+    if (typeof d.audio === 'string' && d.audio.slice(0, 5) === 'data:') {
+      const name = d.audioName || 'audio';
+      fetch(d.audio).then(r => r.blob()).then(b => {
+        setAudio(b, name);
+        idbPutAudio(b, name);
+        toast('Project loaded with audio — ' + words.length + ' words');
+      }).catch(() => toast('Project loaded, but its audio could not be read', true));
+    } else {
+      toast('Project loaded — ' + words.length + ' words');
+    }
+  }
+
+  // ---------- audio persistence ----------
+  function blobToDataURL(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // the audio blob is kept in IndexedDB (too big for localStorage) so the
+  // autosave restore can bring the audio back without re-picking the file
+  function idbOpen() {
+    return new Promise((res, rej) => {
+      const q = indexedDB.open('stamper-db', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('audio');
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+  }
+  function idbPutAudio(blob, name) {
+    idbOpen().then(db => db.transaction('audio', 'readwrite')
+      .objectStore('audio').put({ blob, name }, 'current')).catch(() => {});
+  }
+  function idbGetAudio() {
+    return idbOpen().then(db => new Promise((res, rej) => {
+      const q = db.transaction('audio').objectStore('audio').get('current');
+      q.onsuccess = () => res(q.result || null);
+      q.onerror = () => rej(q.error);
+    }));
+  }
+
+  function setAudio(blob, name) {
+    audioBlob = blob;
+    audioName = name;
+    player.src = URL.createObjectURL(blob);
+    const lbl = $('audioLabel');
+    lbl.textContent = '🎵 ' + name;
+    lbl.classList.add('loaded');
+    $('trackName').textContent = '🎵 ' + name;
   }
 
   const LS_KEY = 'word-stamper-autosave';
@@ -1096,7 +1149,16 @@
       const d = JSON.parse(localStorage.getItem(LS_KEY));
       if (d && d.words && d.words.length) {
         loadProject(d);
-        if (d.audioName) toast('Restored autosave. Re-load the audio file: ' + d.audioName);
+        idbGetAudio().then(rec => {
+          if (rec && rec.blob) {
+            setAudio(rec.blob, rec.name || d.audioName || 'audio');
+            toast('Restored autosave with audio');
+          } else if (d.audioName) {
+            toast('Restored autosave. Re-load the audio file: ' + d.audioName);
+          }
+        }).catch(() => {
+          if (d.audioName) toast('Restored autosave. Re-load the audio file: ' + d.audioName);
+        });
       }
     } catch (e) {}
   }
@@ -1105,12 +1167,8 @@
   $('audioFile').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
-    audioName = f.name;
-    player.src = URL.createObjectURL(f);
-    const lbl = $('audioLabel');
-    lbl.textContent = '🎵 ' + f.name;
-    lbl.classList.add('loaded');
-    $('trackName').textContent = '🎵 ' + f.name;
+    setAudio(f, f.name);
+    idbPutAudio(f, f.name);
     saveLocal();
   });
 
@@ -1194,9 +1252,14 @@
     download(buildLineSrt(), baseName() + '_lines.srt');
     toast('Line-by-line SRT exported');
   });
-  $('saveProject').addEventListener('click', () => {
-    download(JSON.stringify(projectData(), null, 2), baseName() + '_project.json', 'application/json');
-    toast('Project saved');
+  $('saveProject').addEventListener('click', async () => {
+    const data = projectData();
+    if (audioBlob) {
+      try { data.audio = await blobToDataURL(audioBlob); }
+      catch (e) { toast('Could not pack the audio — saving without it', true); }
+    }
+    download(JSON.stringify(data, null, 2), baseName() + '_project.json', 'application/json');
+    toast(data.audio ? 'Complete project saved (audio included)' : 'Project saved — no audio loaded');
   });
   $('loadProjectFile').addEventListener('change', e => {
     const f = e.target.files[0];
