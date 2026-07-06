@@ -62,6 +62,7 @@
         .btn-primary { background: var(--accent); }
         .btn-success { background: var(--success); }
         .btn-warning { background: var(--warning); color: #000; }
+        .btn-danger { background: var(--danger); }
         
         textarea { width: 100%; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--bg-card); border-radius: 8px; padding: 12px; resize: none; flex-grow: 1; font-size: 15px; }
 
@@ -116,6 +117,7 @@
         <div class="header-actions">
             <button onclick="saveProject()" class="btn-success">💾 Save Project</button>
             <button onclick="document.getElementById('loadProject').click()">📂 Load</button>
+            <button onclick="resetProject()" class="btn-danger">♻ Reset</button>
             <input type="file" id="loadProject" style="display: none;" onchange="loadProject(event)" accept=".json">
         </div>
     </header>
@@ -588,6 +590,20 @@
                     if(subtitles.length > 0) { renderList(); updateCount(); }
                 }
             } catch(e){}
+        }
+
+        function resetProject() {
+            if(!confirm("Reset the whole project? This clears the lyrics, all captured timings, the output box and the autosave. The loaded audio is kept.")) return;
+            subtitles = [];
+            currentIndex = 0;
+            document.getElementById('lyricsBox').value = '';
+            outputBox.value = '';
+            delete outputBox.dataset.ext;
+            clearLoop();
+            listView.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Text જનરેટ કરશો એટલે લિસ્ટ અહીં દેખાશે.</div>';
+            document.getElementById('track-markers').innerHTML = '';
+            updateCount();
+            try { localStorage.removeItem('GujStudioPro'); } catch(e) {}
         }
 
         function saveProject() {
