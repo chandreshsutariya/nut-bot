@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""
+align_lyrics.py — auto-timestamp lyrics against an audio file (forced alignment).
+
+Made for Gujarati sung content (bhajan / kirtan) but works for any language
+Whisper knows. You give it the song and the transcript you already have; it
+figures out WHEN each word is sung and writes:
+
+  <song>_word_by_word.srt   one cue per word — import into stamper.html via
+                            "Load project / SRT" (maps timings onto loaded words)
+  <song>_lines.srt          one cue per transcript line
+  <song>_project.json       a complete stamper.html project (open with
+                            "Load project / SRT" or "Paste & load") with every
+                            word pre-stamped and line end times filled in
+
+One-time setup:
+    python3 -m pip install stable-ts
+    brew install ffmpeg                      # if ffmpeg is missing
+
+Usage:
+    python3 align_lyrics.py song.mp3 lyrics.txt
+    python3 align_lyrics.py song.mp3 lyrics.txt --model large-v3    # best, slower
+    python3 align_lyrics.py song.mp3 lyrics.txt --separate-vocals   # needs demucs
+
+Notes for sung content:
+  - The default model is 'medium'; 'large-v3' aligns noticeably better if you
+    can wait. The model downloads once (~1.5 GB / ~3 GB) and is cached.
+  - Instruments confuse speech models. If timings look off, install demucs
+    (python3 -m pip install demucs) and re-run with --separate-vocals: the
+    alignment then runs on the isolated voice track.
+  - Expect ROUGH timestamps, not perfection — singing stretches words. Do the
+    final polish in stamper.html: E to edit a line, I/O to set in/out points,
+    arrow keys to nudge with instant replay.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+# ---------------------------------------------------------------- helpers
+
+def norm(s):
+    """Word text as whisper may pad it -> comparable form (no spaces/zero-widths)."""
+    return re.sub(r"[\s​‌‍﻿]+", "", s)
+
+
+def fmt_srt(t):
+    t = max(0.0, float(t))
+    h = int(t // 3600)
+    m = int(t // 60) % 60
+    s = int(t % 60)
+    ms = int(round((t - int(t)) * 1000))
+    if ms == 1000:  # rounding overflow
+        ms = 0
+        s += 1
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def read_transcript(path):
+    """Non-empty lines of the transcript; each line = one subtitle line."""
+    text = Path(path).read_text(encoding="utf-8")
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+    if not lines:
+        sys.exit("Transcript file is empty.")
+    return lines
+
+
+def match_tokens(lines, aligned_words):
+    """
+    Map whisper's aligned words back onto the transcript's whitespace tokens.
+
+    Whisper may split or merge tokens differently than whitespace does, so we
+    walk a per-character timing stream: every normalized character of an
+    aligned word carries that word's (start, end). Each transcript token then
+    consumes exactly len(norm(token)) characters and takes the first char's
+    start and the last char's end.
+
+    Returns [{line, token, start, end}] in transcript order.
+    """
+    chars = []  # (char, start, end)
+    for w in aligned_words:
+        for ch in norm(w["word"]):
+            chars.append((ch, w["start"], w["end"]))
+
+    flat = [(li, tok) for li, line in enumerate(lines) for tok in line.split()]
+    want = sum(len(norm(tok)) for _, tok in flat)
+    if want != len(chars):
+        print(
+            f"warning: transcript has {want} characters but alignment returned "
+            f"{len(chars)} — timings may drift near the mismatch.",
+            file=sys.stderr,
+        )
+
+    out = []
+    pos = 0
+    last_end = 0.0
+    for li, tok in flat:
+        n = len(norm(tok))
+        seg = chars[pos : pos + n]
+        pos += n
+        if seg:
+            start, end = seg[0][1], seg[-1][2]
+        else:  # ran out of aligned chars — keep monotonic placeholders
+            start = end = last_end
+        if end < start:
+            end = start
+        last_end = end
+        out.append({"line": li, "token": tok, "start": start, "end": end})
+    return out
+
+
+def build_word_srt(matched):
+    out = []
+    for i, m in enumerate(matched):
+        start = m["start"]
+        end = m["end"]
+        if i + 1 < len(matched):
+            end = min(max(end, start + 0.05), matched[i + 1]["start"]) or end
+            if end <= start:
+                end = start + 0.3
+        elif end <= start:
+            end = start + 1.0
+        out.append(f"{i + 1}\n{fmt_srt(start)} --> {fmt_srt(end)}\n{m['token']}\n")
+    return "\n".join(out) + "\n"
+
+
+def line_spans(lines, matched):
+    """[(line_index, text, start, end)] for every line that got timings."""
+    spans = []
+    for li, line in enumerate(lines):
+        toks = [m for m in matched if m["line"] == li]
+        if toks:
+            spans.append((li, line, toks[0]["start"], toks[-1]["end"]))
+    return spans
+
+
+def build_line_srt(lines, matched):
+    spans = line_spans(lines, matched)
+    out = []
+    for k, (li, text, start, end) in enumerate(spans):
+        if k + 1 < len(spans):
+            end = min(max(end, start + 0.1), spans[k + 1][2])
+        if end <= start:
+            end = start + 0.5
+        out.append(f"{k + 1}\n{fmt_srt(start)} --> {fmt_srt(end)}\n{text}\n")
+    return "\n".join(out) + "\n"
+
+
+def build_project_json(lines, matched, audio_name):
+    """A stamper.html project: every word stamped, line ends filled in."""
+    ends = {str(li): round(end, 3) for li, _, _, end in line_spans(lines, matched)}
+    return json.dumps(
+        {
+            "app": "word-stamper",
+            "v": 1,
+            "audioName": audio_name,
+            "lyrics": "\n".join(lines),
+            "offset": 0,
+            "mode": "line",
+            "ends": ends,
+            "words": [
+                {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}
+                for m in matched
+            ],
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+# ---------------------------------------------------------------- pipeline
+
+def separate_vocals(audio_path):
+    """Run demucs to isolate the voice; returns the vocals wav path."""
+    tmp = Path(tempfile.mkdtemp(prefix="align_vocals_"))
+    print("separating vocals with demucs (this takes a while)…")
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "demucs", "--two-stems", "vocals",
+             "-o", str(tmp), str(audio_path)],
+            check=True,
+        )
+    except FileNotFoundError:
+        sys.exit("demucs is not installed. Run: python3 -m pip install demucs")
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"demucs failed (exit {e.returncode}).")
+    hits = sorted(tmp.glob("**/vocals.wav"))
+    if not hits:
+        sys.exit("demucs finished but no vocals.wav was produced.")
+    return hits[0]
+
+
+def align(audio_path, lines, model_name, language, device):
+    try:
+        import stable_whisper
+    except ImportError:
+        sys.exit(
+            "stable-ts is not installed. Run:\n"
+            "    python3 -m pip install stable-ts\n"
+            "(and `brew install ffmpeg` if you don't have ffmpeg)"
+        )
+    print(f"loading whisper model '{model_name}' (downloads once, then cached)…")
+    model = stable_whisper.load_model(model_name, device=device)
+    print("aligning transcript to audio…")
+    result = model.align(str(audio_path), "\n".join(lines), language=language)
+    words = [
+        {"word": w.word, "start": float(w.start), "end": float(w.end)}
+        for w in result.all_words()
+    ]
+    if not words:
+        sys.exit("Alignment produced no words — is the audio readable by ffmpeg?")
+    return words
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Force-align a transcript to audio; outputs go straight into stamper.html.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Example: python3 align_lyrics.py bhajan.mp3 lyrics.txt --model large-v3",
+    )
+    ap.add_argument("audio", help="audio file (mp3/wav/m4a/…)")
+    ap.add_argument("transcript", help="text file with the lyrics; one subtitle line per text line")
+    ap.add_argument("--model", default="medium",
+                    help="whisper model: tiny/base/small/medium/large-v3 (default: medium)")
+    ap.add_argument("--language", default="gu", help="language code (default: gu = Gujarati)")
+    ap.add_argument("--device", default=None, help="torch device, e.g. cpu or mps (default: auto)")
+    ap.add_argument("--separate-vocals", action="store_true",
+                    help="isolate the voice with demucs first (better for songs; needs demucs)")
+    ap.add_argument("--out", default=None, help="output directory (default: next to the audio)")
+    args = ap.parse_args(argv)
+
+    audio = Path(args.audio)
+    if not audio.exists():
+        sys.exit(f"Audio file not found: {audio}")
+    lines = read_transcript(args.transcript)
+    out_dir = Path(args.out) if args.out else audio.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    align_input = separate_vocals(audio) if args.separate_vocals else audio
+    words = align(align_input, lines, args.model, args.language, args.device)
+    matched = match_tokens(lines, words)
+
+    base = audio.stem
+    (out_dir / f"{base}_word_by_word.srt").write_text(build_word_srt(matched), encoding="utf-8")
+    (out_dir / f"{base}_lines.srt").write_text(build_line_srt(lines, matched), encoding="utf-8")
+    (out_dir / f"{base}_project.json").write_text(
+        build_project_json(lines, matched, audio.name), encoding="utf-8"
+    )
+
+    n_lines = len({m['line'] for m in matched})
+    print(f"\ndone — {len(matched)} words / {n_lines} lines timed:")
+    print(f"  {out_dir / (base + '_word_by_word.srt')}")
+    print(f"  {out_dir / (base + '_lines.srt')}")
+    print(f"  {out_dir / (base + '_project.json')}")
+    print("\nnext: open stamper.html → Load audio → 'Load project / SRT' →")
+    print(f"pick {base}_project.json, then fine-tune lines with E / I / O.")
+
+
+if __name__ == "__main__":
+    main()
