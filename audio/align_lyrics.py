@@ -24,11 +24,16 @@ Usage:
     python3 align_lyrics.py song.mp3 lyrics.txt --separate-vocals   # needs demucs
 
 Notes for sung content:
+  - The transcript must contain EVERY sung repetition. Bhajans repeat lines —
+    if a refrain is sung four times, it must appear four times in the lyrics
+    file, or the aligner stretches lines to cover the extra audio.
+  - Instruments confuse speech models. If lines get stretched across
+    instrumental interludes or pile up at one timestamp, install demucs
+    (python3 -m pip install demucs) and re-run with --separate-vocals: the
+    alignment then runs on the isolated voice track. Add --vad for extra
+    non-speech skipping.
   - The default model is 'medium'; 'large-v3' aligns noticeably better if you
     can wait. The model downloads once (~1.5 GB / ~3 GB) and is cached.
-  - Instruments confuse speech models. If timings look off, install demucs
-    (python3 -m pip install demucs) and re-run with --separate-vocals: the
-    alignment then runs on the isolated voice track.
   - Expect ROUGH timestamps, not perfection — singing stretches words. Do the
     final polish in stamper.html: E to edit a line, I/O to set in/out points,
     arrow keys to nudge with instant replay.
@@ -114,6 +119,19 @@ def match_tokens(lines, aligned_words):
         last_end = end
         out.append({"line": li, "token": tok, "start": start, "end": end})
     return out
+
+
+def sanity_report(lines, matched):
+    """Flag lines whose timings look wrong so the user knows where to fix."""
+    bad = []
+    for li, text, start, end in line_spans(lines, matched):
+        n = sum(1 for m in matched if m["line"] == li)
+        dur = end - start
+        if n > 1 and dur < 0.2:
+            bad.append((li, "all its words landed on the same instant"))
+        elif dur > 40:
+            bad.append((li, f"stretched across {dur:.0f}s — probably absorbed an instrumental gap"))
+    return bad
 
 
 def build_word_srt(matched):
@@ -203,7 +221,7 @@ def separate_vocals(audio_path):
     return hits[0]
 
 
-def align(audio_path, lines, model_name, language, device):
+def align(audio_path, lines, model_name, language, device, vad=False):
     try:
         import stable_whisper
     except ImportError:
@@ -215,7 +233,18 @@ def align(audio_path, lines, model_name, language, device):
     print(f"loading whisper model '{model_name}' (downloads once, then cached)…")
     model = stable_whisper.load_model(model_name, device=device)
     print("aligning transcript to audio…")
-    result = model.align(str(audio_path), "\n".join(lines), language=language)
+    kwargs = {}
+    if vad:
+        kwargs["vad"] = True  # silero VAD: skip instrumental/non-speech gaps
+    result = model.align(
+        str(audio_path),
+        "\n".join(lines),
+        language=language,
+        suppress_silence=True,
+        nonspeech_skip=1.0,   # jump over non-vocal stretches instead of smearing
+        max_word_dur=4.0,     # a sung word can be long, but not interlude-long
+        **kwargs,
+    )
     words = [
         {"word": w.word, "start": float(w.start), "end": float(w.end)}
         for w in result.all_words()
@@ -239,6 +268,8 @@ def main(argv=None):
     ap.add_argument("--device", default=None, help="torch device, e.g. cpu or mps (default: auto)")
     ap.add_argument("--separate-vocals", action="store_true",
                     help="isolate the voice with demucs first (better for songs; needs demucs)")
+    ap.add_argument("--vad", action="store_true",
+                    help="use voice-activity detection to skip instrumental sections (downloads a small VAD model once)")
     ap.add_argument("--no-embed-audio", action="store_true",
                     help="leave the audio out of the project .json (smaller file; you then load the audio manually in stamper)")
     ap.add_argument("--out", default=None, help="output directory (default: next to the audio)")
@@ -252,8 +283,25 @@ def main(argv=None):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     align_input = separate_vocals(audio) if args.separate_vocals else audio
-    words = align(align_input, lines, args.model, args.language, args.device)
+    words = align(align_input, lines, args.model, args.language, args.device, vad=args.vad)
     matched = match_tokens(lines, words)
+
+    bad = sanity_report(lines, matched)
+    if bad:
+        print("\n⚠ some lines look misaligned:", file=sys.stderr)
+        for li, why in bad:
+            print(f"   line {li + 1} ({lines[li][:30]}…): {why}", file=sys.stderr)
+        print(
+            "   likely causes and fixes, in order of impact:\n"
+            "   1. the transcript must contain EVERY sung repetition — if the\n"
+            "      singer repeats a line 4x, put it 4x in the lyrics file\n"
+            "   2. re-run with --separate-vocals (pip install demucs) so\n"
+            "      instrumental interludes don't get absorbed into lines\n"
+            "   3. re-run with --model large-v3 and/or --vad\n"
+            "   the files were still written — fix the flagged lines in\n"
+            "   stamper.html (E to edit, I/O to set in/out).",
+            file=sys.stderr,
+        )
 
     base = audio.stem
     (out_dir / f"{base}_word_by_word.srt").write_text(build_word_srt(matched), encoding="utf-8")
