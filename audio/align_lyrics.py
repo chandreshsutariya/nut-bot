@@ -32,8 +32,11 @@ Notes for sung content:
     (python3 -m pip install demucs) and re-run with --separate-vocals: the
     alignment then runs on the isolated voice track. Add --vad for extra
     non-speech skipping.
-  - The default model is 'medium'; 'large-v3' aligns noticeably better if you
-    can wait. The model downloads once (~1.5 GB / ~3 GB) and is cached.
+  - The default model is 'medium' — on real sung bhajans it empirically beats
+    'large-v3', which tends to smear whole songs into one line. Models
+    download once and are cached.
+  - Lines that forced alignment loses are automatically recovered by a second
+    pass: transcribe the audio and fuzzy-match the transcript onto it.
   - Expect ROUGH timestamps, not perfection — singing stretches words. Do the
     final polish in stamper.html: E to edit a line, I/O to set in/out points,
     arrow keys to nudge with instant replay.
@@ -41,12 +44,14 @@ Notes for sung content:
 
 import argparse
 import base64
+import functools
 import json
 import mimetypes
 import re
 import subprocess
 import sys
 import tempfile
+from difflib import SequenceMatcher
 from pathlib import Path
 
 # ---------------------------------------------------------------- helpers
@@ -121,17 +126,141 @@ def match_tokens(lines, aligned_words):
     return out
 
 
+# --------------------------------------------- transcribe-then-match fallback
+#
+# Forced alignment (model.align) tracks clear singing well but can lose its
+# grip mid-stanza on heavily ornamented vocals — it then smears one line
+# across the rest of the song and dumps the remaining words at the end.
+# Plain transcription usually still hears those stanzas with good times, so
+# for lines that fail the sanity check we transcribe once and fuzzy-match the
+# transcript lines onto the transcribed words.
+
+def _translit(s):
+    """Gujarati block -> Devanagari (fixed codepoint offset) so text matches
+    whisper output regardless of which Indic script it chose."""
+    return "".join(chr(ord(c) - 0x180) if 0x0A80 <= ord(c) <= 0x0AFF else c for c in s)
+
+
+def _normtxt(s):
+    return re.sub(r"[\s,।॥.!?\-–—'\"]+", "", _translit(s)).lower()
+
+
+def transcribe_words(model, audio_path, language):
+    result = model.transcribe(str(audio_path), language=language, verbose=None)
+    return [
+        {"word": w.word, "start": float(w.start), "end": float(w.end)}
+        for w in result.all_words()
+    ]
+
+
+def dp_match(lines, twords):
+    """Assign each transcript line a contiguous, in-order window of transcribed
+    words (words may be skipped between lines). Returns {line: (start, end, sim)}."""
+    LNORM = [_normtxt(l) for l in lines]
+    WNORM = [_normtxt(w["word"]) for w in twords]
+    L, W = len(lines), len(twords)
+    NEG = -1e9
+
+    @functools.lru_cache(maxsize=None)
+    def best(i, j):
+        if i == L:
+            return 0.0
+        if j >= W:
+            return NEG
+        score = best(i, j + 1)  # skip transcribed word j
+        target = max(1, len(LNORM[i]))
+        acc = ""
+        for b in range(j, min(W, j + 60)):
+            acc += WNORM[b]
+            if len(acc) > 2.2 * target:
+                break
+            if len(acc) < 0.4 * target:
+                continue
+            rest = best(i + 1, b + 1)
+            if rest <= NEG / 2 and i < L - 1:
+                continue
+            sc = SequenceMatcher(None, LNORM[i], acc).ratio() + max(rest, 0)
+            score = max(score, sc)
+        return score
+
+    out, i, j = {}, 0, 0
+    while i < L and j < W:
+        target = max(1, len(LNORM[i]))
+        acc, pick = "", None
+        for b in range(j, min(W, j + 60)):
+            acc += WNORM[b]
+            if len(acc) > 2.2 * target:
+                break
+            if len(acc) < 0.4 * target:
+                continue
+            rest = best(i + 1, b + 1)
+            if rest <= NEG / 2 and i < L - 1:
+                continue
+            sc = SequenceMatcher(None, LNORM[i], acc).ratio() + max(rest, 0)
+            if pick is None or sc > pick[0]:
+                pick = (sc, b, SequenceMatcher(None, LNORM[i], acc).ratio())
+        if pick is not None and pick[0] >= best(i, j + 1):
+            out[i] = (twords[j]["start"], twords[pick[1]]["end"], pick[2])
+            i, j = i + 1, pick[1] + 1
+        else:
+            j += 1
+    return out
+
+
+def apply_fallback(lines, matched, bad_lines, dp, min_sim=0.5):
+    """Overwrite the timings of failed lines with dp-matched spans, spreading
+    word times across the span by character share. Returns lines still bad."""
+    unfixed = []
+    for li in sorted(bad_lines):
+        got = dp.get(li)
+        if not got or got[2] < min_sim:
+            unfixed.append(li)
+            continue
+        start, end, _sim = got
+        toks = [m for m in matched if m["line"] == li]
+        total = sum(len(norm(t["token"])) for t in toks) or 1
+        acc = 0
+        for t in toks:
+            t["start"] = start + (acc / total) * (end - start)
+            acc += len(norm(t["token"]))
+            t["end"] = start + (acc / total) * (end - start)
+    return unfixed
+
+
 def sanity_report(lines, matched):
     """Flag lines whose timings look wrong so the user knows where to fix."""
     bad = []
-    for li, text, start, end in line_spans(lines, matched):
+    spans = line_spans(lines, matched)
+    flagged = set()
+    for li, text, start, end in spans:
         n = sum(1 for m in matched if m["line"] == li)
         dur = end - start
         if n > 1 and dur < 0.2:
             bad.append((li, "all its words landed on the same instant"))
+            flagged.add(li)
         elif dur > 40:
             bad.append((li, f"stretched across {dur:.0f}s — probably absorbed an instrumental gap"))
-    return bad
+            flagged.add(li)
+    # lines must be in chronological order; flag the minority that break it
+    # (longest non-decreasing subsequence of start times = the trusted lines)
+    seq = [(li, start) for li, _, start, _ in spans if li not in flagged]
+    if len(seq) > 2:
+        n = len(seq)
+        length = [1] * n
+        prev = [-1] * n
+        for i in range(n):
+            for j in range(i):
+                if seq[j][1] <= seq[i][1] and length[j] + 1 > length[i]:
+                    length[i], prev[i] = length[j] + 1, j
+        k = max(range(n), key=lambda i: length[i])
+        keep = set()
+        while k != -1:
+            keep.add(seq[k][0])
+            k = prev[k]
+        for li, _start in seq:
+            if li not in keep:
+                bad.append((li, "out of chronological order with its neighbouring lines"))
+    return sorted(bad)
 
 
 def build_word_srt(matched):
@@ -228,7 +357,7 @@ def separate_vocals(audio_path):
     return hits[0]
 
 
-def align(audio_path, lines, model_name, language, device, vad=False):
+def load_model(model_name, device):
     try:
         import stable_whisper
     except ImportError:
@@ -238,20 +367,13 @@ def align(audio_path, lines, model_name, language, device, vad=False):
             "(and `brew install ffmpeg` if you don't have ffmpeg)"
         )
     print(f"loading whisper model '{model_name}' (downloads once, then cached)…")
-    model = stable_whisper.load_model(model_name, device=device)
+    return stable_whisper.load_model(model_name, device=device)
+
+
+def align(model, audio_path, lines, language, vad=False):
     print("aligning transcript to audio…")
-    kwargs = {}
-    if vad:
-        kwargs["vad"] = True  # silero VAD: skip instrumental/non-speech gaps
-    result = model.align(
-        str(audio_path),
-        "\n".join(lines),
-        language=language,
-        suppress_silence=True,
-        nonspeech_skip=1.0,   # jump over non-vocal stretches instead of smearing
-        max_word_dur=4.0,     # a sung word can be long, but not interlude-long
-        **kwargs,
-    )
+    kwargs = {"vad": True} if vad else {}
+    result = model.align(str(audio_path), "\n".join(lines), language=language, **kwargs)
     words = [
         {"word": w.word, "start": float(w.start), "end": float(w.end)}
         for w in result.all_words()
@@ -290,12 +412,32 @@ def main(argv=None):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     align_input = separate_vocals(audio) if args.separate_vocals else audio
-    words = align(align_input, lines, args.model, args.language, args.device, vad=args.vad)
+    model = load_model(args.model, args.device)
+    words = align(model, align_input, lines, args.language, vad=args.vad)
     matched = match_tokens(lines, words)
 
+    # forced alignment can lose its grip on some lines — recover them by
+    # transcribing once and fuzzy-matching the transcript onto what was heard;
+    # loop because fixing lines can expose others as out-of-order
+    dp = None
     bad = sanity_report(lines, matched)
+    for _ in range(3):
+        if not bad:
+            break
+        if dp is None:
+            print(f"\n{len(bad)} line(s) misaligned — retrying them via transcription matching…")
+            twords = transcribe_words(model, align_input, args.language)
+            dp = dp_match(lines, twords)
+        before = {li for li, _ in bad}
+        unfixed = set(apply_fallback(lines, matched, before, dp))
+        bad = sanity_report(lines, matched)
+        if {li for li, _ in bad} >= before and unfixed == before:
+            break  # no progress
+    if dp is not None:
+        print(f"{len(lines) - len(bad)}/{len(lines)} lines aligned after the transcription pass")
+
     if bad:
-        print("\n⚠ some lines look misaligned:", file=sys.stderr)
+        print("\n⚠ some lines still look misaligned:", file=sys.stderr)
         for li, why in bad:
             print(f"   line {li + 1} ({lines[li][:30]}…): {why}", file=sys.stderr)
         print(
@@ -304,7 +446,8 @@ def main(argv=None):
             "      singer repeats a line 4x, put it 4x in the lyrics file\n"
             "   2. re-run with --separate-vocals (pip install demucs) so\n"
             "      instrumental interludes don't get absorbed into lines\n"
-            "   3. re-run with --model large-v3 and/or --vad\n"
+            "   3. try a different --model — for singing, 'medium' often\n"
+            "      beats 'large-v3'; sometimes 'small' wins. --vad can help too\n"
             "   the files were still written — fix the flagged lines in\n"
             "   stamper.html (E to edit, I/O to set in/out).",
             file=sys.stderr,
