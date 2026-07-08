@@ -334,6 +334,20 @@
     </div>
   </section>
 
+  <section id="autoSection" style="display:none;">
+    <h2>Auto stamping (AI)</h2>
+    <div class="btn-col">
+      <button id="autoStampBtn" class="primary">🤖 Auto stamp from lyrics</button>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
+        <input type="checkbox" id="autoVocals" checked> Separate vocals first (better for songs, slower)
+      </label>
+    </div>
+    <div class="hint" id="autoStatus"></div>
+    <div class="hint">Uses the loaded audio and the lyrics box above. Takes a few
+      minutes; every line arrives stamped and you fine-tune with
+      <b>E</b> / <b>I</b> / <b>O</b>, then export as usual.</div>
+  </section>
+
   <section>
     <h2>Timing offset</h2>
     <input type="number" id="offset" step="0.1" value="0">
@@ -873,6 +887,60 @@
     openEditModal(words[Math.min(cursor, words.length - 1)].line);
   }
 
+  // ---------- auto stamping via stamper_server.py ----------
+  function initAutoStamp() {
+    if (!location.protocol.startsWith('http')) return; // needs the server
+    fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
+      if (d && d.ok) $('autoSection').style.display = '';
+    }).catch(() => {});
+  }
+
+  async function autoStamp() {
+    if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
+    if (!$('lyrics').value.trim()) { toast('Paste lyrics first', true); return; }
+    if (words.some(w => w.start !== null) &&
+        !confirm('Auto stamping replaces the current stamps. Continue?')) return;
+    const btn = $('autoStampBtn');
+    btn.disabled = true;
+    const status = m => { $('autoStatus').textContent = m; };
+    try {
+      status('Uploading audio…');
+      const res = await fetch('/api/align', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioName,
+          audio: await blobToDataURL(audioBlob),
+          lyrics: $('lyrics').value,
+          separateVocals: $('autoVocals').checked,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
+      const { job } = await res.json();
+      for (;;) {
+        await new Promise(r => setTimeout(r, 2000));
+        const s = await (await fetch('/api/job/' + job)).json();
+        if (s.status === 'error') throw new Error(s.error || 'alignment failed');
+        if (s.status === 'done') {
+          loadProject(s.result.project, true); // audio stays; no IDB prompt
+          saveLocal();
+          const warn = s.result.warnings || [];
+          status(warn.map(w => '⚠ ' + w).join('  ·  '));
+          toast(warn.length
+            ? 'Auto-stamped — ' + warn.length + ' line(s) need a manual check'
+            : 'Auto-stamped every line ✔', warn.length > 0);
+          break;
+        }
+        status(s.progress || s.status);
+      }
+    } catch (err) {
+      status('');
+      toast('Auto stamping failed: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   // ---------- fine speed control ----------
   let currentSpeed = 1.0;
   function setSpeed(v) {
@@ -1304,6 +1372,8 @@
   $('previewPlay').addEventListener('click', togglePlay);
   $('shortcutsBtn').addEventListener('click', openShortcuts);
   $('shortcutsClose').addEventListener('click', closeShortcuts);
+  $('autoStampBtn').addEventListener('click', autoStamp);
+  initAutoStamp();
 
   $('editPrev').addEventListener('click', () => editStep(-1));
   $('editNext').addEventListener('click', () => editStep(1));

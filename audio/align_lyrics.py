@@ -330,10 +330,10 @@ def build_project_json(lines, matched, audio_name, audio_url=None):
 
 # ---------------------------------------------------------------- pipeline
 
-def separate_vocals(audio_path):
+def isolate_vocals(audio_path, notify=print):
     """Run demucs to isolate the voice; returns the vocals audio path."""
     tmp = Path(tempfile.mkdtemp(prefix="align_vocals_"))
-    print("separating vocals with demucs (this takes a while)…")
+    notify("separating vocals with demucs (this takes a while)…")
     # --mp3 makes demucs encode with its own bundled encoder (lameenc);
     # saving wav goes through torchaudio, whose save backend is broken/absent
     # in recent versions ("Couldn't find appropriate backend").
@@ -357,21 +357,26 @@ def separate_vocals(audio_path):
     return hits[0]
 
 
-def load_model(model_name, device):
-    try:
-        import stable_whisper
-    except ImportError:
-        sys.exit(
-            "stable-ts is not installed. Run:\n"
-            "    python3 -m pip install stable-ts\n"
-            "(and `brew install ffmpeg` if you don't have ffmpeg)"
-        )
-    print(f"loading whisper model '{model_name}' (downloads once, then cached)…")
-    return stable_whisper.load_model(model_name, device=device)
+_model_cache = {}
+
+
+def get_model(model_name, device=None):
+    """Load a whisper model once and keep it for later calls (server mode)."""
+    key = (model_name, device)
+    if key not in _model_cache:
+        try:
+            import stable_whisper
+        except ImportError:
+            sys.exit(
+                "stable-ts is not installed. Run:\n"
+                "    python3 -m pip install stable-ts\n"
+                "(and `brew install ffmpeg` if you don't have ffmpeg)"
+            )
+        _model_cache[key] = stable_whisper.load_model(model_name, device=device)
+    return _model_cache[key]
 
 
 def align(model, audio_path, lines, language, vad=False):
-    print("aligning transcript to audio…")
     kwargs = {"vad": True} if vad else {}
     result = model.align(str(audio_path), "\n".join(lines), language=language, **kwargs)
     words = [
@@ -381,6 +386,52 @@ def align(model, audio_path, lines, language, vad=False):
     if not words:
         sys.exit("Alignment produced no words — is the audio readable by ffmpeg?")
     return words
+
+
+def run_pipeline(audio_path, lines, model_name="medium", language="gu",
+                 separate=False, vad=False, device=None, progress=None):
+    """The full alignment pipeline, callable from the CLI or a server.
+
+    Returns {"matched", "bad", "word_srt", "line_srt", "project"} where
+    project is a stamper.html project dict (no audio embedded — the caller
+    decides whether to add it).
+    """
+    notify = progress or print
+    audio_path = Path(audio_path)
+    align_input = isolate_vocals(audio_path, notify) if separate else audio_path
+    notify(f"loading whisper model '{model_name}' (downloads once, then cached)…")
+    model = get_model(model_name, device)
+    notify("aligning transcript to audio…")
+    words = align(model, align_input, lines, language, vad=vad)
+    matched = match_tokens(lines, words)
+
+    # forced alignment can lose its grip on some lines — recover them by
+    # transcribing once and fuzzy-matching the transcript onto what was heard;
+    # loop because fixing lines can expose others as out-of-order
+    dp = None
+    bad = sanity_report(lines, matched)
+    for _ in range(3):
+        if not bad:
+            break
+        if dp is None:
+            notify(f"{len(bad)} line(s) misaligned — retrying them via transcription matching…")
+            twords = transcribe_words(model, align_input, language)
+            dp = dp_match(lines, twords)
+        before = {li for li, _ in bad}
+        unfixed = set(apply_fallback(lines, matched, before, dp))
+        bad = sanity_report(lines, matched)
+        if {li for li, _ in bad} >= before and unfixed == before:
+            break  # no progress
+    if dp is not None:
+        notify(f"{len(lines) - len(bad)}/{len(lines)} lines aligned after the transcription pass")
+
+    return {
+        "matched": matched,
+        "bad": bad,
+        "word_srt": build_word_srt(matched),
+        "line_srt": build_line_srt(lines, matched),
+        "project": json.loads(build_project_json(lines, matched, audio_path.name)),
+    }
 
 
 def main(argv=None):
@@ -411,30 +462,9 @@ def main(argv=None):
     out_dir = Path(args.out) if args.out else audio.parent
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    align_input = separate_vocals(audio) if args.separate_vocals else audio
-    model = load_model(args.model, args.device)
-    words = align(model, align_input, lines, args.language, vad=args.vad)
-    matched = match_tokens(lines, words)
-
-    # forced alignment can lose its grip on some lines — recover them by
-    # transcribing once and fuzzy-matching the transcript onto what was heard;
-    # loop because fixing lines can expose others as out-of-order
-    dp = None
-    bad = sanity_report(lines, matched)
-    for _ in range(3):
-        if not bad:
-            break
-        if dp is None:
-            print(f"\n{len(bad)} line(s) misaligned — retrying them via transcription matching…")
-            twords = transcribe_words(model, align_input, args.language)
-            dp = dp_match(lines, twords)
-        before = {li for li, _ in bad}
-        unfixed = set(apply_fallback(lines, matched, before, dp))
-        bad = sanity_report(lines, matched)
-        if {li for li, _ in bad} >= before and unfixed == before:
-            break  # no progress
-    if dp is not None:
-        print(f"{len(lines) - len(bad)}/{len(lines)} lines aligned after the transcription pass")
+    r = run_pipeline(audio, lines, model_name=args.model, language=args.language,
+                     separate=args.separate_vocals, vad=args.vad, device=args.device)
+    matched, bad = r["matched"], r["bad"]
 
     if bad:
         print("\n⚠ some lines still look misaligned:", file=sys.stderr)
@@ -454,12 +484,15 @@ def main(argv=None):
         )
 
     base = audio.stem
-    (out_dir / f"{base}_word_by_word.srt").write_text(build_word_srt(matched), encoding="utf-8")
-    (out_dir / f"{base}_lines.srt").write_text(build_line_srt(lines, matched), encoding="utf-8")
+    (out_dir / f"{base}_word_by_word.srt").write_text(r["word_srt"], encoding="utf-8")
+    (out_dir / f"{base}_lines.srt").write_text(r["line_srt"], encoding="utf-8")
     # embed the ORIGINAL audio (not the separated vocals) so the project is complete
     audio_url = None if args.no_embed_audio else audio_data_url(audio)
+    project = r["project"]
+    if audio_url:
+        project["audio"] = audio_url
     (out_dir / f"{base}_project.json").write_text(
-        build_project_json(lines, matched, audio.name, audio_url), encoding="utf-8"
+        json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
     n_lines = len({m['line'] for m in matched})
