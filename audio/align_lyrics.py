@@ -202,22 +202,29 @@ def build_project_json(lines, matched, audio_name, audio_url=None):
 # ---------------------------------------------------------------- pipeline
 
 def separate_vocals(audio_path):
-    """Run demucs to isolate the voice; returns the vocals wav path."""
+    """Run demucs to isolate the voice; returns the vocals audio path."""
     tmp = Path(tempfile.mkdtemp(prefix="align_vocals_"))
     print("separating vocals with demucs (this takes a while)…")
+    # --mp3 makes demucs encode with its own bundled encoder (lameenc);
+    # saving wav goes through torchaudio, whose save backend is broken/absent
+    # in recent versions ("Couldn't find appropriate backend").
     try:
         subprocess.run(
-            [sys.executable, "-m", "demucs", "--two-stems", "vocals",
+            [sys.executable, "-m", "demucs", "--two-stems", "vocals", "--mp3",
              "-o", str(tmp), str(audio_path)],
             check=True,
         )
     except FileNotFoundError:
         sys.exit("demucs is not installed. Run: python3 -m pip install demucs")
     except subprocess.CalledProcessError as e:
-        sys.exit(f"demucs failed (exit {e.returncode}).")
-    hits = sorted(tmp.glob("**/vocals.wav"))
+        sys.exit(
+            f"demucs failed (exit {e.returncode}).\n"
+            "If the traceback mentions 'Couldn't find appropriate backend',\n"
+            "run: python3 -m pip install soundfile   and try again."
+        )
+    hits = sorted(tmp.glob("**/vocals.*"))
     if not hits:
-        sys.exit("demucs finished but no vocals.wav was produced.")
+        sys.exit("demucs finished but produced no vocals track.")
     return hits[0]
 
 
