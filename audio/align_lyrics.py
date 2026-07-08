@@ -9,9 +9,10 @@ figures out WHEN each word is sung and writes:
   <song>_word_by_word.srt   one cue per word — import into stamper.html via
                             "Load project / SRT" (maps timings onto loaded words)
   <song>_lines.srt          one cue per transcript line
-  <song>_project.json       a complete stamper.html project (open with
-                            "Load project / SRT" or "Paste & load") with every
-                            word pre-stamped and line end times filled in
+  <song>_project.json       a complete stamper.html project — audio embedded,
+                            every word pre-stamped, line end times filled in.
+                            Open with "Load project / SRT"; it loads the audio
+                            too. (--no-embed-audio for a small, audio-less file)
 
 One-time setup:
     python3 -m pip install stable-ts
@@ -34,7 +35,9 @@ Notes for sung content:
 """
 
 import argparse
+import base64
 import json
+import mimetypes
 import re
 import subprocess
 import sys
@@ -150,26 +153,32 @@ def build_line_srt(lines, matched):
     return "\n".join(out) + "\n"
 
 
-def build_project_json(lines, matched, audio_name):
+def audio_data_url(path):
+    """The audio file as a data URL, same format stamper.html saves itself."""
+    mime = mimetypes.guess_type(str(path))[0] or "audio/mpeg"
+    data = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{data}"
+
+
+def build_project_json(lines, matched, audio_name, audio_url=None):
     """A stamper.html project: every word stamped, line ends filled in."""
     ends = {str(li): round(end, 3) for li, _, _, end in line_spans(lines, matched)}
-    return json.dumps(
-        {
-            "app": "word-stamper",
-            "v": 1,
-            "audioName": audio_name,
-            "lyrics": "\n".join(lines),
-            "offset": 0,
-            "mode": "line",
-            "ends": ends,
-            "words": [
-                {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}
-                for m in matched
-            ],
-        },
-        ensure_ascii=False,
-        indent=2,
-    )
+    proj = {
+        "app": "word-stamper",
+        "v": 1,
+        "audioName": audio_name,
+        "lyrics": "\n".join(lines),
+        "offset": 0,
+        "mode": "line",
+        "ends": ends,
+        "words": [
+            {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}
+            for m in matched
+        ],
+    }
+    if audio_url:
+        proj["audio"] = audio_url  # stamper loads this straight into the player
+    return json.dumps(proj, ensure_ascii=False, indent=2)
 
 
 # ---------------------------------------------------------------- pipeline
@@ -230,6 +239,8 @@ def main(argv=None):
     ap.add_argument("--device", default=None, help="torch device, e.g. cpu or mps (default: auto)")
     ap.add_argument("--separate-vocals", action="store_true",
                     help="isolate the voice with demucs first (better for songs; needs demucs)")
+    ap.add_argument("--no-embed-audio", action="store_true",
+                    help="leave the audio out of the project .json (smaller file; you then load the audio manually in stamper)")
     ap.add_argument("--out", default=None, help="output directory (default: next to the audio)")
     args = ap.parse_args(argv)
 
@@ -247,8 +258,10 @@ def main(argv=None):
     base = audio.stem
     (out_dir / f"{base}_word_by_word.srt").write_text(build_word_srt(matched), encoding="utf-8")
     (out_dir / f"{base}_lines.srt").write_text(build_line_srt(lines, matched), encoding="utf-8")
+    # embed the ORIGINAL audio (not the separated vocals) so the project is complete
+    audio_url = None if args.no_embed_audio else audio_data_url(audio)
     (out_dir / f"{base}_project.json").write_text(
-        build_project_json(lines, matched, audio.name), encoding="utf-8"
+        build_project_json(lines, matched, audio.name, audio_url), encoding="utf-8"
     )
 
     n_lines = len({m['line'] for m in matched})
@@ -256,8 +269,12 @@ def main(argv=None):
     print(f"  {out_dir / (base + '_word_by_word.srt')}")
     print(f"  {out_dir / (base + '_lines.srt')}")
     print(f"  {out_dir / (base + '_project.json')}")
-    print("\nnext: open stamper.html → Load audio → 'Load project / SRT' →")
-    print(f"pick {base}_project.json, then fine-tune lines with E / I / O.")
+    if audio_url:
+        print("\nnext: open stamper.html → 'Load project / SRT' → pick")
+        print(f"{base}_project.json — it loads the audio too. Fine-tune with E / I / O.")
+    else:
+        print("\nnext: open stamper.html → Load audio → 'Load project / SRT' →")
+        print(f"pick {base}_project.json, then fine-tune lines with E / I / O.")
 
 
 if __name__ == "__main__":

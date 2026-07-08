@@ -1158,7 +1158,7 @@
     };
   }
 
-  function loadProject(d) {
+  function loadProject(d, fromAutosave) {
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
     $('offset').value = d.offset || 0;
@@ -1180,6 +1180,17 @@
       }).catch(() => toast('Project loaded, but its audio could not be read', true));
     } else {
       toast('Project loaded — ' + words.length + ' words');
+      // no embedded audio: fall back to what this browser remembers, if it's
+      // the same file (the autosave path does its own restore — skip it there)
+      if (!fromAutosave && !player.src && d.audioName) {
+        const prompt = () => toast('Now load the audio file: ' + d.audioName);
+        idbGetAudio().then(rec => {
+          if (rec && rec.blob && rec.name === d.audioName) {
+            setAudio(rec.blob, rec.name);
+            toast('Audio restored from this browser: ' + rec.name);
+          } else prompt();
+        }).catch(prompt);
+      }
     }
   }
 
@@ -1237,7 +1248,7 @@
     try {
       const d = JSON.parse(localStorage.getItem(LS_KEY));
       if (d && d.words && d.words.length) {
-        loadProject(d);
+        loadProject(d, true);
         idbGetAudio().then(rec => {
           if (rec && rec.blob) {
             setAudio(rec.blob, rec.name || d.audioName || 'audio');
