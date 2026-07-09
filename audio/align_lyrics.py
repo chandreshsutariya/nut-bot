@@ -227,6 +227,68 @@ def apply_fallback(lines, matched, bad_lines, dp, min_sim=0.5):
     return unfixed
 
 
+def cross_check(lines, matched, dp, min_sim=0.65, max_diff=2.0):
+    """Lines that passed the sanity checks can still be quietly wrong.
+    When the transcription match is confident and disagrees with forced
+    alignment by more than max_diff seconds, trust the transcription."""
+    to_fix = []
+    for li, _text, s, _e in line_spans(lines, matched):
+        got = dp.get(li)
+        if got and got[2] >= min_sim and abs(got[0] - s) > max_diff:
+            to_fix.append(li)
+    if to_fix:
+        apply_fallback(lines, matched, to_fix, dp, min_sim=min_sim)
+    return to_fix
+
+
+def snap_line_starts(lines, matched, audio_path, max_back=1.5, max_fwd=1.0):
+    """Pull each line's start to the nearest vocal onset (silence -> voice)
+    in the audio. Whisper times the first word; singers usually open a beat
+    earlier, so snapping to the energy onset reads much more accurately.
+    Returns how many lines moved."""
+    try:
+        import numpy as np
+        import whisper
+    except ImportError:
+        return 0
+    sr, hop_s = 16000, 0.02
+    a = whisper.load_audio(str(audio_path))
+    hop = int(hop_s * sr)
+    n = len(a) // hop
+    if n < 10:
+        return 0
+    rms = np.sqrt(np.mean(a[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    floor = np.percentile(rms, 15)
+    thr = max(floor * 3.0, np.percentile(rms, 60) * 0.15)
+    voiced = rms > thr
+
+    moved = 0
+    for li, _text, s, _e in line_spans(lines, matched):
+        fi = int(s / hop_s)
+        lo = max(3, fi - int(max_back / hop_s))
+        hi = min(n - 1, fi + int(max_fwd / hop_s))
+        best = None
+        for i in range(lo, hi):
+            # an onset: voiced now, after >=60ms of silence
+            if voiced[i] and not voiced[i - 3:i].any():
+                t = i * hop_s
+                if best is None or abs(t - s) < abs(best - s):
+                    best = t
+        if best is None or abs(best - s) < 0.06:
+            continue
+        toks = [m for m in matched if m["line"] == li]
+        toks[0]["start"] = best
+        for t in toks[1:]:  # keep the line's words monotonic
+            if t["start"] < best:
+                t["start"] = best
+            if t["end"] < t["start"]:
+                t["end"] = t["start"]
+        if toks[0]["end"] < best:
+            toks[0]["end"] = best
+        moved += 1
+    return moved
+
+
 def sanity_report(lines, matched):
     """Flag lines whose timings look wrong so the user knows where to fix."""
     bad = []
@@ -389,7 +451,8 @@ def align(model, audio_path, lines, language, vad=False):
 
 
 def run_pipeline(audio_path, lines, model_name="medium", language="gu",
-                 separate=False, vad=False, device=None, progress=None):
+                 separate=False, vad=False, device=None, progress=None,
+                 thorough=True):
     """The full alignment pipeline, callable from the CLI or a server.
 
     Returns {"matched", "bad", "word_srt", "line_srt", "project"} where
@@ -425,6 +488,24 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
     if dp is not None:
         notify(f"{len(lines) - len(bad)}/{len(lines)} lines aligned after the transcription pass")
 
+    # cross-check EVERY line against the transcription, not just flagged ones —
+    # a line can pass the sanity checks and still sit in the wrong place
+    if thorough and dp is None:
+        notify("cross-checking line timings against a transcription pass…")
+        twords = transcribe_words(model, align_input, language)
+        dp = dp_match(lines, twords)
+    if dp is not None:
+        retimed = cross_check(lines, matched, dp)
+        if retimed:
+            notify(f"re-timed {len(retimed)} line(s) that disagreed with the transcription")
+            bad = sanity_report(lines, matched)
+
+    # nudge line starts onto actual vocal onsets (singers open before the
+    # first word whisper hears)
+    snapped = snap_line_starts(lines, matched, align_input)
+    if snapped:
+        notify(f"snapped {snapped} line start(s) to vocal onsets")
+
     return {
         "matched": matched,
         "bad": bad,
@@ -450,6 +531,8 @@ def main(argv=None):
                     help="isolate the voice with demucs first (better for songs; needs demucs)")
     ap.add_argument("--vad", action="store_true",
                     help="use voice-activity detection to skip instrumental sections (downloads a small VAD model once)")
+    ap.add_argument("--fast", action="store_true",
+                    help="skip the transcription cross-check when no line is flagged (faster, less accurate)")
     ap.add_argument("--no-embed-audio", action="store_true",
                     help="leave the audio out of the project .json (smaller file; you then load the audio manually in stamper)")
     ap.add_argument("--out", default=None, help="output directory (default: next to the audio)")
@@ -463,7 +546,8 @@ def main(argv=None):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     r = run_pipeline(audio, lines, model_name=args.model, language=args.language,
-                     separate=args.separate_vocals, vad=args.vad, device=args.device)
+                     separate=args.separate_vocals, vad=args.vad, device=args.device,
+                     thorough=not args.fast)
     matched, bad = r["matched"], r["bad"]
 
     if bad:
