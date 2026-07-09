@@ -9,6 +9,7 @@ land as normal stamps they can fine-tune and export.
 
 Setup (same as align_lyrics.py):
     python3 -m pip install stable-ts
+    python3 -m pip install uroman        # enables the MMS aligner (recommended)
     python3 -m pip install demucs        # optional, for vocal separation
     ffmpeg must be on PATH
 

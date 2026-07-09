@@ -16,6 +16,7 @@ figures out WHEN each word is sung and writes:
 
 One-time setup:
     python3 -m pip install stable-ts
+    python3 -m pip install uroman            # enables the MMS aligner (recommended)
     brew install ffmpeg                      # if ffmpeg is missing
 
 Usage:
@@ -419,6 +420,73 @@ def isolate_vocals(audio_path, notify=print):
     return hits[0]
 
 
+# --------------------------------------------- MMS forced aligner (primary)
+#
+# Meta's MMS_FA (torchaudio) is a purpose-built CTC forced aligner covering
+# Gujarati. On real bhajans it beats whisper alignment decisively: output is
+# monotonic by construction and ~10x faster. Needs `pip install uroman` for
+# romanization; when unavailable we fall back to whisper alignment.
+
+_mms_cache = {}
+
+
+def mms_available():
+    try:
+        import uroman                      # noqa: F401
+        from torchaudio.pipelines import MMS_FA  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def mms_align(audio_path, lines, notify=print):
+    """Forced alignment with torchaudio's MMS_FA. Returns matched tokens."""
+    import torch
+    import uroman as ur
+    import whisper  # load_audio via ffmpeg (torchaudio.load may lack an mp3 backend)
+    from torchaudio.pipelines import MMS_FA as bundle
+
+    if not _mms_cache:
+        notify("loading MMS aligner (downloads ~1.2 GB once, then cached)…")
+        model = bundle.get_model(with_star=False)
+        model.eval()
+        _mms_cache.update(model=model, tokenizer=bundle.get_tokenizer(),
+                          aligner=bundle.get_aligner(), uroman=ur.Uroman())
+    model = _mms_cache["model"]
+
+    flat = [(li, tok) for li, line in enumerate(lines) for tok in line.split()]
+    rom = _mms_cache["uroman"]
+    rwords = []
+    for _, tok in flat:
+        r = re.sub(r"[^a-z']", "", rom.romanize_string(tok).lower())
+        rwords.append(r or "a")
+
+    notify("aligning transcript with MMS…")
+    a = whisper.load_audio(str(audio_path))  # 16 kHz mono float32
+    waveform = torch.from_numpy(a).unsqueeze(0)
+    sr = bundle.sample_rate
+    # chunk the acoustic forward pass (transformer attention is O(n^2));
+    # CTC emissions are frame-wise, so concatenation is safe for alignment
+    chunk = 30 * sr
+    emissions = []
+    with torch.inference_mode():
+        for off in range(0, waveform.size(1), chunk):
+            piece = waveform[:, off:off + chunk]
+            if piece.size(1) < 400:  # too short for the conv frontend
+                break
+            em, _ = model(piece)
+            emissions.append(em[0])
+    emission = torch.cat(emissions, dim=0)
+    ratio = waveform.size(1) / emission.size(0) / sr
+    token_spans = _mms_cache["aligner"](emission, _mms_cache["tokenizer"](rwords))
+
+    return [
+        {"line": li, "token": tok,
+         "start": spans[0].start * ratio, "end": spans[-1].end * ratio}
+        for (li, tok), spans in zip(flat, token_spans)
+    ]
+
+
 _model_cache = {}
 
 
@@ -452,8 +520,11 @@ def align(model, audio_path, lines, language, vad=False):
 
 def run_pipeline(audio_path, lines, model_name="medium", language="gu",
                  separate=False, vad=False, device=None, progress=None,
-                 thorough=True):
+                 thorough=True, aligner="auto"):
     """The full alignment pipeline, callable from the CLI or a server.
+
+    aligner: "mms" (torchaudio MMS_FA, needs uroman), "whisper", or "auto"
+    (MMS when available — it is decisively better on sung content).
 
     Returns {"matched", "bad", "word_srt", "line_srt", "project"} where
     project is a stamper.html project dict (no audio embedded — the caller
@@ -462,13 +533,21 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
     notify = progress or print
     audio_path = Path(audio_path)
     align_input = isolate_vocals(audio_path, notify) if separate else audio_path
-    notify(f"loading whisper model '{model_name}' (downloads once, then cached)…")
-    model = get_model(model_name, device)
-    notify("aligning transcript to audio…")
-    words = align(model, align_input, lines, language, vad=vad)
-    matched = match_tokens(lines, words)
 
-    # forced alignment can lose its grip on some lines — recover them by
+    use_mms = aligner == "mms" or (aligner == "auto" and mms_available())
+    model = None
+    if use_mms:
+        matched = mms_align(align_input, lines, notify)
+    else:
+        if aligner == "auto":
+            notify("tip: `pip install uroman` enables the more accurate MMS aligner")
+        notify(f"loading whisper model '{model_name}' (downloads once, then cached)…")
+        model = get_model(model_name, device)
+        notify("aligning transcript to audio…")
+        words = align(model, align_input, lines, language, vad=vad)
+        matched = match_tokens(lines, words)
+
+    # alignment can lose its grip on some lines — recover them by
     # transcribing once and fuzzy-matching the transcript onto what was heard;
     # loop because fixing lines can expose others as out-of-order
     dp = None
@@ -478,6 +557,7 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
             break
         if dp is None:
             notify(f"{len(bad)} line(s) misaligned — retrying them via transcription matching…")
+            model = model or get_model(model_name, device)
             twords = transcribe_words(model, align_input, language)
             dp = dp_match(lines, twords)
         before = {li for li, _ in bad}
@@ -489,16 +569,19 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
         notify(f"{len(lines) - len(bad)}/{len(lines)} lines aligned after the transcription pass")
 
     # cross-check EVERY line against the transcription, not just flagged ones —
-    # a line can pass the sanity checks and still sit in the wrong place
-    if thorough and dp is None:
-        notify("cross-checking line timings against a transcription pass…")
-        twords = transcribe_words(model, align_input, language)
-        dp = dp_match(lines, twords)
-    if dp is not None:
-        retimed = cross_check(lines, matched, dp)
-        if retimed:
-            notify(f"re-timed {len(retimed)} line(s) that disagreed with the transcription")
-            bad = sanity_report(lines, matched)
+    # only for the whisper aligner: MMS is frame-accurate CTC, and whisper's
+    # transcription (which drops sung repeats) is the weaker source there
+    if not use_mms:
+        if thorough and dp is None:
+            notify("cross-checking line timings against a transcription pass…")
+            model = model or get_model(model_name, device)
+            twords = transcribe_words(model, align_input, language)
+            dp = dp_match(lines, twords)
+        if dp is not None:
+            retimed = cross_check(lines, matched, dp)
+            if retimed:
+                notify(f"re-timed {len(retimed)} line(s) that disagreed with the transcription")
+                bad = sanity_report(lines, matched)
 
     # nudge line starts onto actual vocal onsets (singers open before the
     # first word whisper hears)
@@ -533,6 +616,8 @@ def main(argv=None):
                     help="use voice-activity detection to skip instrumental sections (downloads a small VAD model once)")
     ap.add_argument("--fast", action="store_true",
                     help="skip the transcription cross-check when no line is flagged (faster, less accurate)")
+    ap.add_argument("--aligner", default="auto", choices=["auto", "mms", "whisper"],
+                    help="mms = torchaudio MMS_FA forced aligner (best; needs `pip install uroman`); default: auto")
     ap.add_argument("--no-embed-audio", action="store_true",
                     help="leave the audio out of the project .json (smaller file; you then load the audio manually in stamper)")
     ap.add_argument("--out", default=None, help="output directory (default: next to the audio)")
@@ -547,7 +632,7 @@ def main(argv=None):
 
     r = run_pipeline(audio, lines, model_name=args.model, language=args.language,
                      separate=args.separate_vocals, vad=args.vad, device=args.device,
-                     thorough=not args.fast)
+                     thorough=not args.fast, aligner=args.aligner)
     matched, bad = r["matched"], r["bad"]
 
     if bad:
