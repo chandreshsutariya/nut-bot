@@ -275,16 +275,6 @@
 <div id="sidebar">
   <h1>🎙️ Word Stamper</h1>
 
-  <div>
-    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio (mp3 / wav / m4a)</label>
-    <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-    <audio id="player" controls style="margin-top:8px;"></audio>
-    <div class="time-box">
-      <span id="clock">00:00.000</span>
-      <span id="trackName">No track loaded</span>
-    </div>
-  </div>
-
   <section>
     <h2>Lyrics / text</h2>
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
@@ -320,6 +310,17 @@
       </div>
       <button id="previewBtn">📺 Full preview</button>
       <button id="shortcutsBtn">⌨ Keyboard shortcuts (?)</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Audio</h2>
+    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio (mp3 / wav / m4a)</label>
+    <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
+    <audio id="player" controls style="margin-top:8px;"></audio>
+    <div class="time-box">
+      <span id="clock">00:00.000</span>
+      <span id="trackName">No track loaded</span>
     </div>
   </section>
 
