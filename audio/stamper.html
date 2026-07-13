@@ -206,6 +206,16 @@
     font-size: 12px; color: var(--accent); margin-bottom: 10px;
   }
 
+  .modal.big {
+    width: 94vw; max-width: 1100px; height: 90vh;
+    display: flex; flex-direction: column;
+  }
+  #lyricsBig {
+    flex: 1; min-height: 0; resize: none;
+    font-size: 19px; line-height: 1.9; padding: 14px;
+    margin-bottom: 12px;
+  }
+
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
   #previewText {
     font-size: 34px; font-weight: 700; color: var(--accent); text-align: center;
@@ -280,6 +290,7 @@
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
       <button id="loadWordsBtn" class="primary">Load words</button>
+      <button id="lyricsFullBtn" title="Edit the lyrics full screen">⛶ Full screen</button>
     </div>
   </section>
 
@@ -483,6 +494,20 @@
       <tr><td><kbd>Space</kbd> / <kbd>↵</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close preview</td></tr>
     </table>
+  </div>
+</div>
+
+<div class="overlay" id="lyricsModal">
+  <div class="modal big">
+    <div class="modal-head">
+      <b>📝 Lyrics — one subtitle line per text line</b>
+      <button id="lyricsFullClose">✖</button>
+    </div>
+    <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
+    <div class="btn-row">
+      <button id="lyricsFullLoad" class="primary">Load words</button>
+      <button id="lyricsFullDone">Done</button>
+    </div>
   </div>
 </div>
 
@@ -877,6 +902,18 @@
     $('dataModal').classList.add('show');
   }
   function closeDataBox() { $('dataModal').classList.remove('show'); }
+
+  // ---------- fullscreen lyrics editor ----------
+  function openLyricsFull() {
+    $('lyricsBig').value = $('lyrics').value;
+    $('lyricsModal').classList.add('show');
+    $('lyricsBig').focus();
+  }
+  function closeLyricsFull() {
+    $('lyrics').value = $('lyricsBig').value; // keep the sidebar box in sync
+    $('lyricsModal').classList.remove('show');
+    saveLocal();
+  }
 
   function openShortcuts() { $('shortcutsModal').classList.add('show'); }
   function closeShortcuts() { $('shortcutsModal').classList.remove('show'); }
@@ -1374,6 +1411,10 @@
   $('shortcutsClose').addEventListener('click', closeShortcuts);
   $('autoStampBtn').addEventListener('click', autoStamp);
   initAutoStamp();
+  $('lyricsFullBtn').addEventListener('click', openLyricsFull);
+  $('lyricsFullClose').addEventListener('click', closeLyricsFull);
+  $('lyricsFullDone').addEventListener('click', closeLyricsFull);
+  $('lyricsFullLoad').addEventListener('click', () => { closeLyricsFull(); loadWords(); });
 
   $('editPrev').addEventListener('click', () => editStep(-1));
   $('editNext').addEventListener('click', () => editStep(1));
@@ -1493,6 +1534,11 @@
     // --- data box: only Escape ---
     if ($('dataModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeDataBox(); }
+      return;
+    }
+    // --- fullscreen lyrics editor: Escape closes (and syncs back) ---
+    if ($('lyricsModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); closeLyricsFull(); }
       return;
     }
     // --- edit screen ---
