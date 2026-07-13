@@ -330,6 +330,10 @@
         <option value="word" selected>Mode: word by word</option>
         <option value="line">Mode: line by line</option>
       </select>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
+        <input type="checkbox" id="restampMode"> Re-stamp mode — highlight stays put;
+        only <b>Space</b> moves to the next word/line
+      </label>
       <button id="stampBtn">⏱ STAMP (Space)</button>
       <div class="btn-row">
         <button id="undoBtn">↩ Undo (⌫)</button>
@@ -1023,7 +1027,10 @@
       player.pause();
       previewEndTime = null;
     }
-    if (words.length && !player.paused) {
+    // re-stamp mode: the karaoke follower is off (except inside the fullscreen
+    // preview) — only the manual cursor moves, and only via Space
+    const followOff = $('restampMode').checked && !previewing;
+    if (words.length && !player.paused && !followOff) {
       const t = player.currentTime - offsetVal();
       let idx = -1;
       for (let i = 0; i < words.length; i++) {
@@ -1441,6 +1448,18 @@
     activeIdx = -1;
     saveLocal();
     toast(lineMode() ? 'Line-by-line mode: one stamp per line' : 'Word-by-word mode');
+  });
+  $('restampMode').addEventListener('change', e => {
+    // drop any lingering karaoke highlight and bring the cursor into view
+    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    activeIdx = -1;
+    if (e.target.checked) {
+      // fully-stamped projects park the cursor at the end — start from the top
+      updateCursor(cursor >= words.length ? 0 : cursor);
+      toast('Re-stamp mode: Space overwrites the stamp and moves on');
+    } else {
+      toast('Follow mode: highlight tracks playback again');
+    }
   });
   $('stampBtn').addEventListener('click', stamp);
   $('undoBtn').addEventListener('click', undo);
