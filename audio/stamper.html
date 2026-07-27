@@ -748,7 +748,18 @@
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (cursor >= words.length) { toast('All words stamped ✔'); return; }
     const t = player.currentTime;
-    undoStack.push({ idx: cursor, prevStart: words[cursor].start });
+    const u = { idx: cursor, prevStart: words[cursor].start };
+    // (re)stamping a line's start: stale explicit ends (e.g. from an AI
+    // auto-stamp) can now overlap — clamp earlier ends to t, drop an own
+    // end that lands before the new start, so ranges stay consistent
+    if (cursor === lineStartIdx(cursor)) {
+      const ln = words[cursor].line, fixed = {};
+      if (lineEnds[ln] != null && lineEnds[ln] <= t) { fixed[ln] = lineEnds[ln]; delete lineEnds[ln]; }
+      for (let l = 0; l < ln; l++)
+        if (lineEnds[l] != null && lineEnds[l] > t) { fixed[l] = lineEnds[l]; lineEnds[l] = t; }
+      if (Object.keys(fixed).length) u.ends = fixed;
+    }
+    undoStack.push(u);
     words[cursor].start = t;
     updateWordEl(cursor);
     updateCursor(lineMode() ? nextLineIdx(cursor) : cursor + 1);
@@ -764,6 +775,7 @@
       if (u.prevEnd == null) delete lineEnds[u.line];
       else lineEnds[u.line] = u.prevEnd;
     }
+    if (u.ends) for (const l in u.ends) lineEnds[l] = u.ends[l];
     updateWordEl(u.idx);
     updateCursor(u.idx);
     updateStats();
