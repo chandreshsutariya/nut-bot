@@ -139,8 +139,22 @@
   /* ---------- Main word area ---------- */
   #main {
     flex: 1; height: 100vh; overflow-y: auto;
-    padding: 40px 48px 50vh 48px;
+    padding: 0 48px 50vh 48px;
   }
+
+  /* audio bar pinned above the words; the player stretches wide for easy scrubbing */
+  #audioBar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 14px;
+    background: var(--bg);
+    padding: 16px 0 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  #audioBar .filelabel { flex-shrink: 0; padding: 8px 14px; }
+  #audioBar audio { flex: 1; min-width: 0; width: auto; }
+  #audioBar .time-box { flex-shrink: 0; margin-top: 0; gap: 12px; }
+  #audioBar #trackName { max-width: 180px; }
   #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
   kbd {
     background: var(--panel2); border: 1px solid var(--border);
@@ -266,7 +280,9 @@
   @media (max-width: 760px) {
     body { flex-direction: column; overflow: auto; }
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
-    #main { height: auto; padding: 24px 18px 40vh; }
+    #main { height: auto; padding: 0 18px 40vh; }
+    #audioBar { flex-wrap: wrap; padding: 12px 0 10px; }
+    #audioBar audio { flex-basis: 100%; order: 3; }
   }
 </style>
 </head>
@@ -274,17 +290,6 @@
 
 <div id="sidebar">
   <h1>🎙️ Word Stamper</h1>
-
-  <section>
-    <h2>Audio</h2>
-    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio (mp3 / wav / m4a)</label>
-    <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-    <audio id="player" controls style="margin-top:8px;"></audio>
-    <div class="time-box">
-      <span id="clock">00:00.000</span>
-      <span id="trackName">No track loaded</span>
-    </div>
-  </section>
 
   <section>
     <h2>Lyrics / text</h2>
@@ -412,9 +417,18 @@
 </div>
 
 <div id="main">
+  <div id="audioBar">
+    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
+    <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
+    <audio id="player" controls></audio>
+    <div class="time-box">
+      <span id="clock">00:00.000</span>
+      <span id="trackName">No track loaded</span>
+    </div>
+  </div>
   <div id="placeholder">
     <p style="font-size:22px;margin-bottom:14px;">👋 How to use</p>
-    <p>1. <b>Load your MP3</b> on the left.</p>
+    <p>1. <b>Load your MP3</b> with the button at the top.</p>
     <p>2. <b>Paste the lyrics</b> (any language — Gujarati, Hindi, English…) and press <b>Load words</b>. Each text line becomes one subtitle line.</p>
     <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> on every word as it is sung. <kbd>⌫ Backspace</kbd> = undo &amp; rewind. Slow the speed down for fast songs.</p>
     <p>4. During playback, stamped words highlight karaoke-style so you can check your timing. Fine-tune with the offset box, or re-stamp any word by clicking it and pressing <kbd>Space</kbd>.</p>
