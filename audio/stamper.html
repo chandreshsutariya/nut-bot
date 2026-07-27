@@ -1530,7 +1530,7 @@
     e.target.value = '';
   });
 
-  // click word: move cursor there; if stamped, also seek audio to it
+  // click word: move cursor there; if stamped, also seek audio and play from it
   wordsArea.addEventListener('click', e => {
     const el = e.target.closest('.word');
     if (!el) return;
@@ -1539,6 +1539,7 @@
     updateCursor(i);
     if (words[i].start !== null && player.src) {
       player.currentTime = Math.max(0, words[i].start + offsetVal());
+      player.play();
     }
   });
 
