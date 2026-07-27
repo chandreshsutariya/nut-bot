@@ -145,16 +145,16 @@
   /* audio bar pinned above the words; the player stretches wide for easy scrubbing */
   #audioBar {
     position: sticky; top: 0; z-index: 10;
-    display: flex; align-items: center; gap: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
     background: var(--bg);
-    padding: 16px 0 12px;
+    padding: 14px 0 12px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 28px;
   }
   #audioBar .filelabel { flex-shrink: 0; padding: 8px 14px; }
-  #audioBar audio { flex: 1; min-width: 0; width: auto; }
-  #audioBar .time-box { flex-shrink: 0; margin-top: 0; gap: 12px; }
-  #audioBar #trackName { max-width: 180px; }
+  #audioBar audio { flex-basis: 100%; order: 3; }
+  #audioBar .time-box { flex-shrink: 0; margin-top: 0; margin-left: auto; gap: 12px; }
+  #audioBar #trackName { max-width: 340px; }
   #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
   kbd {
     background: var(--panel2); border: 1px solid var(--border);
@@ -281,8 +281,7 @@
     body { flex-direction: column; overflow: auto; }
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
     #main { height: auto; padding: 0 18px 40vh; }
-    #audioBar { flex-wrap: wrap; padding: 12px 0 10px; }
-    #audioBar audio { flex-basis: 100%; order: 3; }
+    #audioBar { padding: 12px 0 10px; }
   }
 </style>
 </head>
