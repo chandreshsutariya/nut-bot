@@ -34,6 +34,7 @@ import base64
 import json
 import tempfile
 import threading
+import traceback
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -95,6 +96,7 @@ def worker():
             job["status"] = "error"
             job["error"] = str(e)
         except Exception as e:
+            traceback.print_exc()     # full trace in the server console
             job["status"] = "error"
             job["error"] = f"{type(e).__name__}: {e}"
         finally:

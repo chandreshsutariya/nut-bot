@@ -49,6 +49,7 @@ import functools
 import json
 import mimetypes
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -531,6 +532,12 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
     decides whether to add it).
     """
     notify = progress or print
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError(
+            "ffmpeg was not found on PATH — it is required to decode the audio. "
+            "Install it (Windows: `winget install ffmpeg`, Mac: `brew install ffmpeg`, "
+            "Ubuntu: `apt install ffmpeg`), then reopen the terminal and restart."
+        )
     audio_path = Path(audio_path)
     align_input = isolate_vocals(audio_path, notify) if separate else audio_path
 
