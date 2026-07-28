@@ -180,6 +180,8 @@
     border-left: 3px solid var(--blue); padding-left: 8px;
   }
   .line-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  .line-head .delline { border-color: #6b2f34; }
+  .line-head .delline:hover { background: #57272b; border-color: var(--danger); }
   .line-head .stampline.stamped {
     background: var(--accent-dark); border-color: var(--accent); color: #d9ffe6;
   }
@@ -282,6 +284,10 @@
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
     #main { height: auto; padding: 0 18px 40vh; }
     #audioBar { padding: 12px 0 10px; }
+    button, .filelabel, select { padding: 7px 10px; font-size: 12.5px; }
+    #stampBtn { padding: 12px; font-size: 16px; }
+    .line-head button { padding: 3px 7px; font-size: 11px; }
+    .btn-row { flex-wrap: wrap; }
   }
 </style>
 </head>
@@ -334,6 +340,7 @@
       <select id="stampMode">
         <option value="word" selected>Mode: word by word</option>
         <option value="line">Mode: line by line</option>
+        <option value="lineend">Mode: line start + end</option>
       </select>
       <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
         <input type="checkbox" id="restampMode"> Re-stamp mode — highlight stays put;
@@ -348,7 +355,9 @@
     <div class="hint">
       Play the audio and hit <b>Space</b> (or the STAMP button) exactly when each
       word — or, in line mode, each <b>line</b> — starts. In line mode one stamp
-      marks the line's start and the cursor jumps to the next line. Click any word
+      marks the line's start and the cursor jumps to the next line. In
+      <b>start&nbsp;+&nbsp;end</b> mode the first stamp marks the line's start, the
+      second marks its end, then the cursor moves on. Click any word
       to jump the cursor there; if it's already stamped, clicking also seeks the
       audio to it. <b>Backspace</b> undoes the last stamp and rewinds slightly.
     </div>
@@ -591,7 +600,17 @@
 
   function offsetVal() { return parseFloat($('offset').value) || 0; }
 
-  function lineMode() { return $('stampMode').value === 'line'; }
+  function lineMode() { return $('stampMode').value !== 'word'; }
+
+  function endMode() { return $('stampMode').value === 'lineend'; }
+
+  // start+end mode: true while the current line has its start stamped and the
+  // next Space should stamp its end
+  let awaitingEnd = false;
+
+  function refreshStampBtn() {
+    $('stampBtn').textContent = awaitingEnd ? '⏹ STAMP END (Space)' : '⏱ STAMP (Space)';
+  }
 
   function lineStartIdx(i) {
     while (i > 0 && words[i - 1].line === words[i].line) i--;
@@ -661,9 +680,11 @@
         head.innerHTML =
           '<button class="stampline" data-line="' + ln + '">⏱ Stamp</button>' +
           '<button class="editline">✏ Edit</button>' +
+          '<button class="delline" title="Delete this line\'s stamps">🗑</button>' +
           '<span class="line-badge" data-line="' + ln + '"></span>';
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
         head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
+        head.querySelector('.delline').addEventListener('click', () => deleteLineStamps(ln));
         lineEl.appendChild(head);
         wordsArea.appendChild(lineEl);
       }
@@ -730,6 +751,8 @@
     lineCount = 0;
     undoStack = [];
     lineEnds = {};
+    awaitingEnd = false;
+    refreshStampBtn();
     text.split(/\n+/).forEach(line => {
       const parts = line.trim().split(/\s+/).filter(Boolean);
       if (!parts.length) return;
@@ -748,6 +771,20 @@
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (cursor >= words.length) { toast('All words stamped ✔'); return; }
     const t = player.currentTime;
+    // start+end mode, second press: stamp this line's end, then move on
+    if (awaitingEnd) {
+      const ln = words[cursor].line;
+      const s = lineStartTime(ln);
+      if (s !== null && t <= s) { toast('End must be after the line start', true); return; }
+      undoStack.push({ endLine: ln, prevEnd: lineEnds[ln] });
+      lineEnds[ln] = t;
+      awaitingEnd = false;
+      refreshStampBtn();
+      updateWordEl(cursor);          // refreshes every line badge
+      updateCursor(nextLineIdx(cursor));
+      saveLocal();
+      return;
+    }
     const u = { idx: cursor, prevStart: words[cursor].start };
     // (re)stamping a line's start: stale explicit ends (e.g. from an AI
     // auto-stamp) can now overlap — clamp earlier ends to t, drop an own
@@ -762,7 +799,13 @@
     undoStack.push(u);
     words[cursor].start = t;
     updateWordEl(cursor);
-    updateCursor(lineMode() ? nextLineIdx(cursor) : cursor + 1);
+    if (endMode()) {
+      awaitingEnd = true;            // stay on this line; next Space stamps the end
+      refreshStampBtn();
+      updateCursor(cursor);
+    } else {
+      updateCursor(lineMode() ? nextLineIdx(cursor) : cursor + 1);
+    }
     updateStats();
     saveLocal();
   }
@@ -770,12 +813,37 @@
   function undo() {
     const u = undoStack.pop();
     if (!u) { toast('Nothing to undo', true); return; }
+    // end stamp (start+end mode): restore the end, go back to awaiting it
+    if (u.endLine !== undefined) {
+      if (u.prevEnd == null) delete lineEnds[u.endLine];
+      else lineEnds[u.endLine] = u.prevEnd;
+      const i = lineFirstIdx(u.endLine);
+      awaitingEnd = endMode();
+      refreshStampBtn();
+      updateWordEl(i);
+      updateCursor(i);
+      player.currentTime = Math.max(0, player.currentTime - 2.5);
+      saveLocal();
+      return;
+    }
+    // per-line stamp delete: restore all of the line's starts and its end
+    if (u.delLine !== undefined) {
+      for (const [i, s] of u.prevStarts) { words[i].start = s; updateWordEl(i); }
+      if (u.prevEnd == null) delete lineEnds[u.delLine];
+      else lineEnds[u.delLine] = u.prevEnd;
+      updateWordEl(lineFirstIdx(u.delLine));
+      updateCursor(lineFirstIdx(u.delLine));
+      updateStats();
+      saveLocal();
+      return;
+    }
     words[u.idx].start = u.prevStart;
     if (u.line !== undefined) {
       if (u.prevEnd == null) delete lineEnds[u.line];
       else lineEnds[u.line] = u.prevEnd;
     }
     if (u.ends) for (const l in u.ends) lineEnds[l] = u.ends[l];
+    if (endMode()) { awaitingEnd = false; refreshStampBtn(); }
     updateWordEl(u.idx);
     updateCursor(u.idx);
     updateStats();
@@ -787,6 +855,8 @@
     if (!words.length) return;
     if (!confirm('Clear ALL stamps?')) return;
     lineEnds = {};
+    awaitingEnd = false;
+    refreshStampBtn();
     words.forEach((w, i) => { w.start = null; updateWordEl(i); });
     undoStack = [];
     updateCursor(0);
@@ -795,6 +865,23 @@
   }
 
   // ---------- per-line stamping / playback / editing ----------
+  function deleteLineStamps(ln) {
+    const prevStarts = [];
+    words.forEach((w, i) => { if (w.line === ln && w.start !== null) prevStarts.push([i, w.start]); });
+    if (!prevStarts.length && lineEnds[ln] == null) { toast('Line ' + (ln + 1) + ' has no stamps'); return; }
+    undoStack.push({ delLine: ln, prevStarts, prevEnd: lineEnds[ln] });
+    prevStarts.forEach(([i]) => { words[i].start = null; updateWordEl(i); });
+    delete lineEnds[ln];
+    if (awaitingEnd && words[cursor] && words[cursor].line === ln) {
+      awaitingEnd = false; refreshStampBtn();
+    }
+    updateWordEl(lineFirstIdx(ln));
+    updateCursor(lineFirstIdx(ln));
+    updateStats();
+    saveLocal();
+    toast('Line ' + (ln + 1) + ' stamps deleted — ⌫ to undo');
+  }
+
   function stampLine(ln) {
     if (!player.src) { toast('Load an audio file first', true); return; }
     const i = lineFirstIdx(ln);
@@ -1300,7 +1387,9 @@
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
     $('offset').value = d.offset || 0;
-    if (d.mode === 'line' || d.mode === 'word') $('stampMode').value = d.mode;
+    if (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') $('stampMode').value = d.mode;
+    awaitingEnd = false;
+    refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
@@ -1468,12 +1557,15 @@
     openDataBox('📋 Line SRT (copy)', buildLineSrt(), false);
   });
   $('stampMode').addEventListener('change', () => {
+    awaitingEnd = false;
+    refreshStampBtn();
     updateCursor(cursor);   // snap cursor to line start & toggle line highlight
     // force the playback highlight to re-apply in the new mode
     document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
     activeIdx = -1;
     saveLocal();
-    toast(lineMode() ? 'Line-by-line mode: one stamp per line' : 'Word-by-word mode');
+    toast(endMode() ? 'Start + end mode: 1st Space = line start, 2nd = line end'
+        : lineMode() ? 'Line-by-line mode: one stamp per line' : 'Word-by-word mode');
   });
   $('restampMode').addEventListener('change', e => {
     // drop any lingering karaoke highlight and bring the cursor into view
@@ -1561,6 +1653,8 @@
     if (!el) return;
     let i = +el.dataset.i;
     if (lineMode()) i = lineStartIdx(i);
+    awaitingEnd = false;             // jumping around cancels a pending end stamp
+    refreshStampBtn();
     updateCursor(i);
     if (words[i].start !== null && player.src) {
       player.currentTime = Math.max(0, words[i].start + offsetVal());
