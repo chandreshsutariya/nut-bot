@@ -222,6 +222,7 @@
     background: var(--bg); border: 1px dashed var(--border); border-radius: 10px;
     padding: 8px; font-size: 14px; text-align: center; line-height: 1.5; margin-bottom: 12px;
   }
+  input#editLineText { width: 100%; font-family: inherit; color: var(--text); font-size: 15px; }
   .input-group { margin-bottom: 12px; }
   .input-group label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 5px; }
   .input-group input {
@@ -472,7 +473,10 @@
       <b>Line <span id="editLineNum">1</span></b>
       <button id="editNext">Next ⏭</button>
     </div>
-    <div class="modal-linetext" id="editLineText"></div>
+    <div class="input-group">
+      <label>Line text — edit the words freely, the stamps are kept</label>
+      <input type="text" id="editLineText" class="modal-linetext" spellcheck="false">
+    </div>
     <div class="input-group">
       <label>Start time (seconds)</label>
       <input type="text" id="editStart" inputmode="decimal" placeholder="0.000">
@@ -927,7 +931,7 @@
   function openEditModal(ln) {
     editingLine = ln;
     $('editLineNum').textContent = ln + 1;
-    $('editLineText').textContent = words.filter(w => w.line === ln).map(w => w.text).join(' ');
+    $('editLineText').value = words.filter(w => w.line === ln).map(w => w.text).join(' ');
     const s = lineStartTime(ln), e = lineEndTime(ln);
     $('editStart').value = s !== null ? s.toFixed(3) : '0.000';
     $('editEnd').value = e !== null ? e.toFixed(3) : '0.000';
@@ -965,9 +969,35 @@
     if (p && p.catch) p.catch(() => {});
   }
 
+  // rebuild the lyrics textarea from the words so exports/autosave stay in sync
+  function syncLyricsFromWords() {
+    const lines = [];
+    for (const w of words) (lines[w.line] = lines[w.line] || []).push(w.text);
+    $('lyrics').value = lines.map(l => (l || []).join(' ')).join('\n');
+    if ($('lyricsModal').classList.contains('show')) $('lyricsBig').value = $('lyrics').value;
+  }
+
+  // apply an edited line text, keeping stamps: word k keeps old word k's stamp
+  function applyLineText(ln) {
+    const lineWords = words.filter(w => w.line === ln);
+    const parts = $('editLineText').value.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) { toast('Line text cannot be empty', true); return false; }
+    if (parts.join(' ') === lineWords.map(w => w.text).join(' ')) return true; // unchanged
+    const first = lineFirstIdx(ln);
+    const starts = lineWords.map(w => w.start);
+    words.splice(first, lineWords.length,
+      ...parts.map((p, k) => ({ text: p, line: ln, start: k < starts.length ? starts[k] : null })));
+    undoStack = [];   // word indices shifted — older undo entries no longer apply
+    syncLyricsFromWords();
+    render();
+    toast('Line ' + (ln + 1) + ' text updated — stamps kept');
+    return true;
+  }
+
   function saveEditTime(close) {
     if (editingLine === null) return;
     const ln = editingLine;
+    if (!applyLineText(ln)) return;   // text change first (may reshuffle words)
     const i = lineStartWordIdx(ln);
     if (i < 0) return;
     const s = parseFloat($('editStart').value);
