@@ -126,6 +126,19 @@
   .stat b { font-size: 20px; display: block; }
   .stat span { font-size: 10.5px; color: var(--dim); }
 
+  #dropOverlay {
+    position: fixed; inset: 0; z-index: 90; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(7, 11, 20, .82); pointer-events: none;
+  }
+  #dropOverlay.show { display: flex; }
+  #dropOverlay .box {
+    border: 3px dashed var(--blue); border-radius: 20px;
+    background: var(--panel); padding: 44px 64px;
+    font-size: 22px; font-weight: 700; text-align: center; line-height: 2;
+  }
+  #dropOverlay .box span { font-size: 13.5px; font-weight: 400; color: var(--dim); }
+
   #toast {
     position: fixed; left: 16px; bottom: 16px; z-index: 50;
     background: var(--accent-dark); border: 1px solid var(--accent);
@@ -436,7 +449,7 @@
   </div>
   <div id="placeholder">
     <p style="font-size:22px;margin-bottom:14px;">👋 How to use</p>
-    <p>1. <b>Load your MP3</b> with the button at the top.</p>
+    <p>1. <b>Load your MP3</b> with the button at the top — or just <b>drag &amp; drop</b> files anywhere on this page (audio, lyrics .txt, project .json, .srt).</p>
     <p>2. <b>Paste the lyrics</b> (any language — Gujarati, Hindi, English…) and press <b>Load words</b>. Each text line becomes one subtitle line.</p>
     <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> on every word as it is sung. <kbd>⌫ Backspace</kbd> = undo &amp; rewind. Slow the speed down for fast songs.</p>
     <p>4. During playback, stamped words highlight karaoke-style so you can check your timing. Fine-tune with the offset box, or re-stamp any word by clicking it and pressing <kbd>Space</kbd>.</p>
@@ -546,6 +559,13 @@
     </div>
     <textarea id="dataText"></textarea>
     <div class="btn-row" id="dataBtns"></div>
+  </div>
+</div>
+
+<div id="dropOverlay">
+  <div class="box">
+    📥 Drop to load<br>
+    <span>audio (mp3 / wav / m4a) &nbsp;·&nbsp; lyrics .txt &nbsp;·&nbsp; project .json &nbsp;·&nbsp; .srt</span>
   </div>
 </div>
 
@@ -1489,6 +1509,71 @@
       }
     } catch (e) {}
   }
+
+  // ---------- drag & drop (anywhere on the page) ----------
+  const AUDIO_EXT = /\.(mp3|wav|m4a|ogg|aac|flac|opus|wma)$/;
+  function isAudioFile(f) {
+    return (f.type && f.type.slice(0, 6) === 'audio/') || AUDIO_EXT.test(f.name.toLowerCase());
+  }
+
+  function handleDroppedFiles(files) {
+    // projects first, audio second, texts last — so when a project .json and an
+    // audio file arrive together, the explicit audio file is the one that sticks
+    const rank = f => f.name.toLowerCase().endsWith('.json') ? 0 : isAudioFile(f) ? 1 : 2;
+    files.sort((a, b) => rank(a) - rank(b));
+    for (const f of files) {
+      const name = f.name.toLowerCase();
+      if (isAudioFile(f)) {
+        setAudio(f, f.name);
+        idbPutAudio(f, f.name);
+        saveLocal();
+        toast('🎵 Audio loaded: ' + f.name);
+      } else if (name.endsWith('.json') || name.endsWith('.srt') || name.endsWith('.txt')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const txt = reader.result;
+          if (name.endsWith('.srt')) importSrt(txt);
+          else if (name.endsWith('.json')) {
+            try { loadProject(JSON.parse(txt)); }
+            catch (err) { toast('Could not parse ' + f.name, true); }
+          } else {   // .txt → lyrics
+            $('lyrics').value = txt.trim();
+            if ($('lyricsModal').classList.contains('show')) $('lyricsBig').value = txt.trim();
+            loadWords();
+          }
+          saveLocal();
+        };
+        reader.readAsText(f, 'utf-8');
+      } else {
+        toast('Unsupported file: ' + f.name, true);
+      }
+    }
+  }
+
+  // only react to file drags — dragging selected text into the lyrics box
+  // keeps its native behavior
+  function dragHasFiles(e) {
+    return e.dataTransfer && Array.prototype.includes.call(e.dataTransfer.types || [], 'Files');
+  }
+  let dragDepth = 0;
+  document.addEventListener('dragenter', e => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    $('dropOverlay').classList.add('show');
+  });
+  document.addEventListener('dragover', e => { if (dragHasFiles(e)) e.preventDefault(); });
+  document.addEventListener('dragleave', e => {
+    if (!dragHasFiles(e)) return;
+    if (--dragDepth <= 0) { dragDepth = 0; $('dropOverlay').classList.remove('show'); }
+  });
+  document.addEventListener('drop', e => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $('dropOverlay').classList.remove('show');
+    handleDroppedFiles(Array.from(e.dataTransfer.files));
+  });
 
   // ---------- events ----------
   $('audioFile').addEventListener('change', e => {
