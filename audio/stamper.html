@@ -990,12 +990,31 @@
     const first = lineFirstIdx(ln);
     const starts = lineWords.map(w => w.start);
     const added = segs.length - 1;
+    const spanS = lineStartTime(ln), spanE = lineEndTime(ln); // before any changes
     let k = 0;
     const replacement = [];
     segs.forEach((seg, si) => seg.forEach(p => {
       replacement.push({ text: p, line: ln + si, start: k < starts.length ? starts[k] : null });
       k++;
     }));
+    // each split piece needs a trustworthy start: its first word's own stamp if
+    // that lies inside the line's span, else interpolate by text position —
+    // covers manually re-stamped lines whose interior stamps are missing/stale
+    let estimated = false;
+    if (added > 0 && spanS !== null && spanE !== null && spanE > spanS) {
+      const total = flat.join(' ').length || 1;
+      let off = 0, wi = 0;
+      segs.forEach((seg, si) => {
+        if (si > 0) {
+          const w = replacement[wi];
+          if (w.start === null || w.start < spanS || w.start > spanE) {
+            w.start = +(spanS + (off / total) * (spanE - spanS)).toFixed(3);
+            estimated = true;
+          }
+        }
+        seg.forEach(p => { off += p.length + 1; wi++; });
+      });
+    }
     if (added > 0) {
       // renumber the following lines and shift their explicit ends
       for (const w of words) if (w.line > ln) w.line += added;
@@ -1014,7 +1033,9 @@
     syncLyricsFromWords();
     render();
     toast(added > 0
-      ? 'Line split into ' + segs.length + ' — starts taken from the word stamps'
+      ? (estimated
+          ? 'Line split into ' + segs.length + ' — start estimated, fine-tune with ✏ Edit'
+          : 'Line split into ' + segs.length + ' — starts taken from the word stamps')
       : 'Line ' + (ln + 1) + ' text updated — stamps kept');
     return added > 0 ? 'split' : true;
   }
