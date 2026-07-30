@@ -474,7 +474,7 @@
       <button id="editNext">Next ⏭</button>
     </div>
     <div class="input-group">
-      <label>Line text — edit the words freely, the stamps are kept</label>
+      <label>Line text — edit words freely (stamps kept); type <b>/</b> to split the line there</label>
       <input type="text" id="editLineText" class="modal-linetext" spellcheck="false">
     </div>
     <div class="input-group">
@@ -977,27 +977,60 @@
     if ($('lyricsModal').classList.contains('show')) $('lyricsBig').value = $('lyrics').value;
   }
 
-  // apply an edited line text, keeping stamps: word k keeps old word k's stamp
+  // apply an edited line text, keeping stamps: word k keeps old word k's stamp.
+  // "/" (or "|") splits the line there — the AI stamps every word, so each new
+  // line starts at its first word's own stamp. Returns 'split', true, or false.
   function applyLineText(ln) {
     const lineWords = words.filter(w => w.line === ln);
-    const parts = $('editLineText').value.trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) { toast('Line text cannot be empty', true); return false; }
-    if (parts.join(' ') === lineWords.map(w => w.text).join(' ')) return true; // unchanged
+    const segs = $('editLineText').value.split(/[\/|]/)
+      .map(s => s.trim().split(/\s+/).filter(Boolean)).filter(s => s.length);
+    if (!segs.length) { toast('Line text cannot be empty', true); return false; }
+    const flat = segs.flat();
+    if (segs.length === 1 && flat.join(' ') === lineWords.map(w => w.text).join(' ')) return true;
     const first = lineFirstIdx(ln);
     const starts = lineWords.map(w => w.start);
-    words.splice(first, lineWords.length,
-      ...parts.map((p, k) => ({ text: p, line: ln, start: k < starts.length ? starts[k] : null })));
+    const added = segs.length - 1;
+    let k = 0;
+    const replacement = [];
+    segs.forEach((seg, si) => seg.forEach(p => {
+      replacement.push({ text: p, line: ln + si, start: k < starts.length ? starts[k] : null });
+      k++;
+    }));
+    if (added > 0) {
+      // renumber the following lines and shift their explicit ends
+      for (const w of words) if (w.line > ln) w.line += added;
+      const shifted = {};
+      for (const l in lineEnds) {
+        const li = +l;
+        if (li > ln) shifted[li + added] = lineEnds[l];
+        else if (li === ln) shifted[ln + added] = lineEnds[l]; // old end belongs to the last piece
+        else shifted[li] = lineEnds[l];
+      }
+      lineEnds = shifted;
+      lineCount += added;
+    }
+    words.splice(first, lineWords.length, ...replacement);
     undoStack = [];   // word indices shifted — older undo entries no longer apply
     syncLyricsFromWords();
     render();
-    toast('Line ' + (ln + 1) + ' text updated — stamps kept');
-    return true;
+    toast(added > 0
+      ? 'Line split into ' + segs.length + ' — starts taken from the word stamps'
+      : 'Line ' + (ln + 1) + ' text updated — stamps kept');
+    return added > 0 ? 'split' : true;
   }
 
   function saveEditTime(close) {
     if (editingLine === null) return;
     const ln = editingLine;
-    if (!applyLineText(ln)) return;   // text change first (may reshuffle words)
+    const r = applyLineText(ln);      // text change first (may reshuffle words)
+    if (!r) return;
+    if (r === 'split') {
+      // the time fields described the old, whole line — don't apply them;
+      // reopen on the first piece so the fields show its fresh times
+      saveLocal();
+      if (close) closeEditModal(); else openEditModal(ln);
+      return;
+    }
     const i = lineStartWordIdx(ln);
     if (i < 0) return;
     const s = parseFloat($('editStart').value);
