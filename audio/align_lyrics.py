@@ -408,8 +408,10 @@ def isolate_vocals(audio_path, notify=print):
             check=True,
         )
     except FileNotFoundError:
+        shutil.rmtree(tmp, ignore_errors=True)
         sys.exit("demucs is not installed. Run: python3 -m pip install demucs")
     except subprocess.CalledProcessError as e:
+        shutil.rmtree(tmp, ignore_errors=True)
         sys.exit(
             f"demucs failed (exit {e.returncode}).\n"
             "If the traceback mentions 'Couldn't find appropriate backend',\n"
@@ -417,6 +419,7 @@ def isolate_vocals(audio_path, notify=print):
         )
     hits = sorted(tmp.glob("**/vocals.*"))
     if not hits:
+        shutil.rmtree(tmp, ignore_errors=True)
         sys.exit("demucs finished but produced no vocals track.")
     return hits[0]
 
@@ -540,7 +543,21 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
         )
     audio_path = Path(audio_path)
     align_input = isolate_vocals(audio_path, notify) if separate else audio_path
+    try:
+        return _align_pipeline(audio_path, align_input, lines, model_name,
+                               language, vad, device, notify, thorough, aligner)
+    finally:
+        # demucs writes into a throwaway temp dir; without this a server's disk
+        # slowly fills with align_vocals_* folders (one per job) until ENOSPC
+        if separate:
+            for p in align_input.parents:
+                if p.name.startswith("align_vocals_"):
+                    shutil.rmtree(p, ignore_errors=True)
+                    break
 
+
+def _align_pipeline(audio_path, align_input, lines, model_name, language,
+                    vad, device, notify, thorough, aligner):
     use_mms = aligner == "mms" or (aligner == "auto" and mms_available())
     model = None
     if use_mms:
