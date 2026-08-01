@@ -592,6 +592,7 @@
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
+  let editOrigEnd = NaN;       // the end value the modal opened with
 
   const $ = id => document.getElementById(id);
   const player = $('player');
@@ -867,6 +868,10 @@
       else lineEnds[u.line] = u.prevEnd;
     }
     if (u.ends) for (const l in u.ends) lineEnds[l] = u.ends[l];
+    if (u.nextIdx !== undefined) {
+      words[u.nextIdx].start = u.nextPrevStart;
+      updateWordEl(u.nextIdx);
+    }
     if (endMode()) { awaitingEnd = false; refreshStampBtn(); }
     updateWordEl(u.idx);
     updateCursor(u.idx);
@@ -935,6 +940,7 @@
     const s = lineStartTime(ln), e = lineEndTime(ln);
     $('editStart').value = s !== null ? s.toFixed(3) : '0.000';
     $('editEnd').value = e !== null ? e.toFixed(3) : '0.000';
+    editOrigEnd = parseFloat($('editEnd').value);
     $('editModal').classList.add('show');
   }
 
@@ -1056,9 +1062,25 @@
     if (i < 0) return;
     const s = parseFloat($('editStart').value);
     const e = parseFloat($('editEnd').value);
-    undoStack.push({ idx: i, prevStart: words[i].start, line: ln, prevEnd: lineEnds[ln] });
+    const u = { idx: i, prevStart: words[i].start, line: ln, prevEnd: lineEnds[ln] };
     words[i].start = isNaN(s) ? null : s;
     if (!isNaN(e) && e > 0) lineEnds[ln] = e; else delete lineEnds[ln];
+    // a changed end carries over: it becomes the next line's start, so the
+    // lines stay contiguous (no gap, no overlap)
+    if (!isNaN(e) && e > 0 && e !== editOrigEnd && ln + 1 < lineCount) {
+      const ni = lineFirstIdx(ln + 1);
+      if (ni >= 0 && words[ni].start !== e) {
+        u.nextIdx = ni; u.nextPrevStart = words[ni].start;
+        words[ni].start = e;
+        if (lineEnds[ln + 1] != null && lineEnds[ln + 1] <= e) {
+          u.ends = {}; u.ends[ln + 1] = lineEnds[ln + 1];   // would invert — derive instead
+          delete lineEnds[ln + 1];
+        }
+        updateWordEl(ni);
+        toast('Line ' + (ln + 2) + ' now starts at ' + e.toFixed(2) + 's');
+      }
+    }
+    undoStack.push(u);
     updateWordEl(i);
     updateStats();
     saveLocal();
@@ -1593,6 +1615,49 @@
       }
     } catch (e) {}
   }
+
+  // ---------- live lyrics editing (stamps survive) ----------
+  // typing in the lyrics box re-maps the words area in realtime: line i keeps
+  // its stamps, word k of a line keeps old word k's stamp — so fixing a
+  // spelling after (AI) stamping never loses the timing
+  function remapWordsFromLyrics() {
+    const text = $('lyrics').value;
+    if (!text.trim()) return;               // an emptied box never wipes stamps
+    const oldByLine = [];
+    for (const w of words) (oldByLine[w.line] = oldByLine[w.line] || []).push(w);
+    const fresh = [];
+    let lc = 0;
+    text.split(/\n+/).forEach(line => {
+      const parts = line.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return;
+      const olds = oldByLine[lc] || [];
+      parts.forEach((p, k) => fresh.push({ text: p, line: lc, start: olds[k] ? olds[k].start : null }));
+      lc++;
+    });
+    if (!fresh.length) return;
+    if (fresh.length === words.length &&
+        fresh.every((w, i) => w.text === words[i].text && w.line === words[i].line)) return;
+    words = fresh;
+    lineCount = lc;
+    for (const l in lineEnds) if (+l >= lc) delete lineEnds[l];
+    undoStack = [];
+    awaitingEnd = false; refreshStampBtn();
+    activeIdx = -1;
+    cursor = Math.min(cursor, words.length);
+    render();
+    updateStats();
+    saveLocal();
+  }
+  let lyricsTimer = null;
+  $('lyrics').addEventListener('input', () => {
+    clearTimeout(lyricsTimer);
+    lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
+  });
+  $('lyricsBig').addEventListener('input', () => {
+    $('lyrics').value = $('lyricsBig').value;   // realtime mirror to the sidebar
+    clearTimeout(lyricsTimer);
+    lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
+  });
 
   // ---------- drag & drop (anywhere on the page) ----------
   const AUDIO_EXT = /\.(mp3|wav|m4a|ogg|aac|flac|opus|wma)$/;
