@@ -790,6 +790,18 @@
     toast(words.length + ' words loaded in ' + lineCount + ' lines');
   }
 
+  // moving a line's start drags the line's OTHER word stamps along by the
+  // same delta, so the AI's word-by-word timing follows the correction
+  function shiftLineWordStamps(ln, skipIdx, delta, u) {
+    if (!delta || !isFinite(delta)) return;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].line !== ln || i === skipIdx || words[i].start === null) continue;
+      (u.shifted = u.shifted || []).push([i, words[i].start]);
+      words[i].start = Math.max(0, +(words[i].start + delta).toFixed(3));
+      updateWordEl(i);
+    }
+  }
+
   // ---------- stamping ----------
   function stamp() {
     if (!words.length) { toast('Load words first', true); return; }
@@ -821,8 +833,11 @@
         if (lineEnds[l] != null && lineEnds[l] > t) { fixed[l] = lineEnds[l]; lineEnds[l] = t; }
       if (Object.keys(fixed).length) u.ends = fixed;
     }
-    undoStack.push(u);
     words[cursor].start = t;
+    // a line-mode re-stamp moves the whole line: interior word stamps follow
+    if (lineMode() && cursor === lineStartIdx(cursor) && u.prevStart !== null)
+      shiftLineWordStamps(words[cursor].line, cursor, t - u.prevStart, u);
+    undoStack.push(u);
     updateWordEl(cursor);
     if (endMode()) {
       awaitingEnd = true;            // stay on this line; next Space stamps the end
@@ -872,6 +887,7 @@
       words[u.nextIdx].start = u.nextPrevStart;
       updateWordEl(u.nextIdx);
     }
+    if (u.shifted) for (const [wi, ws] of u.shifted) { words[wi].start = ws; updateWordEl(wi); }
     if (endMode()) { awaitingEnd = false; refreshStampBtn(); }
     updateWordEl(u.idx);
     updateCursor(u.idx);
@@ -916,8 +932,10 @@
     const i = lineFirstIdx(ln);
     if (i < 0) return;
     const t = player.currentTime;
-    undoStack.push({ idx: i, prevStart: words[i].start });
+    const u = { idx: i, prevStart: words[i].start };
     words[i].start = t;
+    if (u.prevStart !== null) shiftLineWordStamps(ln, i, t - u.prevStart, u);
+    undoStack.push(u);
     updateWordEl(i);
     updateStats();
     updateCursor(nextLineIdx(i));
@@ -1064,6 +1082,8 @@
     const e = parseFloat($('editEnd').value);
     const u = { idx: i, prevStart: words[i].start, line: ln, prevEnd: lineEnds[ln] };
     words[i].start = isNaN(s) ? null : s;
+    if (!isNaN(s) && u.prevStart !== null)
+      shiftLineWordStamps(ln, i, s - u.prevStart, u);   // interior stamps follow
     if (!isNaN(e) && e > 0) lineEnds[ln] = e; else delete lineEnds[ln];
     // a changed end carries over: it becomes the next line's start, so the
     // lines stay contiguous (no gap, no overlap)
@@ -1072,6 +1092,8 @@
       if (ni >= 0 && words[ni].start !== e) {
         u.nextIdx = ni; u.nextPrevStart = words[ni].start;
         words[ni].start = e;
+        if (u.nextPrevStart !== null)
+          shiftLineWordStamps(ln + 1, ni, e - u.nextPrevStart, u);
         if (lineEnds[ln + 1] != null && lineEnds[ln + 1] <= e) {
           u.ends = {}; u.ends[ln + 1] = lineEnds[ln + 1];   // would invert — derive instead
           delete lineEnds[ln + 1];
@@ -1272,9 +1294,24 @@
     if (words.length && !player.paused && !followOff) {
       const t = player.currentTime - offsetVal();
       let idx = -1;
-      for (let i = 0; i < words.length; i++) {
-        if (words[i].start !== null && words[i].start <= t) idx = i;
-        else if (words[i].start !== null && words[i].start > t) break;
+      if (lineMode()) {
+        // strictly follow the line ranges — what you see is what the exported
+        // line SRT will do; stale interior word stamps can't mislead it
+        let li = -1, bestS = -1;
+        for (let l = 0; l < lineCount; l++) {
+          const s = lineStartTime(l);
+          if (s !== null && s <= t && s >= bestS) { li = l; bestS = s; }
+        }
+        if (li >= 0) {
+          const e = lineEndTime(li);
+          if (e !== null && t > e) li = -1;   // the gap between lines: show nothing
+        }
+        if (li >= 0) idx = lineFirstIdx(li);
+      } else {
+        for (let i = 0; i < words.length; i++) {
+          if (words[i].start !== null && words[i].start <= t) idx = i;
+          else if (words[i].start !== null && words[i].start > t) break;
+        }
       }
       if (idx !== activeIdx) {
         document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
