@@ -53,6 +53,11 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
   }
   #menuPanel.open { display: block; }
+  #helpBody {
+    max-height: 68vh; overflow-y: auto;
+    font-size: 13.5px; line-height: 1.65; color: var(--text);
+  }
+  #helpBody p { margin-bottom: 7px; }
   h2 {
     font-size: 11px; font-weight: 600; text-transform: uppercase;
     letter-spacing: 1px; color: var(--dim); margin-bottom: 6px;
@@ -323,6 +328,7 @@
     <h1>🎙️ Word Stamper</h1>
     <button id="menuBtn" title="Export & settings">⋮</button>
     <div id="menuPanel">
+      <button id="helpBtn" style="width:100%;margin-bottom:12px;">❓ Help — how to use</button>
       <h2>Export</h2>
       <div class="btn-col">
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
@@ -412,13 +418,8 @@
       </div>
     </div>
     <div class="hint">
-      Play the audio and hit <b>Space</b> (or the STAMP button) exactly when each
-      word — or, in line mode, each <b>line</b> — starts. In line mode one stamp
-      marks the line's start and the cursor jumps to the next line. In
-      <b>start&nbsp;+&nbsp;end</b> mode the first stamp marks the line's start, the
-      second marks its end, then the cursor moves on. Click any word
-      to jump the cursor there; if it's already stamped, clicking also seeks the
-      audio to it. <b>Backspace</b> undoes the last stamp and rewinds slightly.
+      Hit <b>Space</b> when the word / line is sung; <b>⌫</b> undoes.
+      Full guide: <b>⋮ → ❓ Help</b>.
     </div>
   </section>
 
@@ -431,9 +432,7 @@
       </label>
     </div>
     <div class="hint" id="autoStatus"></div>
-    <div class="hint">Uses the loaded audio and the lyrics box above. Takes a few
-      minutes; every line arrives stamped and you fine-tune with
-      <b>E</b> / <b>I</b> / <b>O</b>, then export as usual.</div>
+    <div class="hint">Uses the loaded audio + the lyrics box. Takes a few minutes.</div>
   </section>
 
   <section>
@@ -457,13 +456,9 @@
     </div>
   </div>
   <div id="placeholder">
-    <p style="font-size:22px;margin-bottom:14px;">👋 How to use</p>
-    <p>1. <b>Load your MP3</b> with the button at the top — or just <b>drag &amp; drop</b> files anywhere on this page (audio, lyrics .txt, project .json, .srt).</p>
-    <p>2. <b>Paste the lyrics</b> (any language — Gujarati, Hindi, English…) and press <b>Load words</b>. Each text line becomes one subtitle line.</p>
-    <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> on every word as it is sung. <kbd>⌫ Backspace</kbd> = undo &amp; rewind. Slow the speed down for fast songs.</p>
-    <p>4. During playback, stamped words highlight karaoke-style so you can check your timing. Fine-tune with the offset box, or re-stamp any word by clicking it and pressing <kbd>Space</kbd>.</p>
-    <p>5. <b>Export</b> the word-by-word or line-by-line <b>.srt</b>.</p>
-    <p>Press <kbd>?</kbd> anytime to see all keyboard shortcuts.</p>
+    <p style="font-size:22px;margin-bottom:14px;">👋 Welcome</p>
+    <p><b>Load an audio file</b> and <b>paste your lyrics</b> — or just <b>drag &amp; drop</b> them anywhere on this page.</p>
+    <p>New here? Open <b>⋮ → ❓ Help</b> for the full guide, or press <kbd>?</kbd> for keyboard shortcuts.</p>
   </div>
   <div id="wordsArea"></div>
 </div>
@@ -546,6 +541,33 @@
       <tr><td><kbd>Space</kbd> / <kbd>↵</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close preview</td></tr>
     </table>
+  </div>
+</div>
+
+<div class="overlay" id="helpModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b>❓ How to use</b>
+      <button id="helpClose">✖</button>
+    </div>
+    <div id="helpBody">
+      <p><b>Getting started</b></p>
+      <p>1. <b>Load your MP3</b> with the button at the top — or <b>drag &amp; drop</b> files anywhere on the page (audio, lyrics .txt, project .json, .srt).</p>
+      <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
+      <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
+      <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
+      <p style="margin-top:10px;"><b>Stamping modes</b></p>
+      <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
+      <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
+      <p>Click any word to jump the cursor there; if it's stamped, clicking also plays from its time. Each line's <b>🗑</b> button deletes that line's stamps.</p>
+      <p style="margin-top:10px;"><b>Editing</b></p>
+      <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
+      <p>The lyrics box stays editable after stamping — fix any word and the timing is kept.</p>
+      <p style="margin-top:10px;"><b>Checking your work</b></p>
+      <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (⋮ menu) if everything is slightly early or late.</p>
+      <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
+      <p style="margin-top:10px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
+    </div>
   </div>
 </div>
 
@@ -1782,6 +1804,11 @@
     e.stopPropagation();
     $('menuPanel').classList.toggle('open');
   });
+  $('helpBtn').addEventListener('click', () => {
+    $('menuPanel').classList.remove('open');
+    $('helpModal').classList.add('show');
+  });
+  $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('show'));
   document.addEventListener('click', e => {
     const p = $('menuPanel');
     if (p.classList.contains('open') && !p.contains(e.target) && e.target !== $('menuBtn'))
@@ -2033,6 +2060,11 @@
     if ($('menuPanel').classList.contains('open') && e.code === 'Escape') {
       e.preventDefault();
       $('menuPanel').classList.remove('open');
+      return;
+    }
+    // --- help ---
+    if ($('helpModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); $('helpModal').classList.remove('show'); }
       return;
     }
     // --- shortcuts help ---
