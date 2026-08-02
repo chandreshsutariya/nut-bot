@@ -42,6 +42,17 @@
     gap: 14px;
   }
   h1 { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+  #topRow { display: flex; justify-content: space-between; align-items: center; position: relative; }
+  #menuBtn { padding: 3px 12px; font-size: 18px; line-height: 1.2; border-radius: 9px; }
+  #menuPanel {
+    display: none;
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;
+    width: 296px; max-height: 74vh; overflow-y: auto;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  }
+  #menuPanel.open { display: block; }
   h2 {
     font-size: 11px; font-weight: 600; text-transform: uppercase;
     letter-spacing: 1px; color: var(--dim); margin-bottom: 6px;
@@ -308,7 +319,41 @@
 <body>
 
 <div id="sidebar">
-  <h1>🎙️ Word Stamper</h1>
+  <div id="topRow">
+    <h1>🎙️ Word Stamper</h1>
+    <button id="menuBtn" title="Export & settings">⋮</button>
+    <div id="menuPanel">
+      <h2>Export</h2>
+      <div class="btn-col">
+        <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
+        <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
+        <button id="exportZip" class="primary">📦 Export folder — SRTs + audio + project (.zip)</button>
+        <div class="btn-row">
+          <button id="saveProject">💾 Save project</button>
+          <label class="filelabel" for="loadProjectFile" style="flex:1;border-radius:22px;padding:9px 14px;">📁 Load project / SRT</label>
+        </div>
+        <input type="file" id="loadProjectFile" accept=".json,.srt">
+        <div class="btn-row">
+          <button id="copyDataBtn">📋 Copy data</button>
+          <button id="pasteDataBtn">📥 Paste &amp; load</button>
+        </div>
+        <button id="copySrtBtn">📋 Copy SRT — line by line</button>
+        <button id="resetBtn" class="danger">♻ Reset project</button>
+      </div>
+      <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
+      <h2 style="margin-top:14px;">Timing offset</h2>
+      <input type="number" id="offset" step="0.1" value="0">
+      <div class="hint">Timing offset in seconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
+        <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
+      </label>
+      <h2 style="margin-top:14px;">Word display size</h2>
+      <input type="range" id="sizeSlider" min="16" max="64" value="28">
+      <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
+        <input type="checkbox" id="showTimes"> Always show stamped times under words
+      </label>
+    </div>
+  </div>
 
   <section>
     <h2>Lyrics / text</h2>
@@ -392,23 +437,6 @@
   </section>
 
   <section>
-    <h2>Timing offset</h2>
-    <input type="number" id="offset" step="0.1" value="0">
-    <div class="hint">Timing offset in seconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
-    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
-      <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
-    </label>
-  </section>
-
-  <section>
-    <h2>Word display size</h2>
-    <input type="range" id="sizeSlider" min="16" max="64" value="28">
-    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
-      <input type="checkbox" id="showTimes"> Always show stamped times under words
-    </label>
-  </section>
-
-  <section>
     <div class="stats">
       <div class="stat"><b id="statWords">0</b><span>Displayed tokens</span></div>
       <div class="stat"><b id="statStamped">0</b><span>Stamped</span></div>
@@ -416,26 +444,6 @@
     </div>
   </section>
 
-  <section>
-    <h2>Export</h2>
-    <div class="btn-col">
-      <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
-      <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
-      <button id="exportZip" class="primary">📦 Export folder — SRTs + audio + project (.zip)</button>
-      <div class="btn-row">
-        <button id="saveProject">💾 Save project</button>
-        <label class="filelabel" for="loadProjectFile" style="flex:1;border-radius:22px;padding:9px 14px;">📁 Load project / SRT</label>
-      </div>
-      <input type="file" id="loadProjectFile" accept=".json,.srt">
-      <div class="btn-row">
-        <button id="copyDataBtn">📋 Copy data</button>
-        <button id="pasteDataBtn">📥 Paste &amp; load</button>
-      </div>
-      <button id="copySrtBtn">📋 Copy SRT — line by line</button>
-      <button id="resetBtn" class="danger">♻ Reset project</button>
-    </div>
-    <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
-  </section>
 </div>
 
 <div id="main">
@@ -1769,6 +1777,17 @@
     lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
   });
 
+  // ---------- ⋮ menu (export & settings) ----------
+  $('menuBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    $('menuPanel').classList.toggle('open');
+  });
+  document.addEventListener('click', e => {
+    const p = $('menuPanel');
+    if (p.classList.contains('open') && !p.contains(e.target) && e.target !== $('menuBtn'))
+      p.classList.remove('open');
+  });
+
   // ---------- drag & drop (anywhere on the page) ----------
   const AUDIO_EXT = /\.(mp3|wav|m4a|ogg|aac|flac|opus|wma)$/;
   function isAudioFile(f) {
@@ -2010,6 +2029,12 @@
   document.addEventListener('keydown', e => {
     const tag = document.activeElement.tagName;
 
+    // --- ⋮ menu ---
+    if ($('menuPanel').classList.contains('open') && e.code === 'Escape') {
+      e.preventDefault();
+      $('menuPanel').classList.remove('open');
+      return;
+    }
     // --- shortcuts help ---
     if ($('shortcutsModal').classList.contains('show')) {
       if (e.code === 'Escape' || e.key === '?') { e.preventDefault(); closeShortcuts(); }
