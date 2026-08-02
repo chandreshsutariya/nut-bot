@@ -1757,29 +1757,75 @@
   }
 
   // ---------- live lyrics editing (stamps survive) ----------
-  // typing in the lyrics box re-maps the words area in realtime: line i keeps
-  // its stamps, word k of a line keeps old word k's stamp — so fixing a
-  // spelling after (AI) stamping never loses the timing
+  // typing in the lyrics box re-maps the words area in realtime. The remap is
+  // diff-aware: lines untouched above and below the edit keep their stamps and
+  // ends exactly; only the changed region re-maps, and there by WORD position —
+  // so splitting a line gives each piece its own words' stamps, the line's end
+  // moves to the last piece, and the lines below are never disturbed
   function remapWordsFromLyrics() {
     const text = $('lyrics').value;
     if (!text.trim()) return;               // an emptied box never wipes stamps
-    const oldByLine = [];
-    for (const w of words) (oldByLine[w.line] = oldByLine[w.line] || []).push(w);
+    const newLines = text.split(/\n+/)
+      .map(l => l.trim().split(/\s+/).filter(Boolean)).filter(l => l.length);
+    if (!newLines.length) return;
+    const oldLines = [];
+    for (const w of words) (oldLines[w.line] = oldLines[w.line] || []).push(w);
+    const same = (ol, nl) => ol && nl && ol.length === nl.length &&
+      ol.every((w, i) => w.text === nl[i]);
+    if (oldLines.length === newLines.length &&
+        newLines.every((nl, i) => same(oldLines[i], nl))) return;
+
+    // unchanged lines above and below the edit
+    let pre = 0;
+    while (pre < oldLines.length && pre < newLines.length &&
+           same(oldLines[pre], newLines[pre])) pre++;
+    let suf = 0;
+    while (suf < oldLines.length - pre && suf < newLines.length - pre &&
+           same(oldLines[oldLines.length - 1 - suf], newLines[newLines.length - 1 - suf])) suf++;
+
+    const oldWin = oldLines.slice(pre, oldLines.length - suf);
+    const newWin = newLines.slice(pre, newLines.length - suf);
+    const flatOld = oldWin.flat();
+
     const fresh = [];
-    let lc = 0;
-    text.split(/\n+/).forEach(line => {
-      const parts = line.trim().split(/\s+/).filter(Boolean);
-      if (!parts.length) return;
-      const olds = oldByLine[lc] || [];
-      parts.forEach((p, k) => fresh.push({ text: p, line: lc, start: olds[k] ? olds[k].start : null }));
-      lc++;
-    });
-    if (!fresh.length) return;
-    if (fresh.length === words.length &&
-        fresh.every((w, i) => w.text === words[i].text && w.line === words[i].line)) return;
+    for (let l = 0; l < pre; l++)
+      oldLines[l].forEach(w => fresh.push({ text: w.text, line: l, start: w.start }));
+    let k = 0;
+    newWin.forEach((nl, i) => nl.forEach(t => {
+      fresh.push({ text: t, line: pre + i, start: k < flatOld.length ? flatOld[k].start : null });
+      k++;
+    }));
+    for (let s = 0; s < suf; s++) {
+      const ol = oldLines[oldLines.length - suf + s];
+      ol.forEach(w => fresh.push({ text: w.text, line: pre + newWin.length + s, start: w.start }));
+    }
+
+    // explicit ends: prefix keeps, suffix shifts, window ends follow the line
+    // that now contains the old line's LAST word (merges: the later end wins)
+    const shift = newLines.length - oldLines.length;
+    const newEnds = {};
+    for (const l in lineEnds) {
+      const li = +l, e = lineEnds[l];
+      if (li < pre) newEnds[li] = e;
+      else if (li >= oldLines.length - suf) newEnds[li + shift] = e;
+      else {
+        let posEnd = -1, pos = 0;
+        for (let wl = pre; wl < oldLines.length - suf; wl++) {
+          pos += (oldLines[wl] || []).length;
+          if (wl === li) { posEnd = pos - 1; break; }
+        }
+        if (posEnd < 0) continue;
+        let acc = 0;
+        for (let i = 0; i < newWin.length; i++) {
+          if (posEnd < acc + newWin[i].length) { newEnds[pre + i] = e; break; }
+          acc += newWin[i].length;
+        }
+      }
+    }
+
     words = fresh;
-    lineCount = lc;
-    for (const l in lineEnds) if (+l >= lc) delete lineEnds[l];
+    lineCount = newLines.length;
+    lineEnds = newEnds;
     undoStack = [];
     awaitingEnd = false; refreshStampBtn();
     activeIdx = -1;
