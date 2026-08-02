@@ -470,11 +470,11 @@
   <div class="modal">
     <div class="modal-head">
       <button id="editPrev">⏮ Prev</button>
-      <b>Line <span id="editLineNum">1</span></b>
+      <b id="editTitle">Line 1</b>
       <button id="editNext">Next ⏭</button>
     </div>
     <div class="input-group">
-      <label>Line text — edit words freely (stamps kept); type <b>/</b> to split the line there</label>
+      <label id="editTextLabel">Line text — edit words freely (stamps kept); type <b>/</b> to split the line there</label>
       <input type="text" id="editLineText" class="modal-linetext" spellcheck="false">
     </div>
     <div class="input-group">
@@ -487,7 +487,7 @@
         <button data-t="start" data-d="0.1">+100</button>
       </div>
     </div>
-    <div class="input-group">
+    <div class="input-group" id="editEndGroup">
       <label>End time (seconds)</label>
       <input type="text" id="editEnd" inputmode="decimal" placeholder="0.000">
       <div class="ms-row">
@@ -592,6 +592,7 @@
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
+  let editingWord = null;      // word index open in the edit modal (word mode)
   let editOrigEnd = NaN;       // the end value the modal opened with
 
   const $ = id => document.getElementById(id);
@@ -952,8 +953,14 @@
 
   // ---------- edit modal ----------
   function openEditModal(ln) {
+    // word-by-word mode edits word by word
+    if (!lineMode()) { openWordEdit(lineFirstIdx(ln)); return; }
+    editingWord = null;
+    $('editEndGroup').style.display = '';
+    $('editTextLabel').innerHTML =
+      'Line text — edit words freely (stamps kept); type <b>/</b> to split the line there';
     editingLine = ln;
-    $('editLineNum').textContent = ln + 1;
+    $('editTitle').textContent = 'Line ' + (ln + 1);
     $('editLineText').value = words.filter(w => w.line === ln).map(w => w.text).join(' ');
     const s = lineStartTime(ln), e = lineEndTime(ln);
     $('editStart').value = s !== null ? s.toFixed(3) : '0.000';
@@ -965,6 +972,68 @@
   function closeEditModal() {
     $('editModal').classList.remove('show');
     editingLine = null;
+    editingWord = null;
+  }
+
+  // ---------- word-by-word editing (word mode) ----------
+  function openWordEdit(i) {
+    if (i < 0 || i >= words.length) return;
+    editingWord = i;
+    editingLine = null;
+    $('editEndGroup').style.display = 'none';
+    $('editTextLabel').textContent =
+      'Word text — type several words to split this word';
+    $('editTitle').textContent =
+      'Word ' + (i + 1) + ' / ' + words.length + '  (line ' + (words[i].line + 1) + ')';
+    $('editLineText').value = words[i].text;
+    const s = words[i].start;
+    $('editStart').value = s !== null ? s.toFixed(3) : '0.000';
+    // the hidden end field drives ▶ Preview: play until the next stamped word
+    let e = null;
+    for (let j = i + 1; j < words.length; j++)
+      if (words[j].start !== null) { e = words[j].start; break; }
+    $('editEnd').value = (e !== null ? e : (s || 0) + 1.5).toFixed(3);
+    editOrigEnd = NaN;
+    $('editModal').classList.add('show');
+  }
+
+  // returns how many tokens were saved (undefined = rejected)
+  function saveWordEdit(close) {
+    if (editingWord === null) return;
+    const i = editingWord;
+    const toks = $('editLineText').value.trim().split(/\s+/).filter(Boolean);
+    if (!toks.length) { toast('Word text cannot be empty', true); return; }
+    const s = parseFloat($('editStart').value);
+    if (toks.length === 1) {
+      undoStack.push({ idx: i, prevStart: words[i].start });
+      words[i].text = toks[0];
+      if (words[i].el) words[i].el.querySelector('.txt').textContent = toks[0];
+      words[i].start = isNaN(s) ? null : s;
+      updateWordEl(i);
+    } else {
+      // one word becomes several: the first keeps the stamp
+      const ln = words[i].line;
+      words.splice(i, 1, ...toks.map((p, k) =>
+        ({ text: p, line: ln, start: k === 0 ? (isNaN(s) ? null : s) : null })));
+      undoStack = [];   // indices shifted
+      render();
+    }
+    syncLyricsFromWords();
+    updateStats();
+    saveLocal();
+    if (close) closeEditModal();
+    return toks.length;
+  }
+
+  function wordEditStep(dir) {
+    if (editingWord === null) return;
+    const cur = editingWord;
+    const tc = saveWordEdit(false);
+    if (tc === undefined) return;
+    const next = cur + (dir > 0 ? tc : -1);
+    if (next < 0 || next >= words.length) { openWordEdit(cur); return; }
+    openWordEdit(next);
+    setTimeout(previewEditLine, 150);
   }
 
   // I/O keys: set the in (start) or out (end) point to the current playing time
@@ -1065,6 +1134,7 @@
   }
 
   function saveEditTime(close) {
+    if (editingWord !== null) { saveWordEdit(close); return; }
     if (editingLine === null) return;
     const ln = editingLine;
     const r = applyLineText(ln);      // text change first (may reshuffle words)
@@ -1110,6 +1180,7 @@
   }
 
   function editStep(dir) {
+    if (editingWord !== null) { wordEditStep(dir); return; }
     if (editingLine === null) return;
     const next = editingLine + dir;
     if (next < 0 || next >= lineCount) return;
@@ -1183,10 +1254,12 @@
   function openShortcuts() { $('shortcutsModal').classList.add('show'); }
   function closeShortcuts() { $('shortcutsModal').classList.remove('show'); }
 
-  // E key: edit the line the cursor is on
+  // E key: edit the line (line mode) or the word (word mode) the cursor is on
   function editCursorLine() {
     if (!words.length) { toast('Load words first', true); return; }
-    openEditModal(words[Math.min(cursor, words.length - 1)].line);
+    const i = Math.min(cursor, words.length - 1);
+    if (lineMode()) openEditModal(words[i].line);
+    else openWordEdit(i);
   }
 
   // ---------- auto stamping via stamper_server.py ----------
