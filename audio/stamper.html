@@ -276,6 +276,11 @@
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
   .line-en { width: 100%; font-size: 14px; color: var(--dim); }
+  .line-en.active { color: var(--text); }
+  .enw.active {
+    color: #052e12; background: var(--accent);
+    border-radius: 5px; padding: 1px 5px; font-weight: 700;
+  }
   #previewClose {
     position: absolute; top: 20px; right: 20px;
     background: #57272b; border-color: var(--danger); color: #ffe2e2;
@@ -573,7 +578,7 @@
       <p style="margin-top:10px;"><b>Editing</b></p>
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
-      <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines.</p>
+      <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
       <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (⋮ menu) if everything is slightly early or late.</p>
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
@@ -780,7 +785,8 @@
     updateEnLines();
   }
 
-  // dim 🌐 line under each Gujarati line, so the pairing is visible while editing
+  // dim 🌐 line under each Gujarati line; each English word is its own span so
+  // it can highlight in sync with its Gujarati word (word k ↔ word k)
   function updateEnLines() {
     const en = enLines();
     document.querySelectorAll('.line-en').forEach(el => el.remove());
@@ -788,7 +794,17 @@
       if (!en[i]) return;
       const d = document.createElement('div');
       d.className = 'line-en';
-      d.textContent = '🌐 ' + en[i];
+      d.dataset.line = i;
+      d.append('🌐 ');
+      en[i].split(/\s+/).filter(Boolean).forEach((p, k) => {
+        const s = document.createElement('span');
+        s.className = 'enw';
+        s.dataset.line = i;
+        s.dataset.k = k;
+        s.textContent = p;
+        d.appendChild(s);
+        d.append(' ');
+      });
       el.appendChild(d);
     });
   }
@@ -1457,14 +1473,21 @@
         }
       }
       if (idx !== activeIdx) {
-        document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.word.active, .enw.active, .line-en.active')
+          .forEach(el => el.classList.remove('active'));
         activeIdx = idx;
         if (activeIdx >= 0 && words[activeIdx].el) {
+          const l = words[activeIdx].line;
           if (lineMode()) {
-            const l = words[activeIdx].line;
             words.forEach(w => { if (w.line === l && w.el) w.el.classList.add('active'); });
+            const enEl = wordsArea.querySelector('.line-en[data-line="' + l + '"]');
+            if (enEl) enEl.classList.add('active');
           } else {
             words[activeIdx].el.classList.add('active');
+            // the English transcription word rides along with its Gujarati word
+            const k = activeIdx - lineFirstIdx(l);
+            const enw = wordsArea.querySelector('.enw[data-line="' + l + '"][data-k="' + k + '"]');
+            if (enw) enw.classList.add('active');
           }
           words[activeIdx].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
@@ -1496,12 +1519,16 @@
     const sw = stampedWords();
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
+    const en = enLines().map(l => l.split(/\s+/).filter(Boolean));
     let out = '', n = 1;
     for (let k = 0; k < sw.length; k++) {
       const start = sw[k].start + off;
       let end = (k + 1 < sw.length) ? sw[k + 1].start + off : Math.min(start + 1.5, dur);
       if (end <= start) end = start + 0.3;
-      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + sw[k].text + '\n\n';
+      // the English transcription word shares its Gujarati word's stamp
+      const enw = (en[sw[k].line] || [])[sw[k].i - lineFirstIdx(sw[k].line)];
+      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
+             sw[k].text + (enw ? '\n' + enw : '') + '\n\n';
     }
     return out;
   }
@@ -2005,7 +2032,8 @@
   // after any seek (restart, 5-sec skips, clicking a stamped word),
   // drop the stale highlight so tick() re-applies it at the new position
   player.addEventListener('seeked', () => {
-    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.word.active, .enw.active, .line-en.active')
+      .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
   });
 
@@ -2060,7 +2088,8 @@
     refreshStampBtn();
     updateCursor(cursor);   // snap cursor to line start & toggle line highlight
     // force the playback highlight to re-apply in the new mode
-    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.word.active, .enw.active, .line-en.active')
+      .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
     saveLocal();
     toast(endMode() ? 'Start + end mode: 1st Space = line start, 2nd = line end'
@@ -2068,7 +2097,8 @@
   });
   $('restampMode').addEventListener('change', e => {
     // drop any lingering karaoke highlight and bring the cursor into view
-    document.querySelectorAll('.word.active').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.word.active, .enw.active, .line-en.active')
+      .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
     if (e.target.checked) {
       // fully-stamped projects park the cursor at the end — start from the top
