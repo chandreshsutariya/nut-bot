@@ -267,6 +267,12 @@
     font-size: 34px; font-weight: 700; color: var(--accent); text-align: center;
     line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
+  #previewTextEn {
+    font-size: 20px; color: var(--text); opacity: .85; text-align: center;
+    line-height: 1.5; max-width: 90%; margin-top: 14px;
+    text-shadow: 2px 2px 8px rgba(0,0,0,.8);
+  }
+  .line-en { width: 100%; font-size: 14px; color: var(--dim); }
   #previewClose {
     position: absolute; top: 20px; right: 20px;
     background: #57272b; border-color: var(--danger); color: #ffe2e2;
@@ -368,6 +374,13 @@
       <button id="loadWordsBtn" class="primary">Load words</button>
       <button id="lyricsFullBtn" title="Edit the lyrics full screen">⛶ Full screen</button>
     </div>
+    <details id="enDetails" style="margin-top:10px;">
+      <summary class="hint" style="cursor:pointer;">🌐 English lyrics (optional)</summary>
+      <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
+      <div class="hint">Shown under the matching Gujarati line in the line-by-line SRT and the
+        full preview. Leave a line blank to skip it. Stamps (and AI auto-stamping) always
+        come from the Gujarati lyrics.</div>
+    </details>
   </section>
 
   <section>
@@ -458,6 +471,7 @@
 <div class="overlay" id="previewOverlay">
   <button id="previewClose">✖ Close</button>
   <div id="previewText">🎵</div>
+  <div id="previewTextEn"></div>
   <button id="previewPlay" class="primary">▶ Play / Pause</button>
 </div>
 
@@ -554,7 +568,8 @@
       <p>Click any word to jump the cursor there; if it's stamped, clicking also plays from its time. Each line's <b>🗑</b> button deletes that line's stamps.</p>
       <p style="margin-top:10px;"><b>Editing</b></p>
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
-      <p>The lyrics box stays editable after stamping — fix any word and the timing is kept.</p>
+      <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
+      <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
       <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (⋮ menu) if everything is slightly early or late.</p>
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
@@ -749,6 +764,20 @@
     });
     updateCursor(cursor);
     updateStats();
+    updateEnLines();
+  }
+
+  // dim 🌐 line under each Gujarati line, so the pairing is visible while editing
+  function updateEnLines() {
+    const en = enLines();
+    document.querySelectorAll('.line-en').forEach(el => el.remove());
+    document.querySelectorAll('#wordsArea .line').forEach((el, i) => {
+      if (!en[i]) return;
+      const d = document.createElement('div');
+      d.className = 'line-en';
+      d.textContent = '🌐 ' + en[i];
+      el.appendChild(d);
+    });
   }
 
   function updateWordEl(i) {
@@ -1356,6 +1385,8 @@
     lineEnds = {};
     previewEndTime = null;
     $('lyrics').value = '';
+    $('lyricsEn').value = '';
+    $('enDetails').open = false;
     $('offset').value = 0;
     $('applyOffsetExport').checked = false;
     // unload the audio and forget the remembered copy
@@ -1423,14 +1454,17 @@
       }
     }
     if (previewing) {
-      let txt = '';
+      let txt = '', en = '';
       if (activeIdx >= 0 && words[activeIdx]) {
         const ln = words[activeIdx].line;
         const e = lineEnds[ln];
-        if (e == null || player.currentTime - offsetVal() <= e)
+        if (e == null || player.currentTime - offsetVal() <= e) {
           txt = words.filter(w => w.line === ln).map(w => w.text).join(' ');
+          en = enLines()[ln] || '';
+        }
       }
       $('previewText').textContent = txt || '🎵';
+      $('previewTextEn').textContent = en;
     }
     requestAnimationFrame(tick);
   }
@@ -1455,6 +1489,11 @@
     return out;
   }
 
+  // English line paired with Gujarati line i (line i of the 🌐 box), '' if none
+  function enLines() {
+    return $('lyricsEn').value.split('\n').map(s => s.trim());
+  }
+
   function buildLineSrt() {
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
@@ -1474,6 +1513,7 @@
       lines.push({ line: ln, start: s, lastStart, text: text.join(' ') });
     }
     let out = '', n = 1;
+    const en = enLines();
     for (let k = 0; k < lines.length; k++) {
       const start = lines[k].start + off;
       let end;
@@ -1481,8 +1521,9 @@
       else if (k + 1 < lines.length) end = lines[k + 1].start + off;
       else end = Math.min(lines[k].lastStart + off + 2.5, dur);
       if (end <= start) end = start + 0.5;
+      const e = en[lines[k].line];
       out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
-             lines[k].text + '\n\n';
+             lines[k].text + (e ? '\n' + e : '') + '\n\n';
     }
     return out;
   }
@@ -1634,6 +1675,7 @@
       app: 'word-stamper', v: 1,
       audioName,
       lyrics: $('lyrics').value,
+      english: $('lyricsEn').value,
       offset: offsetVal(),
       mode: $('stampMode').value,
       ends: lineEnds,
@@ -1644,6 +1686,8 @@
   function loadProject(d, fromAutosave) {
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
+    $('lyricsEn').value = d.english || '';
+    $('enDetails').open = !!d.english;
     $('offset').value = d.offset || 0;
     if (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') $('stampMode').value = d.mode;
     awaitingEnd = false;
@@ -1835,6 +1879,11 @@
     $('lyrics').value = $('lyricsBig').value;   // realtime mirror to the sidebar
     clearTimeout(lyricsTimer);
     lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
+  });
+  let enTimer = null;
+  $('lyricsEn').addEventListener('input', () => {
+    clearTimeout(enTimer);
+    enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
   });
 
   // ---------- ⋮ menu (export & settings) ----------
