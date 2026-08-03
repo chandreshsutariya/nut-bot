@@ -256,11 +256,14 @@
     width: 94vw; max-width: 1100px; height: 90vh;
     display: flex; flex-direction: column;
   }
-  #lyricsBig {
+  #bigCols { flex: 1; min-height: 0; display: flex; gap: 12px; margin-bottom: 12px; }
+  .bigcol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bigcol .hint { margin-bottom: 5px; }
+  #lyricsBig, #lyricsEnBig {
     flex: 1; min-height: 0; resize: none;
     font-size: 19px; line-height: 1.9; padding: 14px;
-    margin-bottom: 12px;
   }
+  @media (max-width: 760px) { #bigCols { flex-direction: column; } }
 
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
   #previewText {
@@ -377,6 +380,7 @@
     <details id="enDetails" style="margin-top:10px;">
       <summary class="hint" style="cursor:pointer;">🌐 English lyrics (optional)</summary>
       <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
+      <button id="lyricsEnFullBtn" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
       <div class="hint">Shown under the matching Gujarati line in the line-by-line SRT and the
         full preview. Leave a line blank to skip it. Stamps (and AI auto-stamping) always
         come from the Gujarati lyrics.</div>
@@ -584,7 +588,16 @@
       <b>📝 Lyrics — one subtitle line per text line</b>
       <button id="lyricsFullClose">✖</button>
     </div>
-    <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
+    <div id="bigCols">
+      <div class="bigcol">
+        <label class="hint">Gujarati — the stamps come from these lines</label>
+        <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
+      </div>
+      <div class="bigcol">
+        <label class="hint">🌐 English (optional) — one line per Gujarati line</label>
+        <textarea id="lyricsEnBig" placeholder="Line 1 pairs with Gujarati line 1…&#10;Leave a line blank to skip it."></textarea>
+      </div>
+    </div>
     <div class="btn-row">
       <button id="lyricsFullLoad" class="primary">Load words</button>
       <button id="lyricsFullDone">Done</button>
@@ -1291,14 +1304,18 @@
   function closeDataBox() { $('dataModal').classList.remove('show'); }
 
   // ---------- fullscreen lyrics editor ----------
-  function openLyricsFull() {
+  function openLyricsFull(focusEn) {
     $('lyricsBig').value = $('lyrics').value;
+    $('lyricsEnBig').value = $('lyricsEn').value;
     $('lyricsModal').classList.add('show');
-    $('lyricsBig').focus();
+    $(focusEn ? 'lyricsEnBig' : 'lyricsBig').focus();
   }
   function closeLyricsFull() {
-    $('lyrics').value = $('lyricsBig').value; // keep the sidebar box in sync
+    $('lyrics').value = $('lyricsBig').value;     // keep the sidebar boxes in sync
+    $('lyricsEn').value = $('lyricsEnBig').value;
+    $('enDetails').open = !!$('lyricsEn').value.trim();
     $('lyricsModal').classList.remove('show');
+    updateEnLines();
     saveLocal();
   }
 
@@ -1885,6 +1902,11 @@
     clearTimeout(enTimer);
     enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
   });
+  $('lyricsEnBig').addEventListener('input', () => {
+    $('lyricsEn').value = $('lyricsEnBig').value;   // realtime mirror
+    clearTimeout(enTimer);
+    enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
+  });
 
   // ---------- ⋮ menu (export & settings) ----------
   $('menuBtn').addEventListener('click', e => {
@@ -2009,7 +2031,8 @@
   $('shortcutsClose').addEventListener('click', closeShortcuts);
   $('autoStampBtn').addEventListener('click', autoStamp);
   initAutoStamp();
-  $('lyricsFullBtn').addEventListener('click', openLyricsFull);
+  $('lyricsFullBtn').addEventListener('click', () => openLyricsFull(false));
+  $('lyricsEnFullBtn').addEventListener('click', () => openLyricsFull(true));
   $('lyricsFullClose').addEventListener('click', closeLyricsFull);
   $('lyricsFullDone').addEventListener('click', closeLyricsFull);
   $('lyricsFullLoad').addEventListener('click', () => { closeLyricsFull(); loadWords(); });
