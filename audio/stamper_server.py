@@ -37,11 +37,19 @@ Authentication (default ON):
     the "admin password:" line; change it anytime with --set-admin-password
   * user/invite/session data lives in stamper_auth.db next to this file
   * --no-auth turns all of it off (trusted-network mode)
+
+HTTPS (no proxy needed — Python serves TLS itself):
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+        -keyout stamper_key.pem -out stamper_cert.pem -subj "/CN=stamper"
+    python3 stamper_server.py --port 8090 --cert stamper_cert.pem --key stamper_key.pem
+Self-signed certs make browsers show a one-time warning; a Let's Encrypt
+cert (certbot) plugs into the same --cert/--key flags without the warning.
 """
 
 import argparse
 import base64
 import json
+import ssl
 import tempfile
 import threading
 import traceback
@@ -330,7 +338,12 @@ def main():
                     help="disable login entirely (trusted-network mode)")
     ap.add_argument("--set-admin-password", metavar="PW",
                     help="set/replace the admin password, then serve normally")
+    ap.add_argument("--cert", help="TLS certificate (PEM) — enables https")
+    ap.add_argument("--key", help="TLS private key (PEM)")
     ARGS = ap.parse_args()
+
+    if bool(ARGS.cert) != bool(ARGS.key):
+        ap.error("--cert and --key must be given together")
 
     if not ARGS.no_auth:
         first_pw = auth.init(ARGS.db)
@@ -346,7 +359,14 @@ def main():
 
     threading.Thread(target=worker, daemon=True).start()
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
-    print(f"stamper server on http://{ARGS.host}:{ARGS.port}  "
+    scheme = "http"
+    if ARGS.cert:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(ARGS.cert, ARGS.key)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+        auth.SECURE_COOKIES = True     # cookies only ever sent over https
+        scheme = "https"
+    print(f"stamper server on {scheme}://{ARGS.host}:{ARGS.port}  "
           f"(model={ARGS.model}, language={ARGS.language}, "
           f"auth={'off' if ARGS.no_auth else 'on — admin panel at /admin'})")
     server.serve_forever()

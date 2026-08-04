@@ -19,6 +19,7 @@ import time
 
 SESSION_TTL = 30 * 24 * 3600          # 30 days
 FAIL_WINDOW, FAIL_MAX = 300, 8        # per-IP: max 8 failed attempts / 5 min
+SECURE_COOKIES = False                # set by the server when TLS is enabled
 
 _conn = None
 _lock = threading.Lock()
@@ -210,10 +211,11 @@ def delete_session(token):
 
 
 def session_cookie(token, clear=False):
+    secure = "; Secure" if SECURE_COOKIES else ""
     if clear:
-        return "stamper_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+        return f"stamper_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}"
     return (f"stamper_session={token}; Path=/; HttpOnly; SameSite=Lax; "
-            f"Max-Age={SESSION_TTL}")
+            f"Max-Age={SESSION_TTL}{secure}")
 
 
 def token_from_headers(headers):
