@@ -1959,6 +1959,11 @@
     if (p.classList.contains('open') && !p.contains(e.target) && e.target !== $('menuBtn'))
       p.classList.remove('open');
   });
+  // picking an action closes the menu; fiddling with the settings inputs
+  // (offset, sliders, checkboxes) keeps it open
+  $('menuPanel').addEventListener('click', e => {
+    if (e.target.closest('button, .filelabel')) $('menuPanel').classList.remove('open');
+  });
 
   // ---------- drag & drop (anywhere on the page) ----------
   const AUDIO_EXT = /\.(mp3|wav|m4a|ogg|aac|flac|opus|wma)$/;
