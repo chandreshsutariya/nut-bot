@@ -343,6 +343,7 @@
     <button id="menuBtn" title="Export & settings">⋮</button>
     <div id="menuPanel">
       <button id="helpBtn" style="width:100%;margin-bottom:12px;">❓ Help — how to use</button>
+      <button id="logoutBtn" style="width:100%;margin-bottom:12px;display:none;">🚪 Logout</button>
       <h2>Export</h2>
       <div class="btn-col">
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
@@ -1351,6 +1352,10 @@
     if (!location.protocol.startsWith('http')) return; // needs the server
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
       if (d && d.ok) $('autoSection').style.display = '';
+      if (d && d.user) {              // served with a login session
+        $('logoutBtn').style.display = '';
+        $('logoutBtn').textContent = '🚪 Logout — ' + d.user;
+      }
     }).catch(() => {});
   }
 
@@ -1945,6 +1950,10 @@
     $('helpModal').classList.add('show');
   });
   $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('show'));
+  $('logoutBtn').addEventListener('click', () => {
+    fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: '{}' }).finally(() => location.href = '/login');
+  });
   document.addEventListener('click', e => {
     const p = $('menuPanel');
     if (p.classList.contains('open') && !p.contains(e.target) && e.target !== $('menuBtn'))

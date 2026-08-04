@@ -19,14 +19,24 @@ Run:
     python3 stamper_server.py --model medium --language gu
 
 API (used by stamper.html; same-origin only):
-    GET  /                → stamper.html
-    GET  /api/health      → {ok, model, language}
+    GET  /                → stamper.html (302 to /login when not signed in)
+    GET  /login, /admin   → auth pages
+    GET  /api/health      → {ok, model, language, user}
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
     GET  /api/job/<id>    → {status, progress, result?, error?}
+    POST /api/login|signup|logout, /api/admin/*  → auth (stamper_auth.py)
 
 Jobs run one at a time (alignment is CPU-heavy); the whisper model stays
-loaded between jobs. No authentication — run it on a trusted network.
+loaded between jobs.
+
+Authentication (default ON):
+  * signup needs a one-time invite code created in the admin panel (/admin);
+    a code expires the moment one account is created with it
+  * the admin password is generated and printed on the FIRST run — look for
+    the "admin password:" line; change it anytime with --set-admin-password
+  * user/invite/session data lives in stamper_auth.db next to this file
+  * --no-auth turns all of it off (trusted-network mode)
 """
 
 import argparse
@@ -40,6 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import align_lyrics as al
+import stamper_auth as auth
 
 ROOT = Path(__file__).resolve().parent
 MAX_BODY = 300 * 1024 * 1024  # generous cap for base64 audio uploads
@@ -105,26 +116,91 @@ def worker():
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _json(self, code, obj):
+    def _json(self, code, obj, cookie=None):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
+    def _html(self, text):
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _redirect(self, where):
+        self.send_response(302)
+        self.send_header("Location", where)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # session of the calling browser; --no-auth pretends everyone is logged in
+    def _session(self):
+        if ARGS.no_auth:
+            return {"username": "", "role": "user"}
+        return auth.get_session(auth.token_from_headers(self.headers))
+
+    def _require_admin(self):
+        s = self._session()
+        if not ARGS.no_auth and s and s["role"] == "admin":
+            return True
+        self._json(401, {"error": "admin login required"})
+        return False
+
+    def _read_json(self, limit=64 * 1024):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not (0 < length <= limit):
+                return None
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception:
+            return None
+
     def do_GET(self):
-        if self.path in ("/", "/index.html", "/stamper.html"):
-            body = (ROOT / "stamper.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-        elif self.path == "/api/health":
-            self._json(200, {"ok": True, "model": ARGS.model, "language": ARGS.language})
-        elif self.path.startswith("/api/job/"):
-            job = JOBS.get(self.path.rsplit("/", 1)[-1])
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html", "/stamper.html"):
+            if not self._session():
+                self._redirect("/login")
+                return
+            self._html((ROOT / "stamper.html").read_text(encoding="utf-8"))
+        elif path == "/login":
+            if self._session():
+                self._redirect("/")
+                return
+            self._html(auth.LOGIN_PAGE)
+        elif path == "/admin":
+            if ARGS.no_auth:
+                self._json(404, {"error": "auth is disabled (--no-auth)"})
+                return
+            self._html(auth.ADMIN_PAGE)
+        elif path == "/api/health":
+            s = self._session()
+            if not s:
+                self._json(401, {"error": "login required"})
+                return
+            self._json(200, {"ok": True, "model": ARGS.model,
+                             "language": ARGS.language, "user": s["username"]})
+        elif path == "/api/admin/me":
+            s = self._session()
+            ok = bool(not ARGS.no_auth and s and s["role"] == "admin")
+            self._json(200 if ok else 401, {"admin": ok})
+        elif path == "/api/admin/invites":
+            if self._require_admin():
+                self._json(200, {"invites": auth.list_invites()})
+        elif path == "/api/admin/users":
+            if self._require_admin():
+                self._json(200, {"users": auth.list_users()})
+        elif path.startswith("/api/job/"):
+            if not self._session():
+                self._json(401, {"error": "login required"})
+                return
+            job = JOBS.get(path.rsplit("/", 1)[-1])
             if not job:
                 self._json(404, {"error": "unknown job"})
                 return
@@ -138,33 +214,102 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path != "/api/align":
-            self._json(404, {"error": "not found"})
+        path = self.path.split("?")[0]
+        ip = self.client_address[0]
+
+        if path == "/api/align":
+            if not self._session():
+                self._json(401, {"error": "login required"})
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > MAX_BODY:
+                self._json(413, {"error": "body missing or too large"})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception:
+                self._json(400, {"error": "invalid JSON"})
+                return
+            if not isinstance(payload.get("audio"), str) or not payload["audio"].startswith("data:"):
+                self._json(400, {"error": "audio must be a data URL"})
+                return
+            if not (payload.get("lyrics") or "").strip():
+                self._json(400, {"error": "lyrics are empty"})
+                return
+            if payload.get("model") and payload["model"] not in ALLOWED_MODELS:
+                self._json(400, {"error": "unknown model"})
+                return
+            job_id = uuid.uuid4().hex[:12]
+            JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…"}
+            with QUEUE_CV:
+                QUEUE.append((job_id, payload))
+                QUEUE_CV.notify()
+            self._json(202, {"job": job_id})
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0 or length > MAX_BODY:
-            self._json(413, {"error": "body missing or too large"})
+
+        # ---- auth endpoints (small JSON bodies) ----
+        if ARGS.no_auth:
+            self._json(404, {"error": "auth is disabled (--no-auth)"})
             return
-        try:
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        except Exception:
+        payload = self._read_json()
+        if payload is None:
             self._json(400, {"error": "invalid JSON"})
             return
-        if not isinstance(payload.get("audio"), str) or not payload["audio"].startswith("data:"):
-            self._json(400, {"error": "audio must be a data URL"})
-            return
-        if not (payload.get("lyrics") or "").strip():
-            self._json(400, {"error": "lyrics are empty"})
-            return
-        if payload.get("model") and payload["model"] not in ALLOWED_MODELS:
-            self._json(400, {"error": "unknown model"})
-            return
-        job_id = uuid.uuid4().hex[:12]
-        JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…"}
-        with QUEUE_CV:
-            QUEUE.append((job_id, payload))
-            QUEUE_CV.notify()
-        self._json(202, {"job": job_id})
+
+        if path == "/api/login":
+            if auth.throttled(ip):
+                self._json(429, {"error": "too many attempts — wait a few minutes"})
+                return
+            user = auth.verify_user(payload.get("username"), payload.get("password"))
+            if not user:
+                auth.record_failure(ip)
+                self._json(401, {"error": "wrong username or password"})
+                return
+            tok = auth.new_session(user, "user")
+            self._json(200, {"ok": True, "user": user}, cookie=auth.session_cookie(tok))
+        elif path == "/api/signup":
+            if auth.throttled(ip):
+                self._json(429, {"error": "too many attempts — wait a few minutes"})
+                return
+            err = auth.create_user(payload.get("username"), payload.get("password"),
+                                   payload.get("invite"))
+            if err:
+                auth.record_failure(ip)
+                self._json(400, {"error": err})
+                return
+            user = (payload.get("username") or "").strip()
+            tok = auth.new_session(user, "user")
+            self._json(200, {"ok": True, "user": user}, cookie=auth.session_cookie(tok))
+        elif path == "/api/logout":
+            tok = auth.token_from_headers(self.headers)
+            if tok:
+                auth.delete_session(tok)
+            self._json(200, {"ok": True}, cookie=auth.session_cookie(None, clear=True))
+        elif path == "/api/admin/login":
+            if auth.throttled(ip):
+                self._json(429, {"error": "too many attempts — wait a few minutes"})
+                return
+            if not auth.check_admin_password(payload.get("password")):
+                auth.record_failure(ip)
+                self._json(401, {"error": "wrong admin password"})
+                return
+            tok = auth.new_session("admin", "admin")
+            self._json(200, {"ok": True}, cookie=auth.session_cookie(tok))
+        elif path == "/api/admin/invite":
+            if self._require_admin():
+                self._json(200, {"code": auth.new_invite()})
+        elif path == "/api/admin/revoke":
+            if self._require_admin():
+                ok = auth.revoke_invite((payload.get("code") or "").strip().upper())
+                self._json(200 if ok else 400,
+                           {"ok": True} if ok else {"error": "code not found or already used"})
+        elif path == "/api/admin/deluser":
+            if self._require_admin():
+                ok = auth.delete_user((payload.get("username") or "").strip())
+                self._json(200 if ok else 404,
+                           {"ok": True} if ok else {"error": "no such user"})
+        else:
+            self._json(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):  # quieter logs, no per-poll spam
         if "/api/job/" not in (args[0] if args else ""):
@@ -179,12 +324,31 @@ def main():
     ap.add_argument("--model", default="medium", choices=sorted(ALLOWED_MODELS),
                     help="whisper model used for auto-stamping (default: medium)")
     ap.add_argument("--language", default="gu", help="default language code (default: gu)")
+    ap.add_argument("--db", default=str(ROOT / "stamper_auth.db"),
+                    help="SQLite file for users/invites/sessions")
+    ap.add_argument("--no-auth", action="store_true",
+                    help="disable login entirely (trusted-network mode)")
+    ap.add_argument("--set-admin-password", metavar="PW",
+                    help="set/replace the admin password, then serve normally")
     ARGS = ap.parse_args()
+
+    if not ARGS.no_auth:
+        first_pw = auth.init(ARGS.db)
+        if ARGS.set_admin_password:
+            auth.set_admin_password(ARGS.set_admin_password)
+            print("admin password updated")
+        elif first_pw:
+            print("=" * 56)
+            print(f"  admin password: {first_pw}")
+            print("  (write it down — it is stored only as a hash;")
+            print("   change it with --set-admin-password NEW)")
+            print("=" * 56)
 
     threading.Thread(target=worker, daemon=True).start()
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     print(f"stamper server on http://{ARGS.host}:{ARGS.port}  "
-          f"(model={ARGS.model}, language={ARGS.language})")
+          f"(model={ARGS.model}, language={ARGS.language}, "
+          f"auth={'off' if ARGS.no_auth else 'on — admin panel at /admin'})")
     server.serve_forever()
 
 
