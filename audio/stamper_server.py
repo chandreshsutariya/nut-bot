@@ -50,6 +50,7 @@ import argparse
 import base64
 import json
 import ssl
+import sys
 import tempfile
 import threading
 import traceback
@@ -344,6 +345,23 @@ def main():
 
     if bool(ARGS.cert) != bool(ARGS.key):
         ap.error("--cert and --key must be given together")
+
+    # resolve TLS files relative to this script too (pm2 often runs from
+    # elsewhere), and fail with a clear message instead of a restart loop
+    def tls_file(p):
+        for cand in (Path(p), ROOT / p):
+            if cand.is_file():
+                return str(cand)
+        sys.exit(
+            f"TLS file not found: {p}\n"
+            f"(looked in the working directory and {ROOT})\n"
+            "Generate a self-signed pair with:\n"
+            f"  cd {ROOT}\n"
+            "  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \\\n"
+            "      -keyout stamper_key.pem -out stamper_cert.pem -subj \"/CN=stamper\""
+        )
+    if ARGS.cert:
+        ARGS.cert, ARGS.key = tls_file(ARGS.cert), tls_file(ARGS.key)
 
     if not ARGS.no_auth:
         first_pw = auth.init(ARGS.db)
