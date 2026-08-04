@@ -334,7 +334,10 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
     <div class="err" id="aerr"></div>
   </form>
   <div id="panel" style="display:none;">
-    <button class="primary" id="newInvite" style="width:auto;">➕ New one-time invite code</button>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <button class="primary" id="newInvite" style="width:auto; margin-top:0;">➕ New one-time invite code</button>
+      <button class="small" id="adminLogout">🚪 Logout</button>
+    </div>
     <div class="bigcode" id="freshCode" style="display:none;" title="Click to copy"></div>
     <h2>Invite codes</h2>
     <table><thead><tr><th>Code</th><th>Status</th><th></th></tr></thead>
@@ -396,6 +399,12 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
   };
   $('freshCode').onclick = () => {
     navigator.clipboard && navigator.clipboard.writeText($('freshCode').textContent);
+  };
+  $('adminLogout').onclick = async () => {
+    await j('/api/logout', {});
+    $('apw').value = '';
+    $('freshCode').style.display = 'none';
+    show(false);
   };
   document.addEventListener('click', async e => {
     const rv = e.target.dataset && e.target.dataset.revoke;
