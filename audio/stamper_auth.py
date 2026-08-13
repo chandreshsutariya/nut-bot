@@ -271,9 +271,9 @@ _STYLE = """
 
 LOGIN_PAGE = ("""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Word Stamper — Login</title>""" + _STYLE + """</head><body>
+<title>dedeman-AI-panel — Login</title>""" + _STYLE + """</head><body>
 <div class="card">
-  <h1>🎙️ Word Stamper</h1>
+  <h1>🎙️ dedeman-AI-panel</h1>
   <div class="tabs">
     <button id="tabLogin" class="on">Login</button>
     <button id="tabSignup">Sign up</button>
@@ -324,9 +324,9 @@ LOGIN_PAGE = ("""<!DOCTYPE html>
 
 ADMIN_PAGE = ("""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Word Stamper — Admin</title>""" + _STYLE + """</head><body>
+<title>dedeman-AI-panel — Admin</title>""" + _STYLE + """</head><body>
 <div class="card wide">
-  <h1>🛡️ Word Stamper — Admin</h1>
+  <h1>🛡️ dedeman-AI-panel — Admin</h1>
   <form id="loginBox" style="max-width:380px;">
     <label>Admin password</label>
     <input id="apw" type="password" autocomplete="current-password">
