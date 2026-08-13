@@ -362,9 +362,9 @@
         <button id="resetBtn" class="danger">♻ Reset project</button>
       </div>
       <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
-      <h2 style="margin-top:14px;">Timing offset</h2>
-      <input type="number" id="offset" step="0.1" value="0">
-      <div class="hint">Timing offset in seconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
+      <h2 style="margin-top:14px;">Timing offset (ms)</h2>
+      <input type="number" id="offset" step="10" value="0">
+      <div class="hint">Timing offset in milliseconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
       <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
         <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
       </label>
@@ -680,7 +680,8 @@
            String(s).padStart(2, '0') + ',' + String(ms).padStart(3, '0');
   }
 
-  function offsetVal() { return parseFloat($('offset').value) || 0; }
+  // the input is in milliseconds; everything else works in seconds
+  function offsetVal() { return (parseFloat($('offset').value) || 0) / 1000; }
 
   function lineMode() { return $('stampMode').value !== 'word'; }
 
@@ -1737,7 +1738,7 @@
     $('lyrics').value = d.lyrics || '';
     $('lyricsEn').value = d.english || '';
     $('enDetails').open = !!d.english;
-    $('offset').value = d.offset || 0;
+    $('offset').value = Math.round((d.offset || 0) * 1000);
     if (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') $('stampMode').value = d.mode;
     awaitingEnd = false;
     refreshStampBtn();
