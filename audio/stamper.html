@@ -362,12 +362,6 @@
         <button id="resetBtn" class="danger">♻ Reset project</button>
       </div>
       <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
-      <h2 style="margin-top:14px;">Timing offset (ms)</h2>
-      <input type="number" id="offset" step="10" value="0">
-      <div class="hint">Timing offset in milliseconds, applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
-      <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
-        <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
-      </label>
       <h2 style="margin-top:14px;">Word display size</h2>
       <input type="range" id="sizeSlider" min="16" max="64" value="28">
       <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
@@ -412,6 +406,15 @@
       <button id="previewBtn">📺 Full preview</button>
       <button id="shortcutsBtn">⌨ Keyboard shortcuts (?)</button>
     </div>
+  </section>
+
+  <section>
+    <h2>Timing offset (ms)</h2>
+    <input type="number" id="offset" step="10" value="0">
+    <div class="hint">Applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
+    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
+      <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
+    </label>
   </section>
 
   <section>
@@ -581,7 +584,7 @@
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
       <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
-      <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (⋮ menu) if everything is slightly early or late.</p>
+      <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
       <p style="margin-top:10px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
     </div>
@@ -1961,7 +1964,7 @@
       p.classList.remove('open');
   });
   // picking an action closes the menu; fiddling with the settings inputs
-  // (offset, sliders, checkboxes) keeps it open
+  // (sliders, checkboxes) keeps it open
   $('menuPanel').addEventListener('click', e => {
     if (e.target.closest('button, .filelabel')) $('menuPanel').classList.remove('open');
   });
