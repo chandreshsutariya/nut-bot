@@ -1850,11 +1850,17 @@
   const vidCanvas = $('videoCanvas'), vidCtx = vidCanvas.getContext('2d');
   const VID_FONT = '"Noto Sans Gujarati", "Mukta Vaani", system-ui, -apple-system, "Segoe UI", sans-serif';
   let vidLoopOn = false, vidRecording = false, vidRecorder = null, vidCancelled = false, vidChunks = [];
+  // encoder fallback: some browsers advertise MP4 recording but its encoder
+  // then fails to initialize — remember failures and retry with the next format
+  const VID_MIMES = ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4',
+                     'video/webm;codecs=vp9,opus', 'video/webm'];
+  let vidBadMimes = {}, vidRetryPending = false;
   let vidBgMedia = null, vidWmImg = null, vidAudioDest = null;
   // rolling two-line state: the focus line sits in the main slot (dim before
   // its stamp, bright while sung); when the focus moves on, the finished line
   // rolls up and away while the next one glides up into its place
   let vidFocus = -1, vidPrevFocus = -1, vidTransT = -1, vidLit = false, vidLitT = -1;
+  let vidPitch = 0;              // smoothed distance between stacked lines
   let vidNextCustomOn = false;   // second line uses its own size + position
 
   function setVidNextCustom(on) {
@@ -1924,13 +1930,13 @@
 
   // draw one lyric line (wrapped) + its English transliteration underneath.
   // activeWord highlights that word; isCurrent lights the whole line in line mode
-  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent, sizeMul) {
+  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride) {
     const gw = [];
     for (let i = 0; i < words.length; i++)
       if (words[i].line === ln) gw.push({ text: words[i].text, i });
     if (!gw.length) return null;
     const fontPx = Math.round(c.width / 1080 * (+$('vidTextSize').value || 100) * (sizeMul || 1));
-    const aCol = $('vidActiveColor').value, bCol = $('vidBaseColor').value;
+    const aCol = $('vidActiveColor').value, bCol = baseColOverride || $('vidBaseColor').value;
     const glow = Math.round(c.width / 1080 * (+$('vidGlow').value || 0));
     const boxStyle = $('vidStyle').value === 'box';
     const lineLit = isCurrent && lineMode();
@@ -1960,6 +1966,7 @@
     else if (pos === 'custom') top = c.height * ((+$('vidPosY').value || 50) / 100) - total / 2;
     else top = (c.height - total) / 2;
     top += dy;
+    const top0 = top;
     ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
     const spaceW = ctx.measureText(' ').width;
     for (const row of rows) {
@@ -2018,7 +2025,7 @@
       }
     }
     ctx.restore();
-    return { bottom: top, fontPx };
+    return { top: top0, bottom: top, fontPx };
   }
 
   function drawVidCover(ctx, media, w, h) {
@@ -2104,25 +2111,49 @@
     }
     if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha, -rise * 0.5 * (1 - titleAlpha));
     const lyr = 1 - titleAlpha;                               // the lyrics fade in underneath
-    // the finished line rolls up and away
-    if (roll < 1 && vidPrevFocus >= 0 && vidPrevFocus !== vidFocus)
-      drawVidLine(c, ctx, vidPrevFocus, -1, (1 - roll) * lyr, -rise * roll, false, 1);
     if (vidFocus >= 0 && lyr > 0) {
-      const active = st.line === vidFocus;
-      // the focus line glides up into the main slot, growing and brightening;
-      // before its stamp it waits there dim, then lights up as it's sung
-      const info = drawVidLine(c, ctx, vidFocus, active ? st.word : -1,
-        bright * (0.5 + 0.5 * roll) * lyr, rise * (1 - roll), active, 0.7 + 0.3 * roll);
-      if (info && $('vidNextLine').checked) {
+      // teleprompter scroll: the lines sit in a vertical stack one slot apart
+      // and the whole stack glides up as the focus advances — the finished
+      // line slides out of the top while the next one rises toward the middle
+      const from = vidPrevFocus >= 0 ? vidPrevFocus : vidFocus;
+      const scrollPos = from + (vidFocus - from) * roll;
+      const S = vidPitch || baseFontPx * 2.6;
+      const nextInStack = $('vidNextLine').checked && !vidNextCustomOn;
+      const cand = [];
+      for (let ln = Math.max(0, Math.floor(scrollPos - 1.3));
+           ln <= Math.min(lineCount - 1, Math.ceil(scrollPos + 1.3)); ln++)
+        if (lineFirstIdx(ln) >= 0) cand.push(ln);
+      cand.sort((a, b) => Math.abs(b - scrollPos) - Math.abs(a - scrollPos));  // center drawn last, on top
+      let focusInfo = null;
+      for (const ln of cand) {
+        const d = ln - scrollPos;
+        const f = Math.max(0, 1 - Math.min(1, Math.abs(d)));  // 1 at the center slot → 0 one slot away
+        const active = ln === st.line;
+        let a;
+        if (active) a = bright * (0.6 + 0.4 * f);             // being sung
+        else if (ln === vidFocus) a = 0.55 * (0.6 + 0.4 * f); // waiting for its stamp
+        else a = Math.max(0.7 * f, (nextInStack && d > 0.3) ? 0.32 : 0);
+        if (a <= 0.01) continue;
+        const other = ln !== vidFocus && !active;
+        const info = drawVidLine(c, ctx, ln, active ? st.word : -1, a * lyr, d * S,
+          active, 0.6 + 0.4 * f, other ? $('vidNextColor').value : null);
+        if (info && ln === vidFocus) focusInfo = info;
+      }
+      // ease the slot pitch toward the focus line's real height, so wrapped
+      // lines and English rows never collide with their neighbours
+      if (focusInfo) {
+        const target = (focusInfo.bottom - focusInfo.top) + baseFontPx * 0.9;
+        vidPitch = vidPitch ? vidPitch + (target - vidPitch) * 0.2 : target;
+      }
+      // custom second line: its own size + position, outside the scroll stack
+      if ($('vidNextLine').checked && vidNextCustomOn) {
         let nl = -1;
         for (let l = vidFocus + 1; l < lineCount; l++)
           if (lineFirstIdx(l) >= 0) { nl = l; break; }
         if (nl >= 0) {
           const txt = words.filter(w => w.line === nl).map(w => w.text).join(' ');
           ctx.save();
-          // custom mode: its own size (% of the main text) and an absolute
-          // vertical position; otherwise half size, tucked under the main line
-          let px = Math.round(baseFontPx * (vidNextCustomOn ? (+$('vidNextSize').value || 50) / 100 : 0.5));
+          let px = Math.round(baseFontPx * ((+$('vidNextSize').value || 50) / 100));
           ctx.font = '600 ' + px + 'px ' + VID_FONT;
           const tw = ctx.measureText(txt).width, maxW = c.width * 0.9;
           if (tw > maxW) {
@@ -2131,11 +2162,8 @@
           }
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          // the upcoming line eases in as the roll completes
           ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * roll * lyr);
-          const ny = vidNextCustomOn ? c.height * ((+$('vidNextPos').value || 75) / 100)
-                                     : info.bottom + px;
-          ctx.fillText(txt, c.width / 2, ny);
+          ctx.fillText(txt, c.width / 2, c.height * ((+$('vidNextPos').value || 75) / 100));
           ctx.restore();
         }
       }
@@ -2208,6 +2236,7 @@
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
     vidLit = false;
+    vidPitch = 0;
     if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
     $('videoModal').classList.add('show');
     if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
@@ -2252,8 +2281,8 @@
     if (at) stream.addTrack(at);
     else toast('Could not capture the audio — the video will be silent', true);
     let mime = '';
-    for (const cand of ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4',
-                        'video/webm;codecs=vp9,opus', 'video/webm']) {
+    for (const cand of VID_MIMES) {
+      if (vidBadMimes[cand]) continue;
       if (MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
     }
     try {
@@ -2264,6 +2293,12 @@
     vidCancelled = false;
     vidRecorder.addEventListener('dataavailable', e => { if (e.data && e.data.size) vidChunks.push(e.data); });
     vidRecorder.addEventListener('stop', onVidRecorderStop);
+    vidRecorder.addEventListener('error', () => {
+      if (!vidRecording) return;
+      vidBadMimes[mime] = true;
+      vidRetryPending = VID_MIMES.some(c => !vidBadMimes[c] && MediaRecorder.isTypeSupported(c));
+      stopVidRecord(true);          // discard this attempt; onstop runs the retry
+    });
     vidRecording = true;
     $('vidFormat').disabled = true;         // resizing the canvas would break the stream
     $('vidResult').style.display = 'none';
@@ -2279,6 +2314,7 @@
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
     vidLit = false;
+    vidPitch = 0;
     player.addEventListener('ended', vidOnEnded);
     vidRecorder.start(500);
     setTimeout(() => player.play(), 120);
@@ -2303,6 +2339,12 @@
 
   function onVidRecorderStop() {
     vidRecorder = null;
+    if (vidRetryPending) {
+      vidRetryPending = false;
+      toast('That video format failed — retrying with another…', true);
+      startVidRecord();
+      return;
+    }
     if (vidCancelled) { toast('Recording cancelled', true); return; }
     if (!vidChunks.length) { toast('Recording produced no data', true); return; }
     const type = vidChunks[0].type || 'video/webm';
