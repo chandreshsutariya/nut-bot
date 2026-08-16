@@ -287,6 +287,32 @@
   }
   #previewPlay { position: absolute; bottom: 30px; }
 
+  /* ---- 🎬 video export ---- */
+  #videoBox { max-width: 960px; width: 94vw; max-height: 94vh; display: flex; flex-direction: column; }
+  #vidCols { display: flex; gap: 14px; flex: 1; min-height: 0; }
+  #vidPreviewCol { flex: 1.25; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+  #videoCanvas {
+    max-width: 100%; flex: 1; min-height: 0; object-fit: contain;
+    background: #000; border: 1px solid var(--border); border-radius: 10px;
+  }
+  #vidSettingsCol { flex: 1; min-width: 240px; overflow-y: auto; padding-right: 4px; }
+  #vidSettingsCol h2 { margin-top: 12px; }
+  .vid-colors { display: flex; gap: 8px; }
+  .vid-colors > div { flex: 1; min-width: 0; }
+  .vid-colors input[type="color"] {
+    width: 100%; height: 30px; padding: 0; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--panel2); cursor: pointer;
+  }
+  #vidProgressRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  #vidProgressBar { flex: 1; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  #vidProgressFill { height: 100%; width: 0; background: var(--accent); }
+  @media (max-width: 760px) {
+    #videoBox { overflow-y: auto; }
+    #vidCols { flex-direction: column; }
+    #videoCanvas { flex: none; max-height: 38vh; }
+    #vidSettingsCol { overflow: visible; }
+  }
+
   .word {
     position: relative;
     font-size: var(--word-size);
@@ -403,7 +429,10 @@
         <button id="spdReset" title="Shortcut: 0">⚡ 1.0×</button>
         <button id="spdUp" title="Shortcut: =">➕ 0.1×</button>
       </div>
-      <button id="previewBtn">📺 Full preview</button>
+      <div class="btn-row">
+        <button id="previewBtn">📺 Full preview</button>
+        <button id="videoBtn">🎬 Export video</button>
+      </div>
       <button id="shortcutsBtn">⌨ Keyboard shortcuts (?)</button>
     </div>
   </section>
@@ -486,6 +515,89 @@
   <div id="previewText">🎵</div>
   <div id="previewTextEn"></div>
   <button id="previewPlay" class="primary">▶ Play / Pause</button>
+</div>
+
+<div class="overlay" id="videoModal">
+  <div class="modal" id="videoBox">
+    <div class="modal-head">
+      <b>🎬 Export video</b>
+      <button id="videoClose">✖</button>
+    </div>
+    <div id="vidCols">
+      <div id="vidPreviewCol">
+        <canvas id="videoCanvas" width="1080" height="1920"></canvas>
+        <div class="btn-row" style="margin-top:8px;width:100%;">
+          <button id="vidPlayBtn">▶ Play / Pause</button>
+          <button id="vidRestartBtn">⟲ Restart</button>
+        </div>
+      </div>
+      <div id="vidSettingsCol">
+        <h2 style="margin-top:0;">Format</h2>
+        <select id="vidFormat" style="width:100%;">
+          <option value="vertical" selected>📱 Vertical — 1080 × 1920 (reels / shorts)</option>
+          <option value="horizontal">🖥 Landscape — 1920 × 1080</option>
+        </select>
+        <h2>Background</h2>
+        <select id="vidBg" style="width:100%;margin-bottom:6px;">
+          <option value="black" selected>⬛ Black</option>
+          <option value="green">🟩 Green screen (for video editors)</option>
+        </select>
+        <div class="btn-row">
+          <label class="filelabel" for="vidBgFile" style="flex:1;">🖼 Image / video…</label>
+          <button id="vidBgRemove" style="display:none;">✖</button>
+        </div>
+        <input type="file" id="vidBgFile" accept="image/*,video/*">
+        <h2>Text</h2>
+        <div class="vid-colors">
+          <div><label class="hint">Active</label><input type="color" id="vidActiveColor" value="#34d399"></div>
+          <div><label class="hint">Normal</label><input type="color" id="vidBaseColor" value="#ffffff"></div>
+          <div><label class="hint">Next line</label><input type="color" id="vidNextColor" value="#9aa7bd"></div>
+        </div>
+        <label class="hint" style="margin-top:6px;">Text size</label>
+        <input type="range" id="vidTextSize" min="40" max="220" value="100">
+        <label class="hint">Glow</label>
+        <input type="range" id="vidGlow" min="0" max="40" value="14">
+        <select id="vidStyle" style="width:100%;margin-top:6px;">
+          <option value="box" selected>🔲 Highlight: filled box</option>
+          <option value="text">✨ Highlight: colored text</option>
+        </select>
+        <select id="vidPos" style="width:100%;margin-top:6px;">
+          <option value="center" selected>📍 Position: center</option>
+          <option value="bottom">📍 Position: bottom</option>
+          <option value="top">📍 Position: top</option>
+          <option value="custom">🎚 Position: custom</option>
+        </select>
+        <input type="range" id="vidPosY" min="5" max="95" value="50" style="display:none;">
+        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:6px;">
+          <input type="checkbox" id="vidNextLine" checked> Show the next line (dim)
+        </label>
+        <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
+          <input type="checkbox" id="vidEnglish" checked> Include the English lyrics
+        </label>
+        <h2>Watermark</h2>
+        <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
+        <div class="btn-row" style="margin-top:6px;">
+          <label class="filelabel" for="vidWmFile" style="flex:1;">🏷 Logo (PNG)…</label>
+          <button id="vidWmRemove" style="display:none;">✖</button>
+        </div>
+        <input type="file" id="vidWmFile" accept="image/*">
+        <label class="hint">Logo size</label>
+        <input type="range" id="vidWmSize" min="5" max="40" value="15">
+
+        <button id="vidRecordBtn" class="primary" style="width:100%;margin-top:12px;padding:11px;">⏺ Record &amp; export video</button>
+        <div id="vidProgressRow" style="display:none;">
+          <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
+          <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
+          <button id="vidCancelBtn" class="danger">✖</button>
+        </div>
+        <div id="vidResult" style="display:none;margin-top:10px;"></div>
+        <div class="hint" style="margin-top:8px;">Recording plays the whole song once in real time (at 1× speed)
+          and captures exactly what this preview shows — timing follows your stamps and the current stamping
+          mode, including the playback timing offset. Keep this tab visible while it records.
+          Saves MP4 where the browser supports recording it, WebM otherwise.</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="editModal">
@@ -575,6 +687,7 @@
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
       <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
       <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
+      <p>5. 🎬 <b>Export video</b> (Playback section) records a karaoke video of the song — colors, background image/video, watermark, vertical or landscape. It plays the song once in real time while recording.</p>
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
@@ -1722,6 +1835,508 @@
     toast('Applied ' + n + ' timings from SRT');
   }
 
+  // ---------- 🎬 video export ----------
+  // draws the karaoke onto a real-resolution canvas and records it with
+  // MediaRecorder while the song plays once in real time
+  const vidCanvas = $('videoCanvas'), vidCtx = vidCanvas.getContext('2d');
+  const VID_FONT = '"Noto Sans Gujarati", "Mukta Vaani", system-ui, -apple-system, "Segoe UI", sans-serif';
+  let vidLoopOn = false, vidRecording = false, vidRecorder = null, vidCancelled = false, vidChunks = [];
+  let vidBgMedia = null, vidWmImg = null, vidAudioDest = null;
+  // crossfade state: the outgoing line fades while the incoming one slides in
+  let vidPrevLine = -1, vidCurLine = -1, vidFade = 0, vidSlide = 0;
+
+  function initVidCanvas() {
+    const horiz = $('vidFormat').value === 'horizontal';
+    const w = horiz ? 1920 : 1080, h = horiz ? 1080 : 1920;
+    if (vidCanvas.width !== w) vidCanvas.width = w;
+    if (vidCanvas.height !== h) vidCanvas.height = h;
+  }
+
+  function hexA(hex, a) {
+    a = Math.max(0, Math.min(1, a));
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex || '')) return 'rgba(255,255,255,' + a + ')';
+    return 'rgba(' + parseInt(hex.slice(1, 3), 16) + ',' + parseInt(hex.slice(3, 5), 16) + ',' +
+           parseInt(hex.slice(5, 7), 16) + ',' + a + ')';
+  }
+
+  function vidRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+    ctx.fill();
+  }
+
+  // same rules as the on-page follower: line modes follow the line ranges
+  // (what the line SRT does), word mode follows the word stamps
+  function vidActiveAt(t) {
+    if (!words.length) return { line: -1, word: -1 };
+    if (lineMode()) {
+      let li = -1, bestS = -1;
+      for (let l = 0; l < lineCount; l++) {
+        const s = lineStartTime(l);
+        if (s !== null && s <= t && s >= bestS) { li = l; bestS = s; }
+      }
+      if (li >= 0) {
+        const e = lineEndTime(li);
+        if (e !== null && t > e) li = -1;   // the gap between lines: show nothing
+      }
+      return { line: li, word: -1 };
+    }
+    let idx = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].start !== null && words[i].start <= t) idx = i;
+      else if (words[i].start !== null && words[i].start > t) break;
+    }
+    return { line: idx >= 0 ? words[idx].line : -1, word: idx };
+  }
+
+  // break tokens into centered rows that fit the canvas width
+  function vidWrap(ctx, tokens, maxW) {
+    const rows = [];
+    let row = [], w = 0;
+    for (const tk of tokens) {
+      const tw = ctx.measureText(tk.text + ' ').width;
+      if (row.length && w + tw > maxW) { rows.push(row); row = []; w = 0; }
+      row.push(tk);
+      w += tw;
+    }
+    if (row.length) rows.push(row);
+    return rows;
+  }
+
+  // draw one lyric line (wrapped) + its English transliteration underneath.
+  // activeWord highlights that word; isCurrent lights the whole line in line mode
+  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent) {
+    const gw = [];
+    for (let i = 0; i < words.length; i++)
+      if (words[i].line === ln) gw.push({ text: words[i].text, i });
+    if (!gw.length) return null;
+    const fontPx = Math.round(c.width / 1080 * (+$('vidTextSize').value || 100));
+    const aCol = $('vidActiveColor').value, bCol = $('vidBaseColor').value;
+    const glow = Math.round(c.width / 1080 * (+$('vidGlow').value || 0));
+    const boxStyle = $('vidStyle').value === 'box';
+    const lineLit = isCurrent && lineMode();
+    const maxW = c.width * 0.9;
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    const rows = vidWrap(ctx, gw, maxW);
+    // the English word k pairs with the Gujarati word k of the same line
+    const k0 = lineFirstIdx(ln);
+    const enPx = Math.round(fontPx * 0.55);
+    let enRows = [];
+    if ($('vidEnglish').checked) {
+      const toks = (enLines()[ln] || '').split(/\s+/).filter(Boolean).map((t, k) => ({ text: t, k }));
+      if (toks.length) {
+        ctx.font = '600 ' + enPx + 'px ' + VID_FONT;
+        enRows = vidWrap(ctx, toks, maxW);
+      }
+    }
+    const rowH = fontPx * 1.5, enRowH = enPx * 1.55, gap = fontPx * 0.25;
+    const total = rows.length * rowH + (enRows.length ? enRows.length * enRowH + gap : 0);
+    const pos = $('vidPos').value;
+    let top;
+    if (pos === 'top') top = c.height * 0.16;
+    else if (pos === 'bottom') top = c.height * 0.84 - total;
+    else if (pos === 'custom') top = c.height * ((+$('vidPosY').value || 50) / 100) - total / 2;
+    else top = (c.height - total) / 2;
+    top += dy;
+    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    const spaceW = ctx.measureText(' ').width;
+    for (const row of rows) {
+      const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
+      let x = (c.width - rw) / 2;
+      const cy = top + rowH / 2;
+      for (const tk of row) {
+        const wW = ctx.measureText(tk.text).width;
+        const lit = lineLit || tk.i === activeWord;
+        if (lit && boxStyle) {
+          ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+          ctx.shadowColor = hexA(aCol, 0.6 * alpha);
+          ctx.shadowBlur = glow;
+          vidRoundRect(ctx, x - fontPx * 0.22, cy - fontPx * 0.62, wW + fontPx * 0.44, fontPx * 1.24, fontPx * 0.16);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = hexA('#ffffff', alpha);
+        } else if (lit) {
+          ctx.fillStyle = hexA(aCol, alpha);
+          ctx.shadowColor = hexA(aCol, 0.7 * alpha);
+          ctx.shadowBlur = glow;
+        } else {
+          ctx.fillStyle = hexA(bCol, alpha);
+          ctx.shadowColor = 'rgba(0,0,0,' + (0.6 * alpha) + ')';
+          ctx.shadowBlur = Math.min(glow, 8);
+        }
+        ctx.fillText(tk.text, x, cy);
+        ctx.shadowBlur = 0;
+        x += ctx.measureText(tk.text + ' ').width;
+      }
+      top += rowH;
+    }
+    if (enRows.length) {
+      top += gap;
+      const enActive = (!lineLit && activeWord >= 0 && k0 >= 0) ? activeWord - k0 : -1;
+      ctx.font = '600 ' + enPx + 'px ' + VID_FONT;
+      const enSpaceW = ctx.measureText(' ').width;
+      for (const row of enRows) {
+        const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - enSpaceW;
+        let x = (c.width - rw) / 2;
+        const cy = top + enRowH / 2;
+        for (const tk of row) {
+          if (tk.k === enActive) {
+            ctx.fillStyle = hexA(aCol, alpha);
+            ctx.shadowColor = hexA(aCol, 0.7 * alpha);
+            ctx.shadowBlur = glow;
+          } else {
+            ctx.fillStyle = hexA(bCol, 0.85 * alpha);
+            ctx.shadowColor = 'rgba(0,0,0,' + (0.5 * alpha) + ')';
+            ctx.shadowBlur = 4;
+          }
+          ctx.fillText(tk.text, x, cy);
+          ctx.shadowBlur = 0;
+          x += ctx.measureText(tk.text + ' ').width;
+        }
+        top += enRowH;
+      }
+    }
+    ctx.restore();
+    return { bottom: top, fontPx };
+  }
+
+  function drawVidCover(ctx, media, w, h) {
+    const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
+    if (!mw || !mh) return false;
+    const s = Math.max(w / mw, h / mh);
+    ctx.drawImage(media, (w - mw * s) / 2, (h - mh * s) / 2, mw * s, mh * s);
+    return true;
+  }
+
+  function drawVidFrame(c, ctx, st) {
+    let bgDone = false;
+    if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
+    if (!bgDone) {
+      ctx.fillStyle = $('vidBg').value === 'green' ? '#00FF00' : '#000000';
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
+    if (vidFade > 0 && vidPrevLine >= 0)
+      drawVidLine(c, ctx, vidPrevLine, -1, vidFade, -c.height * 0.03 * (1 - vidFade), false);
+    if (vidCurLine >= 0) {
+      const info = drawVidLine(c, ctx, vidCurLine, st.word, 1 - vidFade, vidSlide, true);
+      if (info && $('vidNextLine').checked) {
+        let nl = -1;
+        for (let l = vidCurLine + 1; l < lineCount; l++)
+          if (lineFirstIdx(l) >= 0) { nl = l; break; }
+        if (nl >= 0) {
+          const txt = words.filter(w => w.line === nl).map(w => w.text).join(' ');
+          ctx.save();
+          let px = Math.round(info.fontPx * 0.5);
+          ctx.font = '600 ' + px + 'px ' + VID_FONT;
+          const tw = ctx.measureText(txt).width, maxW = c.width * 0.9;
+          if (tw > maxW) {
+            px = Math.max(12, Math.floor(px * maxW / tw));
+            ctx.font = '600 ' + px + 'px ' + VID_FONT;
+          }
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * (1 - vidFade));
+          ctx.fillText(txt, c.width / 2, info.bottom + px);
+          ctx.restore();
+        }
+      }
+    }
+    // watermark: logo bottom-right, text underneath it
+    const wmText = $('vidWmText').value.trim();
+    const pad = c.width * 0.03;
+    if (vidWmImg && vidWmImg.complete && vidWmImg.naturalWidth) {
+      const w = c.width * ((+$('vidWmSize').value || 15) / 100);
+      const h = vidWmImg.naturalHeight * (w / vidWmImg.naturalWidth);
+      let y = c.height - h - pad;
+      if (wmText) y -= c.height * 0.035;
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(vidWmImg, c.width - w - pad, y, w, h);
+      ctx.restore();
+    }
+    if (wmText) {
+      ctx.save();
+      const px = Math.max(16, Math.round(c.height * 0.022));
+      ctx.font = '600 ' + px + 'px ' + VID_FONT;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 5;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(wmText, c.width - pad, c.height - pad);
+      ctx.restore();
+    }
+  }
+
+  // runs only while the modal is open (or recording) — not on every app frame
+  function vidLoop() {
+    if (!vidLoopOn) return;
+    initVidCanvas();
+    const st = vidActiveAt(player.currentTime - offsetVal());
+    if (st.line !== vidCurLine) {
+      vidPrevLine = vidCurLine;
+      vidCurLine = st.line;
+      vidFade = vidPrevLine >= 0 ? 1 : 0;
+      vidSlide = vidCanvas.height * 0.04;
+    }
+    vidSlide += (0 - vidSlide) * 0.12;
+    vidFade = Math.max(0, vidFade - 0.06);
+    drawVidFrame(vidCanvas, vidCtx, st);
+    if (vidRecording && isFinite(player.duration) && player.duration > 0) {
+      const pct = Math.min(100, player.currentTime / player.duration * 100);
+      $('vidProgressFill').style.width = pct + '%';
+      $('vidStatus').textContent = Math.floor(pct) + '% • ' +
+        Math.ceil(Math.max(0, player.duration - player.currentTime)) + 's left';
+    }
+    requestAnimationFrame(vidLoop);
+  }
+
+  function openVideoModal() {
+    if (!words.length) { toast('Load lyrics first', true); return; }
+    $('vidEnglishRow').style.display = enLines().some(l => l) ? 'flex' : 'none';
+    $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+    initVidCanvas();
+    vidPrevLine = vidCurLine = -1;
+    vidFade = 0;
+    vidSlide = 0;
+    if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
+    $('videoModal').classList.add('show');
+    if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
+  }
+
+  function closeVideoModal() {
+    if (vidRecording) stopVidRecord(true);
+    vidLoopOn = false;
+    if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
+    $('videoModal').classList.remove('show');
+  }
+
+  // audio track for the recording: captureStream where available, else a
+  // WebAudio tap (Safari) — created once and reused, since a media element
+  // can only ever have one source node
+  function vidAudioTrack() {
+    try {
+      const s = player.captureStream ? player.captureStream()
+              : player.mozCaptureStream ? player.mozCaptureStream() : null;
+      if (s && s.getAudioTracks().length) return s.getAudioTracks()[0];
+    } catch (e) {}
+    try {
+      if (!vidAudioDest) {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ac.createMediaElementSource(player);
+        vidAudioDest = ac.createMediaStreamDestination();
+        src.connect(ac.destination);
+        src.connect(vidAudioDest);
+      }
+      return vidAudioDest.stream.getAudioTracks()[0] || null;
+    } catch (e) { return null; }
+  }
+
+  function startVidRecord() {
+    if (vidRecording) return;
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
+    if (!window.MediaRecorder) { toast('Video recording is not supported in this browser', true); return; }
+    initVidCanvas();
+    const stream = vidCanvas.captureStream(30);
+    const at = vidAudioTrack();
+    if (at) stream.addTrack(at);
+    else toast('Could not capture the audio — the video will be silent', true);
+    let mime = '';
+    for (const cand of ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4',
+                        'video/webm;codecs=vp9,opus', 'video/webm']) {
+      if (MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
+    }
+    try {
+      vidRecorder = new MediaRecorder(stream,
+        mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 });
+    } catch (err) { toast('Video recording is not supported in this browser', true); return; }
+    vidChunks = [];
+    vidCancelled = false;
+    vidRecorder.addEventListener('dataavailable', e => { if (e.data && e.data.size) vidChunks.push(e.data); });
+    vidRecorder.addEventListener('stop', onVidRecorderStop);
+    vidRecording = true;
+    $('vidFormat').disabled = true;         // resizing the canvas would break the stream
+    $('vidResult').style.display = 'none';
+    $('vidResult').innerHTML = '';
+    $('vidRecordBtn').style.display = 'none';
+    $('vidProgressRow').style.display = 'flex';
+    $('vidProgressFill').style.width = '0';
+    previewEndTime = null;
+    player.pause();
+    player.playbackRate = 1;                // a real-time recording must run at 1×
+    player.currentTime = 0;
+    if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.currentTime = 0; vidBgMedia.play(); } catch (e) {} }
+    vidPrevLine = vidCurLine = -1;
+    vidFade = 0;
+    vidSlide = 0;
+    player.addEventListener('ended', vidOnEnded);
+    vidRecorder.start(500);
+    setTimeout(() => player.play(), 120);
+    toast('Recording — the song plays once from the start');
+  }
+
+  function vidOnEnded() { stopVidRecord(false); }
+
+  function stopVidRecord(cancel) {
+    if (!vidRecording) return;
+    vidRecording = false;
+    vidCancelled = !!cancel;
+    player.removeEventListener('ended', vidOnEnded);
+    player.pause();
+    player.playbackRate = currentSpeed;
+    if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
+    try { vidRecorder.stop(); } catch (e) {}
+    $('vidFormat').disabled = false;
+    $('vidProgressRow').style.display = 'none';
+    $('vidRecordBtn').style.display = '';
+  }
+
+  function onVidRecorderStop() {
+    vidRecorder = null;
+    if (vidCancelled) { toast('Recording cancelled', true); return; }
+    if (!vidChunks.length) { toast('Recording produced no data', true); return; }
+    const type = vidChunks[0].type || 'video/webm';
+    const ext = type.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
+    showVidResult(new Blob(vidChunks, { type }), baseName() + '_karaoke' + ext);
+    vidChunks = [];
+  }
+
+  function showVidResult(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const box = $('vidResult');
+    box.innerHTML = '';
+    const v = document.createElement('video');
+    v.src = url;
+    v.controls = true;
+    v.style.width = '100%';
+    v.style.borderRadius = '8px';
+    box.appendChild(v);
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    row.style.marginTop = '6px';
+    const dl = document.createElement('a');
+    dl.href = url;
+    dl.download = filename;
+    dl.textContent = '⬇ Download';
+    dl.className = 'filelabel';
+    dl.style.flex = '1';
+    row.appendChild(dl);
+    const x = document.createElement('button');
+    x.textContent = '✖ Discard';
+    x.addEventListener('click', () => {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      URL.revokeObjectURL(url);
+    });
+    row.appendChild(x);
+    box.appendChild(row);
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (mobile) {
+      const h = document.createElement('div');
+      h.className = 'hint';
+      h.textContent = 'On phones: use ⬇ Download, or long-press the video to save it.';
+      box.appendChild(h);
+    }
+    box.style.display = 'block';
+    if (!mobile) { dl.click(); toast('Video saved: ' + filename); }
+    else toast('Video ready ✔');
+  }
+
+  // the video settings ride along in the project file / autosave
+  function vidSettings() {
+    return {
+      format: $('vidFormat').value, bg: $('vidBg').value,
+      active: $('vidActiveColor').value, base: $('vidBaseColor').value, next: $('vidNextColor').value,
+      glow: +$('vidGlow').value, style: $('vidStyle').value,
+      pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
+      nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
+      wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value
+    };
+  }
+
+  function applyVidSettings(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v.format) $('vidFormat').value = v.format;
+    if (v.bg) $('vidBg').value = v.bg;
+    if (v.active) $('vidActiveColor').value = v.active;
+    if (v.base) $('vidBaseColor').value = v.base;
+    if (v.next) $('vidNextColor').value = v.next;
+    if (v.glow != null) $('vidGlow').value = v.glow;
+    if (v.style) $('vidStyle').value = v.style;
+    if (v.pos) $('vidPos').value = v.pos;
+    if (v.posY != null) $('vidPosY').value = v.posY;
+    if (v.size != null) $('vidTextSize').value = v.size;
+    if (v.nextLine != null) $('vidNextLine').checked = !!v.nextLine;
+    if (v.english != null) $('vidEnglish').checked = !!v.english;
+    if (v.wmText != null) $('vidWmText').value = v.wmText;
+    if (v.wmSize != null) $('vidWmSize').value = v.wmSize;
+    $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+  }
+
+  $('videoBtn').addEventListener('click', openVideoModal);
+  $('videoClose').addEventListener('click', closeVideoModal);
+  $('vidPlayBtn').addEventListener('click', togglePlay);
+  $('vidRestartBtn').addEventListener('click', () => {
+    player.currentTime = 0;
+    const p = player.play();
+    if (p && p.catch) p.catch(() => {});
+  });
+  $('vidRecordBtn').addEventListener('click', startVidRecord);
+  $('vidCancelBtn').addEventListener('click', () => stopVidRecord(true));
+  ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
+   'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidWmText', 'vidWmSize']
+    .forEach(id => $(id).addEventListener('input', () => {
+      if (id === 'vidFormat') initVidCanvas();
+      if (id === 'vidPos') $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+      saveLocal();
+    }));
+  $('vidBgFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (vidBgMedia && vidBgMedia.src && vidBgMedia.src.startsWith('blob:')) URL.revokeObjectURL(vidBgMedia.src);
+    if (f.type.startsWith('video/')) {
+      const v = document.createElement('video');
+      v.src = URL.createObjectURL(f);
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.play().catch(() => {});
+      vidBgMedia = v;
+    } else if (f.type.startsWith('image/')) {
+      const img = new Image();
+      img.src = URL.createObjectURL(f);
+      vidBgMedia = img;
+    } else { toast('Not an image or video file', true); e.target.value = ''; return; }
+    $('vidBgRemove').style.display = '';
+    toast('Background loaded: ' + f.name);
+    e.target.value = '';
+  });
+  $('vidBgRemove').addEventListener('click', () => {
+    if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
+    if (vidBgMedia && vidBgMedia.src && vidBgMedia.src.startsWith('blob:')) URL.revokeObjectURL(vidBgMedia.src);
+    vidBgMedia = null;
+    $('vidBgRemove').style.display = 'none';
+  });
+  $('vidWmFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { toast('Not an image file', true); e.target.value = ''; return; }
+    if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
+    vidWmImg = new Image();
+    vidWmImg.src = URL.createObjectURL(f);
+    $('vidWmRemove').style.display = '';
+    toast('Logo loaded: ' + f.name);
+    e.target.value = '';
+  });
+  $('vidWmRemove').addEventListener('click', () => {
+    if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
+    vidWmImg = null;
+    $('vidWmRemove').style.display = 'none';
+  });
+
   // ---------- project save/load ----------
   function projectData() {
     return {
@@ -1732,6 +2347,7 @@
       offset: offsetVal(),
       mode: $('stampMode').value,
       ends: lineEnds,
+      video: vidSettings(),
       words: words.map(w => ({ t: w.text, l: w.line, s: w.start }))
     };
   }
@@ -1746,6 +2362,7 @@
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
+    applyVidSettings(d.video);
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
     cursor = words.findIndex(w => w.start === null);
@@ -2251,6 +2868,13 @@
       else if (e.code === 'ArrowDown') { e.preventDefault(); editStep(1); }
       else if (e.code === 'Space') { e.preventDefault(); previewEditLine(); }
       else if (e.code === 'Enter') { e.preventDefault(); saveEditTime(true); }
+      return;
+    }
+    // --- 🎬 video export ---
+    if ($('videoModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); closeVideoModal(); return; }
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); togglePlay(); }
       return;
     }
     // --- fullscreen preview ---
