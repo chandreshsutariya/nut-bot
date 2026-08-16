@@ -571,6 +571,13 @@
         <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:6px;">
           <input type="checkbox" id="vidNextLine" checked> Show the next line (dim)
         </label>
+        <button id="vidNextCustomBtn" style="width:100%;margin-top:6px;">🎚 Custom second line…</button>
+        <div id="vidNextCustom" style="display:none;">
+          <label class="hint">Second line size (% of main text)</label>
+          <input type="range" id="vidNextSize" min="25" max="100" value="50">
+          <label class="hint">Second line position (top → bottom)</label>
+          <input type="range" id="vidNextPos" min="5" max="95" value="75">
+        </div>
         <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="vidEnglish" checked> Include the English lyrics
         </label>
@@ -1846,6 +1853,14 @@
   // its stamp, bright while sung); when the focus moves on, the finished line
   // rolls up and away while the next one glides up into its place
   let vidFocus = -1, vidPrevFocus = -1, vidTransT = -1, vidLit = false, vidLitT = -1;
+  let vidNextCustomOn = false;   // second line uses its own size + position
+
+  function setVidNextCustom(on) {
+    vidNextCustomOn = !!on;
+    $('vidNextCustom').style.display = vidNextCustomOn ? '' : 'none';
+    $('vidNextCustomBtn').textContent = vidNextCustomOn ? '🎚 Custom second line — on' : '🎚 Custom second line…';
+    $('vidNextCustomBtn').classList.toggle('primary', vidNextCustomOn);
+  }
 
   function initVidCanvas() {
     const horiz = $('vidFormat').value === 'horizontal';
@@ -2049,7 +2064,9 @@
         if (nl >= 0) {
           const txt = words.filter(w => w.line === nl).map(w => w.text).join(' ');
           ctx.save();
-          let px = Math.round(info.fontPx * 0.5);
+          // custom mode: its own size (% of the main text) and an absolute
+          // vertical position; otherwise half size, tucked under the main line
+          let px = Math.round(baseFontPx * (vidNextCustomOn ? (+$('vidNextSize').value || 50) / 100 : 0.5));
           ctx.font = '600 ' + px + 'px ' + VID_FONT;
           const tw = ctx.measureText(txt).width, maxW = c.width * 0.9;
           if (tw > maxW) {
@@ -2060,7 +2077,9 @@
           ctx.textBaseline = 'middle';
           // the upcoming line eases in as the roll completes
           ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * roll);
-          ctx.fillText(txt, c.width / 2, info.bottom + px);
+          const ny = vidNextCustomOn ? c.height * ((+$('vidNextPos').value || 75) / 100)
+                                     : info.bottom + px;
+          ctx.fillText(txt, c.width / 2, ny);
           ctx.restore();
         }
       }
@@ -2285,6 +2304,7 @@
       glow: +$('vidGlow').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
+      nextCustom: vidNextCustomOn, nextSize: +$('vidNextSize').value, nextPos: +$('vidNextPos').value,
       wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value
     };
   }
@@ -2303,6 +2323,9 @@
     if (v.size != null) $('vidTextSize').value = v.size;
     if (v.nextLine != null) $('vidNextLine').checked = !!v.nextLine;
     if (v.english != null) $('vidEnglish').checked = !!v.english;
+    if (v.nextSize != null) $('vidNextSize').value = v.nextSize;
+    if (v.nextPos != null) $('vidNextPos').value = v.nextPos;
+    if (v.nextCustom != null) setVidNextCustom(v.nextCustom);
     if (v.wmText != null) $('vidWmText').value = v.wmText;
     if (v.wmSize != null) $('vidWmSize').value = v.wmSize;
     $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
@@ -2318,8 +2341,13 @@
   });
   $('vidRecordBtn').addEventListener('click', startVidRecord);
   $('vidCancelBtn').addEventListener('click', () => stopVidRecord(true));
+  $('vidNextCustomBtn').addEventListener('click', () => {
+    setVidNextCustom(!vidNextCustomOn);
+    saveLocal();
+  });
   ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
-   'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidWmText', 'vidWmSize']
+   'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidNextSize', 'vidNextPos',
+   'vidWmText', 'vidWmSize']
     .forEach(id => $(id).addEventListener('input', () => {
       if (id === 'vidFormat') initVidCanvas();
       if (id === 'vidPos') $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
