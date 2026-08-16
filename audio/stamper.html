@@ -581,6 +581,8 @@
         <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="vidEnglish" checked> Include the English lyrics
         </label>
+        <h2>Title</h2>
+        <input type="text" id="vidTitle" placeholder="Shown until the singing starts" style="width:100%;">
         <h2>Watermark</h2>
         <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
         <div class="btn-row" style="margin-top:6px;">
@@ -2029,6 +2031,49 @@
 
   function vidEase(x) { return 1 - Math.pow(1 - x, 3); }
 
+  // earliest stamp in the project — the moment the singing starts
+  function vidFirstStart() {
+    let s = null;
+    for (const w of words) if (w.start !== null && (s === null || w.start < s)) s = w.start;
+    return s;
+  }
+
+  // the title card, centered in the main slot, active-colored with glow
+  function drawVidTitle(c, ctx, title, alpha, dy) {
+    const fontPx = Math.round(c.width / 1080 * (+$('vidTextSize').value || 100) * 1.1);
+    const glow = Math.round(c.width / 1080 * (+$('vidGlow').value || 0));
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    const toks = title.split(/\s+/).filter(Boolean).map(t => ({ text: t }));
+    const rows = vidWrap(ctx, toks, c.width * 0.9);
+    const rowH = fontPx * 1.5;
+    const total = rows.length * rowH;
+    const pos = $('vidPos').value;
+    let top;
+    if (pos === 'top') top = c.height * 0.16;
+    else if (pos === 'bottom') top = c.height * 0.84 - total;
+    else if (pos === 'custom') top = c.height * ((+$('vidPosY').value || 50) / 100) - total / 2;
+    else top = (c.height - total) / 2;
+    top += dy;
+    const spaceW = ctx.measureText(' ').width;
+    ctx.fillStyle = hexA($('vidActiveColor').value, alpha);
+    ctx.shadowColor = hexA($('vidActiveColor').value, 0.7 * alpha);
+    ctx.shadowBlur = glow;
+    for (const row of rows) {
+      const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
+      let x = (c.width - rw) / 2;
+      const cy = top + rowH / 2;
+      for (const tk of row) {
+        ctx.fillText(tk.text, x, cy);
+        x += ctx.measureText(tk.text + ' ').width;
+      }
+      top += rowH;
+    }
+    ctx.restore();
+  }
+
   // the next line that will start after time t (-1 if none)
   function vidUpcoming(t) {
     let best = -1, bestS = Infinity;
@@ -2039,7 +2084,7 @@
     return best;
   }
 
-  function drawVidFrame(c, ctx, st, roll, bright) {
+  function drawVidFrame(c, ctx, st, roll, bright, t) {
     let bgDone = false;
     if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
     if (!bgDone) {
@@ -2048,15 +2093,26 @@
     }
     const baseFontPx = Math.round(c.width / 1080 * (+$('vidTextSize').value || 100));
     const rise = baseFontPx * 2.2;
+    // the title holds the main slot until the singing starts, then fades out
+    // over the last half second while the first line takes over
+    const title = $('vidTitle').value.trim();
+    let titleAlpha = 0;
+    if (title) {
+      const fs = vidFirstStart();
+      if (fs === null) titleAlpha = 1;                       // nothing stamped yet: preview the title
+      else if (t < fs) titleAlpha = Math.min(1, (fs - t) / 0.5);
+    }
+    if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha, -rise * 0.5 * (1 - titleAlpha));
+    const lyr = 1 - titleAlpha;                               // the lyrics fade in underneath
     // the finished line rolls up and away
     if (roll < 1 && vidPrevFocus >= 0 && vidPrevFocus !== vidFocus)
-      drawVidLine(c, ctx, vidPrevFocus, -1, 1 - roll, -rise * roll, false, 1);
-    if (vidFocus >= 0) {
+      drawVidLine(c, ctx, vidPrevFocus, -1, (1 - roll) * lyr, -rise * roll, false, 1);
+    if (vidFocus >= 0 && lyr > 0) {
       const active = st.line === vidFocus;
       // the focus line glides up into the main slot, growing and brightening;
       // before its stamp it waits there dim, then lights up as it's sung
       const info = drawVidLine(c, ctx, vidFocus, active ? st.word : -1,
-        bright * (0.5 + 0.5 * roll), rise * (1 - roll), active, 0.7 + 0.3 * roll);
+        bright * (0.5 + 0.5 * roll) * lyr, rise * (1 - roll), active, 0.7 + 0.3 * roll);
       if (info && $('vidNextLine').checked) {
         let nl = -1;
         for (let l = vidFocus + 1; l < lineCount; l++)
@@ -2076,7 +2132,7 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           // the upcoming line eases in as the roll completes
-          ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * roll);
+          ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * roll * lyr);
           const ny = vidNextCustomOn ? c.height * ((+$('vidNextPos').value || 75) / 100)
                                      : info.bottom + px;
           ctx.fillText(txt, c.width / 2, ny);
@@ -2134,7 +2190,7 @@
     const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (now - vidTransT) / 600));
     const litP = vidLitT < 0 ? 1 : Math.min(1, (now - vidLitT) / 300);
     const bright = vidLit ? 0.55 + 0.45 * litP : 1 - 0.45 * litP;
-    drawVidFrame(vidCanvas, vidCtx, st, roll, bright);
+    drawVidFrame(vidCanvas, vidCtx, st, roll, bright, t);
     if (vidRecording && isFinite(player.duration) && player.duration > 0) {
       const pct = Math.min(100, player.currentTime / player.duration * 100);
       $('vidProgressFill').style.width = pct + '%';
@@ -2305,6 +2361,7 @@
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
       nextCustom: vidNextCustomOn, nextSize: +$('vidNextSize').value, nextPos: +$('vidNextPos').value,
+      title: $('vidTitle').value,
       wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value
     };
   }
@@ -2326,6 +2383,7 @@
     if (v.nextSize != null) $('vidNextSize').value = v.nextSize;
     if (v.nextPos != null) $('vidNextPos').value = v.nextPos;
     if (v.nextCustom != null) setVidNextCustom(v.nextCustom);
+    if (v.title != null) $('vidTitle').value = v.title;
     if (v.wmText != null) $('vidWmText').value = v.wmText;
     if (v.wmSize != null) $('vidWmSize').value = v.wmSize;
     $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
@@ -2347,7 +2405,7 @@
   });
   ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidNextSize', 'vidNextPos',
-   'vidWmText', 'vidWmSize']
+   'vidTitle', 'vidWmText', 'vidWmSize']
     .forEach(id => $(id).addEventListener('input', () => {
       if (id === 'vidFormat') initVidCanvas();
       if (id === 'vidPos') $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
