@@ -668,13 +668,25 @@
         </div>
 
         <div class="vid-pane" id="vidPaneLines">
-        <h2>Scrolling</h2>
-        <label class="hint">Scroll speed (ms per line change)</label>
-        <input type="range" id="vidTransMs" min="150" max="1600" step="50" value="700">
-        <div class="hint">Lower is snappier, higher glides. Lines roll upward as the singing moves on.</div>
-        <h2>Next line</h2>
+        <h2>How the lyrics move</h2>
+        <select id="vidMotion" style="width:100%;">
+          <option value="scroll" selected>📜 Continuous scroll — for singing along</option>
+          <option value="step">⤴ One line at a time</option>
+        </select>
+        <div class="hint" id="vidMotionNote"></div>
+        <div id="vidScrollOpts">
+          <label class="hint" style="margin-top:8px;">Lines on screen</label>
+          <input type="range" id="vidVisible" min="1" max="9" value="5">
+          <div class="hint">More lines = more of the kirtan visible ahead, so singers always
+            see what is coming next.</div>
+        </div>
+        <div id="vidStepOpts">
+          <label class="hint" style="margin-top:8px;">Change speed (ms per line)</label>
+          <input type="range" id="vidTransMs" min="150" max="1600" step="50" value="700">
+        </div>
+        <h2>Surrounding lines</h2>
         <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
-          <input type="checkbox" id="vidNextLine" checked> Show the next line (dim)
+          <input type="checkbox" id="vidNextLine" checked> Show the other lines (dim)
         </label>
         <button id="vidNextCustomBtn" style="width:100%;margin-top:8px;">🎚 Custom second line…</button>
         <div id="vidNextCustom" style="display:none;">
@@ -847,7 +859,8 @@
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
       <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
       <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
-      <p>5. 🎬 <b>Export video</b> (Playback section) records a karaoke video of the song — colors, background image/video, watermark, vertical or landscape. It plays the song once in real time while recording.</p>
+      <p>5. 🎬 <b>Export video</b> (Playback section) records a lyrics video of the song — colors, background image/video, watermark, vertical or landscape. It plays the song once in real time while recording.</p>
+      <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab has a one-line-at-a-time mode if you want a punchier reel instead.</p>
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
@@ -2014,6 +2027,7 @@
   let vidPitch = 0;              // smoothed distance between stacked lines
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
+  let vidScroll = null;               // smoothed continuous scroll position, in lines
   let vidNextCustomOn = false;   // second line uses its own size + position
 
   // give every slider a number box you can read and type into
@@ -2326,6 +2340,36 @@
     ctx.restore();
   }
 
+  // Continuous scroll — the reading mode devotees sing from.
+  // The page creeps upward at a steady rate through each line instead of
+  // swapping lines, so nobody ever loses their place mid-kirtan.
+  // Returns a fractional line index: 3.4 = 40% of the way from line 3 to 4.
+  function vidScrollAt(t) {
+    const anchors = [];
+    for (let l = 0; l < lineCount; l++) {
+      const s = lineStartTime(l);
+      if (s !== null) anchors.push({ l, t: s });
+    }
+    if (!anchors.length) return 0;
+    if (t <= anchors[0].t) {
+      // lead-in: drift the first line into place over the last two seconds
+      const lead = 2;
+      const p = Math.max(0, Math.min(1, (anchors[0].t - t) / lead));
+      return anchors[0].l - p;
+    }
+    for (let i = 0; i < anchors.length - 1; i++) {
+      if (t < anchors[i + 1].t) {
+        const span = Math.max(0.001, anchors[i + 1].t - anchors[i].t);
+        return anchors[i].l + (anchors[i + 1].l - anchors[i].l) * ((t - anchors[i].t) / span);
+      }
+    }
+    // past the final stamp: keep creeping to the end of the last line
+    const last = anchors[anchors.length - 1];
+    const e = lineEndTime(last.l);
+    if (e !== null && e > last.t) return last.l + Math.min(1, (t - last.t) / (e - last.t));
+    return last.l;
+  }
+
   // the next line that will start after time t (-1 if none)
   function vidUpcoming(t) {
     let best = -1, bestS = Infinity;
@@ -2356,39 +2400,66 @@
     }
     if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha, -rise * 0.5 * (1 - titleAlpha));
     const lyr = 1 - titleAlpha;                               // the lyrics fade in underneath
-    if (vidFocus >= 0 && lyr > 0) {
-      // teleprompter scroll: the lines sit in a vertical stack one slot apart
-      // and the whole stack glides up as the focus advances — the finished
-      // line slides out of the top while the next one rises toward the middle
-      const from = vidPrevFocus >= 0 ? vidPrevFocus : vidFocus;
-      const scrollPos = from + (vidFocus - from) * roll;
+    const scrollMode = $('vidMotion').value !== 'step';
+    const showOthers = $('vidNextLine').checked;
+    const anchorLine = scrollMode ? vidScroll : vidFocus;
+    if (anchorLine >= -1.5 && lineCount > 0 && lyr > 0) {
       const S = vidPitch || baseFontPx * 2.6;
-      const nextInStack = $('vidNextLine').checked && !vidNextCustomOn;
+      let scrollPos, above, below, shift;
+      if (scrollMode) {
+        // the whole page creeps upward continuously — no line ever swaps out.
+        // +0.5 keeps the line being sung hovering around the reading anchor
+        // instead of drifting a full slot away from it.
+        scrollPos = vidScroll;
+        shift = 0.5;
+        const half = (Math.max(1, +$('vidVisible').value || 5) - 1) / 2;
+        above = showOthers ? Math.max(0.55, half * 0.85) : 0.55;
+        below = showOthers ? Math.max(0.55, half * 1.15) : 0.55;
+        if (vidNextCustomOn) below = 0.55;   // the pinned second line covers what's next
+      } else {
+        // stepped: the stack glides one slot per line change
+        const from = vidPrevFocus >= 0 ? vidPrevFocus : vidFocus;
+        scrollPos = from + (vidFocus - from) * roll;
+        shift = 0;
+        above = 1.3;
+        below = (showOthers && !vidNextCustomOn) ? 2 : 1.3;
+      }
       const cand = [];
-      for (let ln = Math.max(0, Math.floor(scrollPos - 1.3));
-           ln <= Math.min(lineCount - 1, Math.ceil(scrollPos + 1.3)); ln++)
+      for (let ln = Math.max(0, Math.floor(scrollPos - above - 0.5));
+           ln <= Math.min(lineCount - 1, Math.ceil(scrollPos + below + 0.5)); ln++)
         if (lineFirstIdx(ln) >= 0) cand.push(ln);
-      cand.sort((a, b) => Math.abs(b - scrollPos) - Math.abs(a - scrollPos));  // center drawn last, on top
+      // the reading line is painted last so it always sits on top
+      cand.sort((a, b) => Math.abs(b - scrollPos + shift) - Math.abs(a - scrollPos + shift));
       let focusInfo = null;
       for (const ln of cand) {
-        const d = ln - scrollPos;
-        const f = Math.max(0, 1 - Math.min(1, Math.abs(d)));  // 1 at the center slot → 0 one slot away
+        const d = ln - scrollPos + shift;      // 0 = the reading anchor
         const active = ln === st.line;
-        let a;
-        if (active) a = bright * (0.6 + 0.4 * f);             // being sung
-        else if (ln === vidFocus) a = 0.55 * (0.6 + 0.4 * f); // waiting for its stamp
-        else {
-          // upcoming lines fill the slot below and fade out with distance, so
-          // only ever ONE dim line trails the focus — never a stray third one
-          const below = (nextInStack && d > 0.3)
-            ? 0.32 * Math.max(0, Math.min(1, 2 - d)) : 0;
-          a = Math.max(0.7 * f, below);
+        let a, sizeMul;
+        if (scrollMode) {
+          // every line on the page must be READABLE — devotees sing from the
+          // lines ahead, so they hold full strength and only fade out over the
+          // last slot before the edge
+          const edge = (d <= 0 ? above : below) + 0.5;
+          const v = Math.max(0, Math.min(1, edge - Math.abs(d)));
+          a = active ? Math.max(0.9, v) : (showOthers ? 0.66 * v : 0);
+          sizeMul = 1;                          // one size reads best on a page
+        } else {
+          const f = Math.max(0, 1 - Math.min(1, Math.abs(d)));
+          if (active) a = bright * (0.6 + 0.4 * f);
+          else if (ln === vidFocus) a = 0.55 * (0.6 + 0.4 * f);
+          else {
+            const trail = (showOthers && !vidNextCustomOn && d > 0.3)
+              ? 0.32 * Math.max(0, Math.min(1, 2 - d)) : 0;
+            a = Math.max(0.7 * f, trail);
+          }
+          sizeMul = 0.6 + 0.4 * f;
         }
         if (a <= 0.01) continue;
-        const other = ln !== vidFocus && !active;
+        const other = !active && (scrollMode || ln !== vidFocus);
         const info = drawVidLine(c, ctx, ln, active ? st.word : -1, a * lyr, d * S,
-          active, 0.6 + 0.4 * f, other ? $('vidNextColor').value : null);
-        if (info && ln === vidFocus) focusInfo = info;
+          active, sizeMul, other ? $('vidNextColor').value : null);
+        if (info && (scrollMode ? active : ln === vidFocus)) focusInfo = info;
+        if (info && !focusInfo && scrollMode && Math.abs(d) < 0.5) focusInfo = info;
       }
       // ease the slot pitch toward the focus line's real height, so wrapped
       // lines and English rows never collide with their neighbours
@@ -2398,9 +2469,10 @@
         vidPitch = vidPitch ? vidPitch + (target - vidPitch) * (1 - Math.exp(-vidDt / 90)) : target;
       }
       // custom second line: its own size + position, outside the scroll stack
-      if ($('vidNextLine').checked && vidNextCustomOn) {
+      if (showOthers && vidNextCustomOn) {
+        const cur = scrollMode ? Math.round(scrollPos - shift) : vidFocus;
         let nl = -1;
-        for (let l = vidFocus + 1; l < lineCount; l++)
+        for (let l = cur + 1; l < lineCount; l++)
           if (lineFirstIdx(l) >= 0) { nl = l; break; }
         if (nl >= 0) {
           const txt = words.filter(w => w.line === nl).map(w => w.text).join(' ');
@@ -2414,7 +2486,7 @@
           }
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * roll * lyr);
+          ctx.fillStyle = hexA($('vidNextColor').value, 0.75 * (scrollMode ? 1 : roll) * lyr);
           ctx.fillText(txt, c.width / 2, c.height * ((+$('vidNextPos').value || 75) / 100));
           ctx.restore();
         }
@@ -2494,11 +2566,18 @@
       vidLit = !vidLit;
       vidLitT = now;
     }
+    // continuous scroll position, lightly smoothed so the pace never kinks
+    // where one line's timing meets the next
+    const target = vidScrollAt(t);
+    if (vidScroll === null || Math.abs(target - vidScroll) > 2.5) vidScroll = target;  // opened / seeked
+    else vidScroll += (target - vidScroll) * (1 - Math.exp(-vidDt / 130));
     const transMs = Math.max(80, +$('vidTransMs').value || 700);
     const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (now - vidTransT) / transMs));
     const litP = vidLitT < 0 ? 1 : Math.min(1, (now - vidLitT) / Math.min(400, transMs * 0.6));
     const bright = vidLit ? 0.55 + 0.45 * litP : 1 - 0.45 * litP;
     drawVidFrame(vidCanvas, vidCtx, st, roll, bright, t);
+    // geometry of the frame just drawn — handy when checking the scroll
+    window.__vidDebug = { scroll: vidScroll, focus: vidFocus, pitch: vidPitch, line: st.line };
     // transport: scrub position, clock and the play icon
     const dur = isFinite(player.duration) ? player.duration : 0;
     if (!vidSeeking) {
@@ -2516,6 +2595,16 @@
         Math.ceil(Math.max(0, dur - player.currentTime)) + 's left';
     }
     requestAnimationFrame(vidLoop);
+  }
+
+  // continuous scroll and stepped motion need different controls
+  function refreshMotionUI() {
+    const scroll = $('vidMotion').value !== 'step';
+    $('vidScrollOpts').style.display = scroll ? '' : 'none';
+    $('vidStepOpts').style.display = scroll ? 'none' : '';
+    $('vidMotionNote').textContent = scroll
+      ? 'The whole page creeps upward as the kirtan is sung, so nothing ever jumps and singers keep their place.'
+      : 'Lines swap one at a time. Snappier for reels, but singers can lose their place.';
   }
 
   // the logo can be a corner badge or cover the whole frame — the size and
@@ -2536,11 +2625,13 @@
     vidShowSlider('vidPosY', $('vidPos').value === 'custom');
     initVidCanvas();
     refreshLogoUI();
+    refreshMotionUI();
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
     vidLastFrame = 0;
     vidLit = false;
     vidPitch = 0;
+    vidScroll = null;
     if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
     $('videoModal').classList.add('show');
     if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
@@ -2710,6 +2801,7 @@
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
       nextCustom: vidNextCustomOn, nextSize: +$('vidNextSize').value, nextPos: +$('vidNextPos').value,
       transMs: +$('vidTransMs').value,
+      motion: $('vidMotion').value, visible: +$('vidVisible').value,
       shadow: +$('vidShadow').value, shadowDark: +$('vidShadowDark').value,
       shadowX: +$('vidShadowX').value, shadowY: +$('vidShadowY').value,
       shadowColor: $('vidShadowColor').value,
@@ -2738,6 +2830,8 @@
     if (v.nextPos != null) $('vidNextPos').value = v.nextPos;
     if (v.nextCustom != null) setVidNextCustom(v.nextCustom);
     if (v.transMs != null) $('vidTransMs').value = v.transMs;
+    if (v.motion) $('vidMotion').value = v.motion;
+    if (v.visible != null) $('vidVisible').value = v.visible;
     if (v.shadow != null) $('vidShadow').value = v.shadow;
     if (v.shadowDark != null) $('vidShadowDark').value = v.shadowDark;
     if (v.shadowX != null) $('vidShadowX').value = v.shadowX;
@@ -2754,6 +2848,7 @@
     vidShowSlider('vidPosY', $('vidPos').value === 'custom');
     syncSliderNumbers($('vidSettingsCol'));
     refreshLogoUI();
+    refreshMotionUI();
   }
 
   $('videoBtn').addEventListener('click', openVideoModal);
@@ -2798,12 +2893,14 @@
   attachSliderNumbers($('vidSettingsCol'));
   ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidNextSize', 'vidNextPos',
-   'vidTransMs', 'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
+   'vidTransMs', 'vidMotion', 'vidVisible',
+   'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
    'vidStroke', 'vidStrokeColor', 'vidTitle', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
    'vidLogoPos']
     .forEach(id => $(id).addEventListener('input', () => {
       if (id === 'vidFormat') { initVidCanvas(); refreshLogoUI(); }
       if (id === 'vidWmMode') refreshLogoUI();
+      if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       saveLocal();
     }));
