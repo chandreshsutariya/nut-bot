@@ -367,13 +367,39 @@
   #vidProgressRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   #vidProgressBar { flex: 1; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   #vidProgressFill { height: 100%; width: 0; background: var(--accent); }
-  @media (max-width: 860px) {
-    #videoBox { height: auto; max-height: 94vh; overflow-y: auto; }
-    #vidCols { flex-direction: column; }
-    #vidPreviewCol { order: -1; flex: none; }   /* on phones the video goes on top */
-    #vidStage { max-height: 34vh; }
-    #vidSettingsCol { flex: none; max-width: none; }
-    #vidPanes { overflow: visible; }
+  /* narrow landscape (a phone turned sideways) has the width for the
+     side-by-side layout but no height to stack — just tighten it */
+  @media (max-width: 860px) and (orientation: landscape) {
+    #videoBox { height: 100vh; max-height: 100vh; border-radius: 0; padding: 8px 10px; }
+    #vidSettingsCol { flex: 0 0 46%; max-width: 46%; min-width: 0; }
+    #vidSettingsCol h2 { margin-top: 10px; }
+  }
+
+  /* phones held upright: full screen, video pinned on top, settings scrolling
+     underneath — the same shape as the main stamping screen */
+  @media (max-width: 860px) and (orientation: portrait) {
+    #videoModal { align-items: stretch; justify-content: stretch; }
+    #videoBox {
+      width: 100%; max-width: none;
+      height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+      border-radius: 0; border: none; padding: 10px 12px 0;
+    }
+    #videoBox .modal-head { margin-bottom: 8px; }
+    #vidCols { flex-direction: column; gap: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    #vidPreviewCol {
+      order: -1; flex: none; position: sticky; top: 0; z-index: 3;
+      background: var(--panel); padding-bottom: 10px;
+    }
+    /* a definite height here is what lets the canvas's max-height resolve —
+       with only a max-height it renders full size and covers the controls */
+    #vidStage { flex: none; height: 40vh; height: 40dvh; padding: 6px; }
+    #vidSettingsCol { flex: none; max-width: none; min-height: 0; }
+    #vidPanes { overflow: visible; padding-right: 0; }
+    #vidFooter {
+      position: sticky; bottom: 0; z-index: 3;
+      background: var(--panel); padding-bottom: 10px;
+    }
+    #vidTabs { position: sticky; top: 0; z-index: 2; background: var(--panel); }
   }
 
   .word {
