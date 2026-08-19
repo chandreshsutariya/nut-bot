@@ -288,20 +288,34 @@
   #previewPlay { position: absolute; bottom: 30px; }
 
   /* ---- 🎬 video export ---- */
-  #videoBox { max-width: 960px; width: 94vw; max-height: 94vh; display: flex; flex-direction: column; }
+  #videoBox { max-width: 1040px; width: 95vw; max-height: 94vh; display: flex; flex-direction: column; }
   #vidCols { display: flex; gap: 14px; flex: 1; min-height: 0; }
-  #vidPreviewCol { flex: 1.25; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+  /* settings on the left, the video preview on the right */
+  #vidSettingsCol { flex: 1; min-width: 260px; max-width: 380px; overflow-y: auto; padding-right: 6px; }
+  #vidPreviewCol { flex: 1.3; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; }
   #videoCanvas {
     max-width: 100%; flex: 1; min-height: 0; object-fit: contain;
     background: #000; border: 1px solid var(--border); border-radius: 10px;
   }
-  #vidSettingsCol { flex: 1; min-width: 240px; overflow-y: auto; padding-right: 4px; }
-  #vidSettingsCol h2 { margin-top: 12px; }
+  #vidSettingsCol h2 { margin-top: 14px; }
+  #vidSettingsCol details { margin-top: 14px; }
+  #vidSettingsCol summary {
+    cursor: pointer; font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--dim); margin-bottom: 6px;
+  }
+  #vidSettingsCol summary:hover { color: var(--text); }
   .vid-colors { display: flex; gap: 8px; }
   .vid-colors > div { flex: 1; min-width: 0; }
   .vid-colors input[type="color"] {
     width: 100%; height: 30px; padding: 0; border: 1px solid var(--border);
     border-radius: 6px; background: var(--panel2); cursor: pointer;
+  }
+  /* every slider carries a number box you can type into */
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .slider-row input[type="range"] { flex: 1; min-width: 0; margin-top: 0; }
+  .slider-row input.slider-num {
+    width: 58px; flex: none; padding: 3px 4px; font-size: 12px; text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   #vidProgressRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   #vidProgressBar { flex: 1; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -309,8 +323,9 @@
   @media (max-width: 760px) {
     #videoBox { overflow-y: auto; }
     #vidCols { flex-direction: column; }
+    #vidPreviewCol { order: -1; }        /* on phones the video goes on top */
     #videoCanvas { flex: none; max-height: 38vh; }
-    #vidSettingsCol { overflow: visible; }
+    #vidSettingsCol { overflow: visible; max-width: none; }
   }
 
   .word {
@@ -524,15 +539,15 @@
       <button id="videoClose">✖</button>
     </div>
     <div id="vidCols">
-      <div id="vidPreviewCol">
-        <canvas id="videoCanvas" width="1080" height="1920"></canvas>
-        <div class="btn-row" style="margin-top:8px;width:100%;">
-          <button id="vidPlayBtn">▶ Play / Pause</button>
-          <button id="vidRestartBtn">⟲ Restart</button>
-        </div>
-      </div>
       <div id="vidSettingsCol">
-        <h2 style="margin-top:0;">Format</h2>
+        <h2 style="margin-top:0;">Stamping mode</h2>
+        <select id="vidMode" style="width:100%;">
+          <option value="word" selected>Mode: word by word</option>
+          <option value="line">Mode: line by line</option>
+          <option value="lineend">Mode: line start + end</option>
+        </select>
+        <div class="hint">Sets how the video follows your stamps — same setting as the sidebar.</div>
+        <h2>Format</h2>
         <select id="vidFormat" style="width:100%;">
           <option value="vertical" selected>📱 Vertical — 1080 × 1920 (reels / shorts)</option>
           <option value="horizontal">🖥 Landscape — 1920 × 1080</option>
@@ -567,10 +582,32 @@
           <option value="top">📍 Position: top</option>
           <option value="custom">🎚 Position: custom</option>
         </select>
-        <input type="range" id="vidPosY" min="5" max="95" value="50" style="display:none;">
-        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:6px;">
+        <input type="range" id="vidPosY" min="5" max="95" value="50">
+
+        <details id="vidShadowBox">
+          <summary>▸ Shadow &amp; outline</summary>
+          <label class="hint">Shadow size (blur)</label>
+          <input type="range" id="vidShadow" min="0" max="60" value="8">
+          <label class="hint">Shadow darkness (%)</label>
+          <input type="range" id="vidShadowDark" min="0" max="100" value="60">
+          <label class="hint">Shadow offset — sideways / down</label>
+          <input type="range" id="vidShadowX" min="-30" max="30" value="0">
+          <input type="range" id="vidShadowY" min="-30" max="30" value="0">
+          <label class="hint">Outline thickness</label>
+          <input type="range" id="vidStroke" min="0" max="16" value="0">
+          <div class="vid-colors" style="margin-top:6px;">
+            <div><label class="hint">Shadow colour</label><input type="color" id="vidShadowColor" value="#000000"></div>
+            <div><label class="hint">Outline colour</label><input type="color" id="vidStrokeColor" value="#000000"></div>
+          </div>
+          <div class="hint">An outline keeps the words readable over busy backgrounds; the shadow lifts them off it.</div>
+        </details>
+
+        <h2>Lines</h2>
+        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="vidNextLine" checked> Show the next line (dim)
         </label>
+        <label class="hint" style="margin-top:6px;">Scroll speed (ms per line change)</label>
+        <input type="range" id="vidTransMs" min="150" max="1600" step="50" value="700">
         <button id="vidNextCustomBtn" style="width:100%;margin-top:6px;">🎚 Custom second line…</button>
         <div id="vidNextCustom" style="display:none;">
           <label class="hint">Second line size (% of main text)</label>
@@ -583,15 +620,45 @@
         </label>
         <h2>Title</h2>
         <input type="text" id="vidTitle" placeholder="Shown until the singing starts" style="width:100%;">
-        <h2>Watermark</h2>
-        <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
-        <div class="btn-row" style="margin-top:6px;">
-          <label class="filelabel" for="vidWmFile" style="flex:1;">🏷 Logo (PNG)…</label>
-          <button id="vidWmRemove" style="display:none;">✖</button>
-        </div>
-        <input type="file" id="vidWmFile" accept="image/*">
-        <label class="hint">Logo size</label>
-        <input type="range" id="vidWmSize" min="5" max="40" value="15">
+
+        <details id="vidWmBox">
+          <summary>▸ Watermark &amp; logo</summary>
+          <label class="hint">Watermark text</label>
+          <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
+          <label class="hint" style="margin-top:6px;">Text position</label>
+          <select id="vidWmPos" style="width:100%;">
+            <option value="br" selected>Bottom right</option>
+            <option value="bc">Bottom centre</option>
+            <option value="bl">Bottom left</option>
+            <option value="tr">Top right</option>
+            <option value="tc">Top centre</option>
+            <option value="tl">Top left</option>
+          </select>
+          <div class="btn-row" style="margin-top:8px;">
+            <label class="filelabel" for="vidWmFile" style="flex:1;">🏷 Logo (PNG)…</label>
+            <button id="vidWmRemove" style="display:none;">✖</button>
+          </div>
+          <input type="file" id="vidWmFile" accept="image/*">
+          <select id="vidWmMode" style="width:100%;margin-top:6px;">
+            <option value="auto" selected>Logo: auto (full frame if it fits the frame)</option>
+            <option value="corner">Logo: badge in a corner</option>
+            <option value="full">Logo: full-frame overlay</option>
+          </select>
+          <div id="vidLogoBadge">
+            <label class="hint" style="margin-top:6px;">Logo position</label>
+            <select id="vidLogoPos" style="width:100%;">
+              <option value="br" selected>Bottom right</option>
+              <option value="bc">Bottom centre</option>
+              <option value="bl">Bottom left</option>
+              <option value="tr">Top right</option>
+              <option value="tc">Top centre</option>
+              <option value="tl">Top left</option>
+            </select>
+            <label class="hint">Logo size (% of width)</label>
+            <input type="range" id="vidWmSize" min="5" max="40" value="15">
+          </div>
+          <div class="hint" id="vidLogoNote"></div>
+        </details>
 
         <button id="vidRecordBtn" class="primary" style="width:100%;margin-top:12px;padding:11px;">⏺ Record &amp; export video</button>
         <div id="vidProgressRow" style="display:none;">
@@ -604,6 +671,13 @@
           and captures exactly what this preview shows — timing follows your stamps and the current stamping
           mode, including the playback timing offset. Keep this tab visible while it records.
           Saves MP4 where the browser supports recording it, WebM otherwise.</div>
+      </div>
+      <div id="vidPreviewCol">
+        <canvas id="videoCanvas" width="1080" height="1920"></canvas>
+        <div class="btn-row" style="margin-top:8px;width:100%;">
+          <button id="vidPlayBtn">▶ Play / Pause</button>
+          <button id="vidRestartBtn">⟲ Restart</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1861,7 +1935,48 @@
   // rolls up and away while the next one glides up into its place
   let vidFocus = -1, vidPrevFocus = -1, vidTransT = -1, vidLit = false, vidLitT = -1;
   let vidPitch = 0;              // smoothed distance between stacked lines
+  let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidNextCustomOn = false;   // second line uses its own size + position
+
+  // give every slider a number box you can read and type into
+  function attachSliderNumbers(root) {
+    root.querySelectorAll('input[type="range"]').forEach(r => {
+      if (r.parentElement.classList.contains('slider-row')) return;
+      const row = document.createElement('div');
+      row.className = 'slider-row';
+      r.parentNode.insertBefore(row, r);
+      row.appendChild(r);
+      const n = document.createElement('input');
+      n.type = 'number';
+      n.className = 'slider-num';
+      n.min = r.min; n.max = r.max; n.step = r.step || 1;
+      n.value = r.value;
+      row.appendChild(n);
+      r._num = n;
+      r.addEventListener('input', () => { n.value = r.value; });
+      n.addEventListener('input', () => {
+        const v = parseFloat(n.value);
+        if (isNaN(v)) return;                       // mid-typing: leave it alone
+        r.value = Math.max(+r.min, Math.min(+r.max, v));
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      n.addEventListener('change', () => { n.value = r.value; });   // clamp on blur
+    });
+  }
+
+  // push slider values into their number boxes (after loading a project)
+  function syncSliderNumbers(root) {
+    root.querySelectorAll('input[type="range"]').forEach(r => {
+      if (r._num) r._num.value = r.value;
+    });
+  }
+
+  // sliders live inside .slider-row now, so hide the row, not just the input
+  function vidShowSlider(id, show) {
+    const r = $(id);
+    const el = r.parentElement.classList.contains('slider-row') ? r.parentElement : r;
+    el.style.display = show ? '' : 'none';
+  }
 
   function setVidNextCustom(on) {
     vidNextCustomOn = !!on;
@@ -1888,6 +2003,61 @@
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
     ctx.fill();
+  }
+
+  // the user's shadow + outline settings, scaled to the canvas resolution
+  function vidTextStyle(c) {
+    const sc = c.width / 1080;
+    return {
+      blur: (+$('vidShadow').value || 0) * sc,
+      dark: (+$('vidShadowDark').value || 0) / 100,
+      dx: (+$('vidShadowX').value || 0) * sc,
+      dy: (+$('vidShadowY').value || 0) * sc,
+      col: $('vidShadowColor').value,
+      strokeW: (+$('vidStroke').value || 0) * sc,
+      strokeCol: $('vidStrokeColor').value
+    };
+  }
+
+  function vidClearShadow(ctx) {
+    ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  // one text painter for everything in the frame, so the outline, the drop
+  // shadow and the coloured glow always stack in the same order
+  function vidPaint(ctx, text, x, y, fill, alpha, ts, glowCol, glowBlur) {
+    ctx.save();
+    const shadowOn = ts.dark > 0 && (ts.blur > 0 || ts.dx !== 0 || ts.dy !== 0);
+    const setShadow = () => {
+      ctx.shadowColor = hexA(ts.col, ts.dark * alpha);
+      ctx.shadowBlur = ts.blur;
+      ctx.shadowOffsetX = ts.dx;
+      ctx.shadowOffsetY = ts.dy;
+    };
+    if (ts.strokeW > 0) {
+      // the outline casts the shadow; the fill then sits inside it
+      if (shadowOn) setShadow();
+      ctx.lineWidth = ts.strokeW * 2;   // half of it hides behind the fill
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeStyle = hexA(ts.strokeCol, alpha);
+      ctx.strokeText(text, x, y);
+      vidClearShadow(ctx);
+    } else if (shadowOn) {
+      setShadow();
+    }
+    ctx.fillStyle = fill;
+    if (glowBlur > 0 && glowCol) {
+      ctx.fillText(text, x, y);        // shadow pass
+      vidClearShadow(ctx);
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur = glowBlur;
+    }
+    ctx.fillText(text, x, y);
+    ctx.restore();
   }
 
   // same rules as the on-page follower: line modes follow the line ranges
@@ -1941,6 +2111,7 @@
     const boxStyle = $('vidStyle').value === 'box';
     const lineLit = isCurrent && lineMode();
     const maxW = c.width * 0.9;
+    const ts = vidTextStyle(c);
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -1977,23 +2148,18 @@
         const wW = ctx.measureText(tk.text).width;
         const lit = lineLit || tk.i === activeWord;
         if (lit && boxStyle) {
+          ctx.save();
           ctx.fillStyle = hexA(aCol, 0.9 * alpha);
           ctx.shadowColor = hexA(aCol, 0.6 * alpha);
           ctx.shadowBlur = glow;
           vidRoundRect(ctx, x - fontPx * 0.22, cy - fontPx * 0.62, wW + fontPx * 0.44, fontPx * 1.24, fontPx * 0.16);
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = hexA('#ffffff', alpha);
+          ctx.restore();
+          vidPaint(ctx, tk.text, x, cy, hexA('#ffffff', alpha), alpha, ts, null, 0);
         } else if (lit) {
-          ctx.fillStyle = hexA(aCol, alpha);
-          ctx.shadowColor = hexA(aCol, 0.7 * alpha);
-          ctx.shadowBlur = glow;
+          vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
         } else {
-          ctx.fillStyle = hexA(bCol, alpha);
-          ctx.shadowColor = 'rgba(0,0,0,' + (0.6 * alpha) + ')';
-          ctx.shadowBlur = Math.min(glow, 8);
+          vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
         }
-        ctx.fillText(tk.text, x, cy);
-        ctx.shadowBlur = 0;
         x += ctx.measureText(tk.text + ' ').width;
       }
       top += rowH;
@@ -2008,17 +2174,10 @@
         let x = (c.width - rw) / 2;
         const cy = top + enRowH / 2;
         for (const tk of row) {
-          if (tk.k === enActive) {
-            ctx.fillStyle = hexA(aCol, alpha);
-            ctx.shadowColor = hexA(aCol, 0.7 * alpha);
-            ctx.shadowBlur = glow;
-          } else {
-            ctx.fillStyle = hexA(bCol, 0.85 * alpha);
-            ctx.shadowColor = 'rgba(0,0,0,' + (0.5 * alpha) + ')';
-            ctx.shadowBlur = 4;
-          }
-          ctx.fillText(tk.text, x, cy);
-          ctx.shadowBlur = 0;
+          if (tk.k === enActive)
+            vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+          else
+            vidPaint(ctx, tk.text, x, cy, hexA(bCol, 0.85 * alpha), alpha, ts, null, 0);
           x += ctx.measureText(tk.text + ' ').width;
         }
         top += enRowH;
@@ -2036,7 +2195,9 @@
     return true;
   }
 
-  function vidEase(x) { return 1 - Math.pow(1 - x, 3); }
+  // smootherstep: starts and ends at zero speed, which reads as a glide
+  // rather than a jerk at either end of the scroll
+  function vidEase(x) { return x * x * x * (x * (x * 6 - 15) + 10); }
 
   // earliest stamp in the project — the moment the singing starts
   function vidFirstStart() {
@@ -2065,15 +2226,14 @@
     else top = (c.height - total) / 2;
     top += dy;
     const spaceW = ctx.measureText(' ').width;
-    ctx.fillStyle = hexA($('vidActiveColor').value, alpha);
-    ctx.shadowColor = hexA($('vidActiveColor').value, 0.7 * alpha);
-    ctx.shadowBlur = glow;
+    const ts = vidTextStyle(c);
+    const aCol = $('vidActiveColor').value;
     for (const row of rows) {
       const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
       let x = (c.width - rw) / 2;
       const cy = top + rowH / 2;
       for (const tk of row) {
-        ctx.fillText(tk.text, x, cy);
+        vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
         x += ctx.measureText(tk.text + ' ').width;
       }
       top += rowH;
@@ -2132,7 +2292,13 @@
         let a;
         if (active) a = bright * (0.6 + 0.4 * f);             // being sung
         else if (ln === vidFocus) a = 0.55 * (0.6 + 0.4 * f); // waiting for its stamp
-        else a = Math.max(0.7 * f, (nextInStack && d > 0.3) ? 0.32 : 0);
+        else {
+          // upcoming lines fill the slot below and fade out with distance, so
+          // only ever ONE dim line trails the focus — never a stray third one
+          const below = (nextInStack && d > 0.3)
+            ? 0.32 * Math.max(0, Math.min(1, 2 - d)) : 0;
+          a = Math.max(0.7 * f, below);
+        }
         if (a <= 0.01) continue;
         const other = ln !== vidFocus && !active;
         const info = drawVidLine(c, ctx, ln, active ? st.word : -1, a * lyr, d * S,
@@ -2143,7 +2309,8 @@
       // lines and English rows never collide with their neighbours
       if (focusInfo) {
         const target = (focusInfo.bottom - focusInfo.top) + baseFontPx * 0.9;
-        vidPitch = vidPitch ? vidPitch + (target - vidPitch) * 0.2 : target;
+        // time-based easing, so the glide looks the same at 30 and 60 fps
+        vidPitch = vidPitch ? vidPitch + (target - vidPitch) * (1 - Math.exp(-vidDt / 90)) : target;
       }
       // custom second line: its own size + position, outside the scroll stack
       if ($('vidNextLine').checked && vidNextCustomOn) {
@@ -2168,31 +2335,53 @@
         }
       }
     }
-    // watermark: logo bottom-right, text underneath it
+    // watermark: a logo (corner badge, or stretched over the whole frame when
+    // it is already frame-shaped) plus the watermark text, each freely placed
     const wmText = $('vidWmText').value.trim();
     const pad = c.width * 0.03;
+    const wmPos = $('vidWmPos').value, logoPos = $('vidLogoPos').value;
     if (vidWmImg && vidWmImg.complete && vidWmImg.naturalWidth) {
-      const w = c.width * ((+$('vidWmSize').value || 15) / 100);
-      const h = vidWmImg.naturalHeight * (w / vidWmImg.naturalWidth);
-      let y = c.height - h - pad;
-      if (wmText) y -= c.height * 0.035;
       ctx.save();
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(vidWmImg, c.width - w - pad, y, w, h);
+      if (vidLogoFull(c)) {
+        ctx.globalAlpha = 1;
+        drawVidCover(ctx, vidWmImg, c.width, c.height);
+      } else {
+        ctx.globalAlpha = 0.85;
+        const w = c.width * ((+$('vidWmSize').value || 15) / 100);
+        const h = vidWmImg.naturalHeight * (w / vidWmImg.naturalWidth);
+        const x = logoPos.includes('l') ? pad
+                : logoPos.includes('c') ? (c.width - w) / 2 : c.width - w - pad;
+        let y = logoPos[0] === 't' ? pad : c.height - h - pad;
+        // step aside when the text shares the same edge
+        if (wmText && wmPos[0] === logoPos[0])
+          y += (logoPos[0] === 't' ? 1 : -1) * c.height * 0.035;
+        ctx.drawImage(vidWmImg, x, y, w, h);
+      }
       ctx.restore();
     }
     if (wmText) {
       ctx.save();
       const px = Math.max(16, Math.round(c.height * 0.022));
       ctx.font = '600 ' + px + 'px ' + VID_FONT;
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.shadowColor = 'rgba(0,0,0,0.8)';
-      ctx.shadowBlur = 5;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(wmText, c.width - pad, c.height - pad);
+      ctx.textAlign = wmPos.includes('l') ? 'left' : wmPos.includes('c') ? 'center' : 'right';
+      ctx.textBaseline = wmPos[0] === 't' ? 'top' : 'bottom';
+      const x = wmPos.includes('l') ? pad : wmPos.includes('c') ? c.width / 2 : c.width - pad;
+      const y = wmPos[0] === 't' ? pad : c.height - pad;
+      vidPaint(ctx, wmText, x, y, 'rgba(255,255,255,0.5)', 1, vidTextStyle(c), null, 0);
       ctx.restore();
     }
+  }
+
+  // a logo shaped like the frame is meant as a full-frame overlay, not a badge
+  function vidLogoFrameShaped(c) {
+    if (!vidWmImg || !vidWmImg.naturalWidth || !vidWmImg.naturalHeight) return false;
+    const ar = vidWmImg.naturalWidth / vidWmImg.naturalHeight, fr = c.width / c.height;
+    return Math.abs(ar - fr) / fr < 0.08;
+  }
+
+  function vidLogoFull(c) {
+    const m = $('vidWmMode').value;
+    return m === 'full' || (m === 'auto' && vidLogoFrameShaped(c));
   }
 
   // runs only while the modal is open (or recording) — not on every app frame
@@ -2202,11 +2391,16 @@
     const t = player.currentTime - offsetVal();
     const st = vidActiveAt(t);
     const now = performance.now();
+    vidDt = vidLastFrame ? Math.min(100, now - vidLastFrame) : 16;
+    vidLastFrame = now;
     // focus: the line being sung, or — in a gap / before the start — the
     // upcoming one, shown dim so viewers can read ahead like a songbook
     const focus = st.line >= 0 ? st.line : vidUpcoming(t);
     if (focus !== vidFocus) {
-      vidPrevFocus = vidFocus;
+      // a seek jumps many lines at once: land there instead of scrolling
+      // the whole way through the song
+      const far = vidFocus < 0 || focus < 0 || Math.abs(focus - vidFocus) > 2;
+      vidPrevFocus = far ? focus : vidFocus;
       vidFocus = focus;
       vidTransT = now;
       vidLit = st.line === focus && focus >= 0;
@@ -2215,8 +2409,9 @@
       vidLit = !vidLit;
       vidLitT = now;
     }
-    const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (now - vidTransT) / 600));
-    const litP = vidLitT < 0 ? 1 : Math.min(1, (now - vidLitT) / 300);
+    const transMs = Math.max(80, +$('vidTransMs').value || 700);
+    const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (now - vidTransT) / transMs));
+    const litP = vidLitT < 0 ? 1 : Math.min(1, (now - vidLitT) / Math.min(400, transMs * 0.6));
     const bright = vidLit ? 0.55 + 0.45 * litP : 1 - 0.45 * litP;
     drawVidFrame(vidCanvas, vidCtx, st, roll, bright, t);
     if (vidRecording && isFinite(player.duration) && player.duration > 0) {
@@ -2228,13 +2423,27 @@
     requestAnimationFrame(vidLoop);
   }
 
+  // the logo can be a corner badge or cover the whole frame — the size and
+  // position controls only mean something in badge mode
+  function refreshLogoUI() {
+    const full = $('vidWmMode').value === 'full' ||
+                 ($('vidWmMode').value === 'auto' && vidLogoFrameShaped(vidCanvas));
+    $('vidLogoBadge').style.display = full ? 'none' : '';
+    $('vidLogoNote').textContent = !vidWmImg ? ''
+      : full ? 'This logo fills the whole frame — it matches the video’s shape.'
+             : 'Shown as a badge. A logo the same shape as the video fills the frame automatically.';
+  }
+
   function openVideoModal() {
     if (!words.length) { toast('Load lyrics first', true); return; }
     $('vidEnglishRow').style.display = enLines().some(l => l) ? 'flex' : 'none';
-    $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+    $('vidMode').value = $('stampMode').value;
+    vidShowSlider('vidPosY', $('vidPos').value === 'custom');
     initVidCanvas();
+    refreshLogoUI();
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
+    vidLastFrame = 0;
     vidLit = false;
     vidPitch = 0;
     if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
@@ -2403,8 +2612,14 @@
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
       nextCustom: vidNextCustomOn, nextSize: +$('vidNextSize').value, nextPos: +$('vidNextPos').value,
+      transMs: +$('vidTransMs').value,
+      shadow: +$('vidShadow').value, shadowDark: +$('vidShadowDark').value,
+      shadowX: +$('vidShadowX').value, shadowY: +$('vidShadowY').value,
+      shadowColor: $('vidShadowColor').value,
+      stroke: +$('vidStroke').value, strokeColor: $('vidStrokeColor').value,
       title: $('vidTitle').value,
-      wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value
+      wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value,
+      wmPos: $('vidWmPos').value, wmMode: $('vidWmMode').value, logoPos: $('vidLogoPos').value
     };
   }
 
@@ -2425,10 +2640,23 @@
     if (v.nextSize != null) $('vidNextSize').value = v.nextSize;
     if (v.nextPos != null) $('vidNextPos').value = v.nextPos;
     if (v.nextCustom != null) setVidNextCustom(v.nextCustom);
+    if (v.transMs != null) $('vidTransMs').value = v.transMs;
+    if (v.shadow != null) $('vidShadow').value = v.shadow;
+    if (v.shadowDark != null) $('vidShadowDark').value = v.shadowDark;
+    if (v.shadowX != null) $('vidShadowX').value = v.shadowX;
+    if (v.shadowY != null) $('vidShadowY').value = v.shadowY;
+    if (v.shadowColor) $('vidShadowColor').value = v.shadowColor;
+    if (v.stroke != null) $('vidStroke').value = v.stroke;
+    if (v.strokeColor) $('vidStrokeColor').value = v.strokeColor;
     if (v.title != null) $('vidTitle').value = v.title;
     if (v.wmText != null) $('vidWmText').value = v.wmText;
     if (v.wmSize != null) $('vidWmSize').value = v.wmSize;
-    $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+    if (v.wmPos) $('vidWmPos').value = v.wmPos;
+    if (v.wmMode) $('vidWmMode').value = v.wmMode;
+    if (v.logoPos) $('vidLogoPos').value = v.logoPos;
+    vidShowSlider('vidPosY', $('vidPos').value === 'custom');
+    syncSliderNumbers($('vidSettingsCol'));
+    refreshLogoUI();
   }
 
   $('videoBtn').addEventListener('click', openVideoModal);
@@ -2445,12 +2673,23 @@
     setVidNextCustom(!vidNextCustomOn);
     saveLocal();
   });
+  // the video panel's stamping mode is the sidebar's — drive the real control
+  // so its own change handler does the rest
+  $('vidMode').addEventListener('change', () => {
+    $('stampMode').value = $('vidMode').value;
+    $('stampMode').dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  $('stampMode').addEventListener('change', () => { $('vidMode').value = $('stampMode').value; });
+  attachSliderNumbers($('vidSettingsCol'));
   ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidNextSize', 'vidNextPos',
-   'vidTitle', 'vidWmText', 'vidWmSize']
+   'vidTransMs', 'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
+   'vidStroke', 'vidStrokeColor', 'vidTitle', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
+   'vidLogoPos']
     .forEach(id => $(id).addEventListener('input', () => {
-      if (id === 'vidFormat') initVidCanvas();
-      if (id === 'vidPos') $('vidPosY').style.display = $('vidPos').value === 'custom' ? '' : 'none';
+      if (id === 'vidFormat') { initVidCanvas(); refreshLogoUI(); }
+      if (id === 'vidWmMode') refreshLogoUI();
+      if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       saveLocal();
     }));
   $('vidBgFile').addEventListener('change', e => {
@@ -2486,6 +2725,7 @@
     if (!f.type.startsWith('image/')) { toast('Not an image file', true); e.target.value = ''; return; }
     if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
     vidWmImg = new Image();
+    vidWmImg.addEventListener('load', refreshLogoUI);   // its shape decides badge vs full frame
     vidWmImg.src = URL.createObjectURL(f);
     $('vidWmRemove').style.display = '';
     toast('Logo loaded: ' + f.name);
@@ -2495,6 +2735,7 @@
     if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
     vidWmImg = null;
     $('vidWmRemove').style.display = 'none';
+    refreshLogoUI();
   });
 
   // ---------- project save/load ----------
