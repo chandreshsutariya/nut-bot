@@ -632,9 +632,22 @@
         <div class="hint">How the video follows your stamps — the same setting as the sidebar.</div>
         <h2>Format</h2>
         <select id="vidFormat" style="width:100%;">
-          <option value="vertical" selected>📱 Vertical — 1080 × 1920 (reels / shorts)</option>
-          <option value="horizontal">🖥 Landscape — 1920 × 1080</option>
+          <option value="vertical" selected>📱 Vertical (reels / shorts)</option>
+          <option value="horizontal">🖥 Landscape</option>
         </select>
+        <select id="vidQuality" style="width:100%;margin-top:6px;">
+          <option value="hd" selected>Full HD — 1080p</option>
+          <option value="uhd">4K — 2160p</option>
+        </select>
+        <select id="vidFps" style="width:100%;margin-top:6px;">
+          <option value="60" selected>60 fps — smoothest scrolling</option>
+          <option value="30">30 fps — smaller file</option>
+        </select>
+        <select id="vidCodec" style="width:100%;margin-top:6px;">
+          <option value="h264" selected>H.264 — plays everywhere</option>
+          <option value="h265">H.265 / HEVC — smaller file</option>
+        </select>
+        <div class="hint" id="vidQualityNote"></div>
         <h2>Background</h2>
         <select id="vidBg" style="width:100%;margin-bottom:6px;">
           <option value="black" selected>⬛ Black</option>
@@ -2042,8 +2055,6 @@
   let vidLoopOn = false, vidRecording = false, vidRecorder = null, vidCancelled = false, vidChunks = [];
   // encoder fallback: some browsers advertise MP4 recording but its encoder
   // then fails to initialize — remember failures and retry with the next format
-  const VID_MIMES = ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4',
-                     'video/webm;codecs=vp9,opus', 'video/webm'];
   let vidBadMimes = {}, vidRetryPending = false;
   let vidBgMedia = null, vidWmImg = null, vidAudioDest = null;
   // rolling two-line state: the focus line sits in the main slot (dim before
@@ -2054,6 +2065,7 @@
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
   let vidScroll = null;               // smoothed continuous scroll position, in lines
+  let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
   let vidNextCustomOn = false;   // second line uses its own size + position
 
   // give every slider a number box you can read and type into
@@ -2103,13 +2115,59 @@
     $('vidNextCustomBtn').classList.toggle('primary', vidNextCustomOn);
   }
 
-  function initVidCanvas() {
+  // the size the finished file will be
+  function vidExportSize() {
     const horiz = $('vidFormat').value === 'horizontal';
-    const w = horiz ? 1920 : 1080, h = horiz ? 1080 : 1920;
+    const short = $('vidQuality').value === 'uhd' ? 2160 : 1080;
+    const long = short * 16 / 9;
+    return horiz ? { w: long, h: short } : { w: short, h: long };
+  }
+
+  function vidFps() { return +$('vidFps').value === 30 ? 30 : 60; }
+
+  // Live preview stays at 1080-class even when exporting 4K — drawing four
+  // times the pixels every frame just to look at it would crawl on a phone.
+  // Everything is measured through vidScale(), so the layout is identical.
+  function initVidCanvas(forExport) {
+    const size = vidExportSize();
+    let w = size.w, h = size.h;
+    if (!forExport && !vidRecording) {
+      const shrink = Math.min(1, 1080 / Math.min(w, h));
+      w = Math.round(w * shrink); h = Math.round(h * shrink);
+    }
     if (vidCanvas.width !== w) vidCanvas.width = w;
     if (vidCanvas.height !== h) vidCanvas.height = h;
-    const badge = w + ' × ' + h;
+    const badge = size.w + ' × ' + size.h;      // always advertise the export size
     if ($('vidResBadge').textContent !== badge) $('vidResBadge').textContent = badge;
+  }
+
+  // H.265 first only when asked for; then H.264 High at a level that can
+  // actually carry the chosen resolution (asking for too low a level drops the
+  // encoder to Baseline), then ever-safer fallbacks. A failed encoder falls
+  // through to the next entry.
+  function vidMimeCandidates() {
+    const uhd = $('vidQuality').value === 'uhd';
+    const list = [];
+    if ($('vidCodec').value === 'h265')
+      list.push('video/mp4;codecs="' + (uhd ? 'hvc1.1.6.L153.B0' : 'hvc1.1.6.L93.B0') + ',mp4a.40.2"',
+                'video/mp4;codecs="hvc1.1.6.L93.B0,mp4a.40.2"',
+                'video/mp4;codecs=hvc1');
+    // High 5.2 / 5.1 cover 4K; High 4.2 covers 1080p60
+    const levels = uhd ? ['avc1.640034', 'avc1.640033', 'avc1.64002A']
+                       : ['avc1.64002A', 'avc1.640028'];
+    for (const l of levels) list.push('video/mp4;codecs="' + l + ',mp4a.40.2"');
+    list.push('video/mp4;codecs="avc1.42E01E,mp4a.40.2"',   // Baseline, last resort
+              'video/mp4',
+              'video/webm;codecs=vp9,opus',
+              'video/webm');
+    return list;
+  }
+
+  function vidHevcSupported() {
+    try {
+      return !!window.MediaRecorder &&
+             MediaRecorder.isTypeSupported('video/mp4;codecs="hvc1.1.6.L93.B0"');
+    } catch (e) { return false; }
   }
 
   function hexA(hex, a) {
@@ -2614,6 +2672,7 @@
     if ($('vidTime').textContent !== clock) $('vidTime').textContent = clock;
     const icon = player.paused ? '▶' : '⏸';
     if ($('vidPlayBtn').textContent !== icon) $('vidPlayBtn').textContent = icon;
+    if (vidRecording) vidRecFrames++;
     if (vidRecording && dur > 0) {
       const pct = Math.min(100, player.currentTime / dur * 100);
       $('vidProgressFill').style.width = pct + '%';
@@ -2621,6 +2680,19 @@
         Math.ceil(Math.max(0, dur - player.currentTime)) + 's left';
     }
     requestAnimationFrame(vidLoop);
+  }
+
+  // resolution / frame rate / codec explained in one line, plus the warnings
+  // that matter before someone waits out a whole song
+  function refreshQualityUI() {
+    const s = vidExportSize(), fps = vidFps();
+    const uhd = $('vidQuality').value === 'uhd';
+    const h265 = $('vidCodec').value === 'h265';
+    let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
+               (h265 ? 'H.265' : 'H.264') + '.';
+    if (uhd) note += ' 4K is recorded in real time — on a slower machine it can drop frames; 1080p is the safe choice.';
+    if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
+    $('vidQualityNote').textContent = note;
   }
 
   // continuous scroll and stepped motion need different controls
@@ -2652,6 +2724,7 @@
     initVidCanvas();
     refreshLogoUI();
     refreshMotionUI();
+    refreshQualityUI();
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
     vidLastFrame = 0;
@@ -2696,19 +2769,24 @@
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
     if (!window.MediaRecorder) { toast('Video recording is not supported in this browser', true); return; }
-    initVidCanvas();
-    const stream = vidCanvas.captureStream(30);
+    initVidCanvas(true);                    // full export resolution for the take
+    const fps = vidFps();
+    const stream = vidCanvas.captureStream(fps);
     const at = vidAudioTrack();
     if (at) stream.addTrack(at);
     else toast('Could not capture the audio — the video will be silent', true);
+    const cands = vidMimeCandidates();
     let mime = '';
-    for (const cand of VID_MIMES) {
+    for (const cand of cands) {
       if (vidBadMimes[cand]) continue;
       if (MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
     }
+    // bitrate follows the pixels: 8 Mbps at 1080p60, ~35 at 4K60
+    const px = vidCanvas.width * vidCanvas.height * fps;
+    const rate = Math.max(6e6, Math.min(60e6, Math.round(px * 0.07)));
     try {
       vidRecorder = new MediaRecorder(stream,
-        mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 });
+        mime ? { mimeType: mime, videoBitsPerSecond: rate } : { videoBitsPerSecond: rate });
     } catch (err) { toast('Video recording is not supported in this browser', true); return; }
     vidChunks = [];
     vidCancelled = false;
@@ -2717,11 +2795,17 @@
     vidRecorder.addEventListener('error', () => {
       if (!vidRecording) return;
       vidBadMimes[mime] = true;
-      vidRetryPending = VID_MIMES.some(c => !vidBadMimes[c] && MediaRecorder.isTypeSupported(c));
+      vidRetryPending = cands.some(c => !vidBadMimes[c] && MediaRecorder.isTypeSupported(c));
       stopVidRecord(true);          // discard this attempt; onstop runs the retry
     });
     vidRecording = true;
+    vidRecFrames = 0;
+    vidRecSeconds = 0;
+    vidRecStart = performance.now();
     $('vidFormat').disabled = true;         // resizing the canvas would break the stream
+    $('vidQuality').disabled = true;
+    $('vidFps').disabled = true;
+    $('vidCodec').disabled = true;
     $('vidSeek').disabled = true;           // scrubbing mid-take would ruin it
     $('vidResult').style.display = 'none';
     $('vidResult').innerHTML = '';
@@ -2748,6 +2832,7 @@
   function stopVidRecord(cancel) {
     if (!vidRecording) return;
     vidRecording = false;
+    vidRecSeconds = (performance.now() - vidRecStart) / 1000;
     vidCancelled = !!cancel;
     player.removeEventListener('ended', vidOnEnded);
     player.pause();
@@ -2755,9 +2840,36 @@
     if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
     try { vidRecorder.stop(); } catch (e) {}
     $('vidFormat').disabled = false;
+    $('vidQuality').disabled = false;
+    $('vidFps').disabled = false;
+    $('vidCodec').disabled = false;
     $('vidSeek').disabled = false;
+    initVidCanvas(false);                   // back to the lighter preview size
     $('vidProgressRow').style.display = 'none';
     $('vidRecordBtn').style.display = '';
+  }
+
+  // Browsers treat the codec string as a hint and quietly substitute their own
+  // encoder, so read the container back and report what really came out.
+  async function vidInspect(blob) {
+    const out = { video: '', audio: '' };
+    try {
+      const head = new Uint8Array(await blob.slice(0, 262144).arrayBuffer());
+      let s = '';
+      for (let i = 0; i < head.length; i++) {
+        const ch = head[i];
+        s += (ch >= 32 && ch < 127) ? String.fromCharCode(ch) : '.';
+      }
+      if (/hvc1|hev1/.test(s)) out.video = 'H.265';
+      else if (/avc1|avc3/.test(s)) out.video = 'H.264';
+      else if (/V_VP9|vp09/.test(s)) out.video = 'VP9';
+      else if (/V_VP8|vp08/.test(s)) out.video = 'VP8';
+      else if (/av01/.test(s)) out.video = 'AV1';
+      if (/Opus|OpusHead|A_OPUS/.test(s)) out.audio = 'Opus';
+      else if (/mp4a/.test(s)) out.audio = 'AAC';
+      else if (/A_VORBIS/.test(s)) out.audio = 'Vorbis';
+    } catch (e) {}
+    return out;
   }
 
   function onVidRecorderStop() {
@@ -2774,6 +2886,33 @@
     const ext = type.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
     showVidResult(new Blob(vidChunks, { type }), baseName() + '_karaoke' + ext);
     vidChunks = [];
+  }
+
+  // what the take actually achieved, in words the user can act on
+  function vidResultSummary(blob, codecs) {
+    const size = vidExportSize();
+    const target = vidFps();
+    // the frame rate is capped by BOTH how fast we could draw and the rate the
+    // stream is sampled at — drawing at 60 while capturing 30 still yields 30
+    const drawn = vidRecSeconds > 0.5 ? vidRecFrames / vidRecSeconds : target;
+    const got = Math.min(drawn, target);
+    const bits = [];
+    bits.push(blob.type.indexOf('mp4') >= 0 ? 'MP4' : 'WebM');
+    if (codecs.video) bits.push(codecs.video);
+    if (codecs.audio) bits.push(codecs.audio);
+    bits.push(size.w + '×' + size.h);
+    bits.push(Math.round(got) + ' fps');
+    bits.push(Math.round(blob.size / 1048576 * 10) / 10 + ' MB');
+    const warn = [];
+    if (got < target * 0.85)
+      warn.push('This machine only kept up with ' + Math.round(got) + ' of ' + target +
+                ' fps, so the scroll may judder. Try 1080p, or 30 fps.');
+    if (codecs.audio === 'Opus' && blob.type.indexOf('mp4') >= 0)
+      warn.push('The browser chose Opus audio inside an MP4 — Apple players (QuickTime, iMovie, ' +
+                'Final Cut) may play it silently. Recording again often lands on AAC.');
+    if (codecs.video === 'H.264' && $('vidCodec').value === 'h265')
+      warn.push('H.265 was not available, so this was recorded as H.264.');
+    return { line: bits.join(' · '), warn };
   }
 
   function showVidResult(blob, filename) {
@@ -2812,6 +2951,23 @@
       h.textContent = 'On phones: use ⬇ Download, or long-press the video to save it.';
       box.appendChild(h);
     }
+    // what actually came out of the encoder, and anything worth knowing about it
+    const spec = document.createElement('div');
+    spec.className = 'hint';
+    spec.style.marginTop = '6px';
+    box.appendChild(spec);
+    vidInspect(blob).then(codecs => {
+      const s = vidResultSummary(blob, codecs);
+      spec.textContent = s.line;
+      for (const w of s.warn) {
+        const el = document.createElement('div');
+        el.className = 'hint';
+        el.style.color = '#ffb4b4';
+        el.style.marginTop = '4px';
+        el.textContent = '⚠ ' + w;
+        box.appendChild(el);
+      }
+    });
     box.style.display = 'block';
     if (!mobile) { dl.click(); toast('Video saved: ' + filename); }
     else toast('Video ready ✔');
@@ -2821,6 +2977,7 @@
   function vidSettings() {
     return {
       format: $('vidFormat').value, bg: $('vidBg').value,
+      quality: $('vidQuality').value, fps: +$('vidFps').value, codec: $('vidCodec').value,
       active: $('vidActiveColor').value, base: $('vidBaseColor').value, next: $('vidNextColor').value,
       glow: +$('vidGlow').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
@@ -2842,6 +2999,9 @@
     if (!v || typeof v !== 'object') return;
     if (v.format) $('vidFormat').value = v.format;
     if (v.bg) $('vidBg').value = v.bg;
+    if (v.quality) $('vidQuality').value = v.quality;
+    if (v.fps) $('vidFps').value = String(v.fps);
+    if (v.codec && (v.codec !== 'h265' || vidHevcSupported())) $('vidCodec').value = v.codec;
     if (v.active) $('vidActiveColor').value = v.active;
     if (v.base) $('vidBaseColor').value = v.base;
     if (v.next) $('vidNextColor').value = v.next;
@@ -2875,6 +3035,7 @@
     syncSliderNumbers($('vidSettingsCol'));
     refreshLogoUI();
     refreshMotionUI();
+    refreshQualityUI();
   }
 
   $('videoBtn').addEventListener('click', openVideoModal);
@@ -2917,14 +3078,22 @@
   });
   $('stampMode').addEventListener('change', () => { $('vidMode').value = $('stampMode').value; });
   attachSliderNumbers($('vidSettingsCol'));
-  ['vidFormat', 'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
+  // HEVC recording is far from universal — only offer it where it exists
+  if (!vidHevcSupported()) {
+    const opt = $('vidCodec').querySelector('option[value="h265"]');
+    if (opt) opt.remove();
+  }
+  ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec',
+   'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish', 'vidNextSize', 'vidNextPos',
    'vidTransMs', 'vidMotion', 'vidVisible',
    'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
    'vidStroke', 'vidStrokeColor', 'vidTitle', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
    'vidLogoPos']
     .forEach(id => $(id).addEventListener('input', () => {
-      if (id === 'vidFormat') { initVidCanvas(); refreshLogoUI(); }
+      if (id === 'vidFormat' || id === 'vidQuality') { initVidCanvas(); refreshLogoUI(); }
+      if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidFps' || id === 'vidCodec')
+        refreshQualityUI();
       if (id === 'vidWmMode') refreshLogoUI();
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
