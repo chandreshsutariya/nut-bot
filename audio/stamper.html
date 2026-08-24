@@ -660,6 +660,10 @@
           <option value="h264" selected>H.264 — plays everywhere</option>
           <option value="h265">H.265 / HEVC — smaller file</option>
         </select>
+        <select id="vidEngine" style="width:100%;margin-top:6px;">
+          <option value="auto" selected>Export: fast, frame-accurate</option>
+          <option value="realtime">Export: record in real time</option>
+        </select>
         <div class="hint" id="vidQualityNote"></div>
         <h2>Background</h2>
         <select id="vidBg" style="width:100%;margin-bottom:6px;">
@@ -2241,6 +2245,8 @@
   let vidPitch = 0;              // smoothed distance between stacked lines
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
+  let vidRendering = false;           // an offline frame-by-frame render is running
+  let vidRenderStats = null;          // how the last offline render went
   let vidScroll = null;               // smoothed continuous scroll position, in lines
   let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
 
@@ -2789,15 +2795,319 @@
     return m === 'full' || (m === 'auto' && vidLogoFrameShaped(c));
   }
 
-  // runs only while the modal is open (or recording) — not on every app frame
-  function vidLoop() {
-    if (!vidLoopOn) return;
-    initVidCanvas();
-    const t = player.currentTime - offsetVal();
+  // ---------- MP4 muxer ----------
+  // WebCodecs hands back encoded frames but no container, so this writes a
+  // plain (non-fragmented) MP4 around them: ftyp, moov describing both tracks,
+  // then one mdat holding every sample.
+  function mp4Concat(parts) {
+    let n = 0;
+    for (const p of parts) n += p.length;
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  function mp4U8(...bytes) { return new Uint8Array(bytes); }
+  function mp4U16(v) { return new Uint8Array([(v >> 8) & 255, v & 255]); }
+  function mp4U32(v) {
+    return new Uint8Array([(v / 16777216) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+  }
+  function mp4Str(str) {
+    const a = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) a[i] = str.charCodeAt(i) & 255;
+    return a;
+  }
+  function mp4Box(type, ...payload) {
+    const body = mp4Concat(payload);
+    return mp4Concat([mp4U32(body.length + 8), mp4Str(type), body]);
+  }
+  function mp4Full(type, version, flags, ...payload) {
+    return mp4Box(type, mp4U8(version, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255), ...payload);
+  }
+  const MP4_MATRIX = mp4Concat([
+    mp4U32(0x00010000), mp4U32(0), mp4U32(0),
+    mp4U32(0), mp4U32(0x00010000), mp4U32(0),
+    mp4U32(0), mp4U32(0), mp4U32(0x40000000)
+  ]);
+
+  // one chunk per track, so the sample-to-chunk table is a single entry
+  function mp4Stbl(samples, delta, desc, syncList, chunkOffset) {
+    const boxes = [
+      mp4Full('stsd', 0, 0, mp4U32(1), desc),
+      mp4Full('stts', 0, 0, mp4U32(1), mp4U32(samples.length), mp4U32(delta))
+    ];
+    if (syncList)
+      boxes.push(mp4Full('stss', 0, 0, mp4U32(syncList.length), ...syncList.map(n => mp4U32(n))));
+    boxes.push(
+      mp4Full('stsc', 0, 0, mp4U32(1), mp4U32(1), mp4U32(samples.length), mp4U32(1)),
+      mp4Full('stsz', 0, 0, mp4U32(0), mp4U32(samples.length), ...samples.map(x => mp4U32(x.size))),
+      mp4Full('stco', 0, 0, mp4U32(1), mp4U32(chunkOffset)));
+    return mp4Box('stbl', ...boxes);
+  }
+
+  function mp4Trak(id, kind, timescale, duration, w, h, stbl, movieDur) {
+    const header = kind === 'vide'
+      ? mp4Full('vmhd', 0, 1, mp4U16(0), mp4U16(0), mp4U16(0), mp4U16(0))
+      : mp4Full('smhd', 0, 0, mp4U16(0), mp4U16(0));
+    const dinf = mp4Box('dinf', mp4Full('dref', 0, 0, mp4U32(1), mp4Full('url ', 0, 1)));
+    return mp4Box('trak',
+      mp4Full('tkhd', 0, 3,
+        mp4U32(0), mp4U32(0), mp4U32(id), mp4U32(0), mp4U32(movieDur),
+        mp4U32(0), mp4U32(0), mp4U16(0), mp4U16(0),
+        mp4U16(kind === 'soun' ? 0x0100 : 0), mp4U16(0), MP4_MATRIX,
+        mp4U32(w * 65536), mp4U32(h * 65536)),
+      mp4Box('mdia',
+        mp4Full('mdhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(timescale), mp4U32(duration),
+          mp4U16(0x55C4), mp4U16(0)),
+        mp4Full('hdlr', 0, 0, mp4U32(0), mp4Str(kind), mp4U32(0), mp4U32(0), mp4U32(0),
+          mp4Str(kind === 'vide' ? 'VideoHandler\x00' : 'SoundHandler\x00')),
+        mp4Box('minf', header, dinf, stbl)));
+  }
+
+  // AAC needs its config wrapped in an esds descriptor tree
+  function mp4Esds(asc) {
+    const dsi = mp4Concat([mp4U8(0x05, asc.length), asc]);
+    const dcd = mp4Concat([mp4U8(0x04, 13 + dsi.length, 0x40, 0x15),
+      mp4U8(0, 0, 0), mp4U32(0), mp4U32(0), dsi]);
+    const sl = mp4U8(0x06, 1, 2);
+    const es = mp4Concat([mp4U8(0x03, 3 + dcd.length + sl.length), mp4U16(1), mp4U8(0), dcd, sl]);
+    return mp4Full('esds', 0, 0, es);
+  }
+
+  function mp4Build(video, audio) {
+    const vBytes = video.samples.reduce((a, x) => a + x.size, 0);
+    const hasAudio = !!(audio && audio.samples && audio.samples.length);
+    const aBytes = hasAudio ? audio.samples.reduce((a, x) => a + x.size, 0) : 0;
+    const movieScale = 1000;
+    const movieDur = Math.round(video.samples.length / video.fps * movieScale);
+    const vScale = video.fps * 1000;                 // so each frame is exactly 1000 ticks
+    const syncs = [];
+    video.samples.forEach((x, i) => { if (x.sync) syncs.push(i + 1); });
+
+    const visual = mp4Box('avc1',
+      mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
+      mp4U16(0), mp4U16(0), mp4U32(0), mp4U32(0), mp4U32(0),
+      mp4U16(video.width), mp4U16(video.height),
+      mp4U32(0x00480000), mp4U32(0x00480000), mp4U32(0), mp4U16(1),
+      new Uint8Array(32), mp4U16(0x0018), mp4U16(0xFFFF),
+      mp4Box('avcC', new Uint8Array(video.description)));
+    const sound = hasAudio ? mp4Box('mp4a',
+      mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
+      mp4U32(0), mp4U32(0),
+      mp4U16(audio.channels), mp4U16(16), mp4U16(0), mp4U16(0),
+      mp4U32(audio.sampleRate * 65536), mp4Esds(new Uint8Array(audio.description))) : null;
+
+    // Chunk offsets are absolute file positions, so moov is built twice: once
+    // to learn its size, then again with the offsets that size implies. Every
+    // box has a fixed length, so the second build comes out the same size.
+    const buildMoov = (vOff, aOff) => {
+      const vTrak = mp4Trak(1, 'vide', vScale, video.samples.length * 1000,
+        video.width, video.height,
+        mp4Stbl(video.samples, 1000, visual, syncs, vOff), movieDur);
+      const aTrak = hasAudio ? mp4Trak(2, 'soun', audio.sampleRate,
+        audio.samples.length * audio.frameSize, 0, 0,
+        mp4Stbl(audio.samples, audio.frameSize, sound, null, aOff), movieDur) : null;
+      return mp4Box('moov',
+        mp4Full('mvhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(movieScale), mp4U32(movieDur),
+          mp4U32(0x00010000), mp4U16(0x0100), mp4U16(0), mp4U32(0), mp4U32(0),
+          MP4_MATRIX, new Uint8Array(24), mp4U32(hasAudio ? 3 : 2)),
+        vTrak, ...(aTrak ? [aTrak] : []));
+    };
+
+    const ftyp = mp4Box('ftyp', mp4Str('isom'), mp4U32(512),
+      mp4Str('isom'), mp4Str('iso2'), mp4Str('avc1'), mp4Str('mp41'));
+    const probe = buildMoov(0, 0);
+    const mdatData = ftyp.length + probe.length + 8;    // past ftyp, moov and the mdat header
+    const moov = buildMoov(mdatData, mdatData + vBytes);
+    if (moov.length !== probe.length) throw new Error('moov size drifted');
+
+    const parts = [ftyp, moov, mp4Concat([mp4U32(vBytes + aBytes + 8), mp4Str('mdat')])];
+    for (const x of video.samples) parts.push(x.data);
+    if (hasAudio) for (const x of audio.samples) parts.push(x.data);
+    return new Blob([mp4Concat(parts)], { type: 'video/mp4' });
+  }
+
+  // ---------- offline render (WebCodecs) ----------
+  // Draws every frame at an exact timestamp and encodes it directly, so a 4K
+  // 60 fps export is frame-perfect instead of whatever the machine managed to
+  // capture in real time — and it finishes without playing the song through.
+  function vidCanUseOffline() {
+    return typeof VideoEncoder === 'function' && typeof VideoFrame === 'function' &&
+           typeof AudioEncoder === 'function' && typeof AudioData === 'function';
+  }
+
+  function vidOfflineChoice() {
+    if ($('vidEngine').value === 'realtime') return false;
+    if (!vidCanUseOffline()) return false;
+    // a background video would have to be seeked frame by frame, which is far
+    // slower than simply recording it as it plays
+    return vidBgKind !== 'video';
+  }
+
+  async function vidEncodeAudio() {
+    if (!audioBlob) return null;
+    let buf;
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      buf = await ac.decodeAudioData(await audioBlob.arrayBuffer());
+      ac.close();
+    } catch (e) { return null; }
+    const rate = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels);
+    const chunks = [];
+    let description = null, failed = false;
+    const enc = new AudioEncoder({
+      output: (chunk, meta) => {
+        if (meta && meta.decoderConfig && meta.decoderConfig.description)
+          description = meta.decoderConfig.description;
+        const d = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(d);
+        chunks.push({ data: d, size: d.length });
+      },
+      error: () => { failed = true; }
+    });
+    enc.configure({ codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: ch, bitrate: 192000 });
+    const FRAME = 1024;
+    const planes = [];
+    for (let c = 0; c < ch; c++) planes.push(buf.getChannelData(c));
+    for (let i = 0; i < buf.length && !failed; i += FRAME) {
+      const n = Math.min(FRAME, buf.length - i);
+      const inter = new Float32Array(n * ch);
+      for (let c = 0; c < ch; c++) {
+        const src = planes[c];
+        for (let k = 0; k < n; k++) inter[k * ch + c] = src[i + k];
+      }
+      enc.encode(new AudioData({
+        format: 'f32', sampleRate: rate, numberOfFrames: n, numberOfChannels: ch,
+        timestamp: Math.round(i / rate * 1e6), data: inter
+      }));
+      if ((i / FRAME) % 500 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    try { await enc.flush(); enc.close(); } catch (e) { return null; }
+    if (failed || !description || !chunks.length) return null;
+    return { samples: chunks, description, sampleRate: rate, channels: ch, frameSize: FRAME };
+  }
+
+  async function startOfflineRender() {
+    const size = vidExportSize(), fps = vidFps();
+    const dur = isFinite(player.duration) ? player.duration : 0;
+    if (!dur) { toast('Load an audio file first', true); return; }
+    const total = Math.max(1, Math.round(dur * fps));
+
+    vidRendering = true;
+    vidCancelled = false;
+    vidRenderStats = null;
+    $('vidRecordBtn').style.display = 'none';
+    $('vidProgressRow').style.display = 'flex';
+    $('vidProgressFill').style.width = '0';
+    $('vidResult').style.display = 'none';
+    $('vidResult').innerHTML = '';
+    ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec', 'vidEngine', 'vidSeek']
+      .forEach(id => { $(id).disabled = true; });
+    player.pause();
+
+    const started = performance.now();
+    let fellBack = false;
+    try {
+      // the audio goes first: it is quick, and failing here should not waste a
+      // whole video pass
+      $('vidStatus').textContent = 'audio…';
+      await new Promise(r => setTimeout(r, 0));
+      const audio = await vidEncodeAudio();
+
+      const canvas = document.createElement('canvas');
+      canvas.width = size.w; canvas.height = size.h;
+      const ctx = canvas.getContext('2d');
+      const samples = [];
+      let description = null, encErr = null;
+      const enc = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (meta && meta.decoderConfig && meta.decoderConfig.description)
+            description = meta.decoderConfig.description;
+          const d = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(d);
+          samples.push({ data: d, size: d.length, sync: chunk.type === 'key' });
+        },
+        error: e => { encErr = e; }
+      });
+      const px = size.w * size.h * fps;
+      enc.configure({
+        codec: Math.max(size.w, size.h) > 2048 ? 'avc1.640033' : 'avc1.64002A',
+        width: size.w, height: size.h,
+        bitrate: Math.max(6e6, Math.min(60e6, Math.round(px * 0.07))),
+        framerate: fps,
+        avc: { format: 'avc' },
+        latencyMode: 'quality'
+      });
+
+      vidResetState();
+      const off = offsetVal();
+      for (let i = 0; i < total; i++) {
+        if (vidCancelled) break;
+        if (encErr) throw encErr;
+        const t = i / fps - off;
+        const fr = vidAdvance(t, i * 1000 / fps, 1000 / fps);
+        drawVidFrame(canvas, ctx, fr.st, fr.roll, fr.bright, t);
+        const frame = new VideoFrame(canvas, {
+          timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps)
+        });
+        enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+        frame.close();
+        if (i % 10 === 0) {
+          const pct = i / total * 100;
+          $('vidProgressFill').style.width = pct + '%';
+          const rate = i / ((performance.now() - started) / 1000);
+          $('vidStatus').textContent = Math.floor(pct) + '%' +
+            (rate > 0.5 ? ' • ' + Math.ceil((total - i) / rate) + 's left' : '');
+          // let the encoder drain, and keep the page responsive
+          while (enc.encodeQueueSize > 12 && !vidCancelled) await new Promise(r => setTimeout(r, 4));
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+      await enc.flush();
+      enc.close();
+      if (vidCancelled) { toast('Render cancelled', true); return; }
+      if (!samples.length || !description) throw new Error('the encoder produced nothing');
+
+      $('vidStatus').textContent = 'writing the file…';
+      await new Promise(r => setTimeout(r, 0));
+      const blob = mp4Build({ samples, description, width: size.w, height: size.h, fps }, audio);
+      vidRenderStats = { frames: samples.length, fps, audio: !!audio,
+                         seconds: (performance.now() - started) / 1000 };
+      showVidResult(blob, baseName() + '_karaoke.mp4');
+    } catch (err) {
+      fellBack = true;
+      vidRenderStats = null;
+      toast('Fast render failed (' + ((err && err.message) || err) + ') — recording instead', true);
+    } finally {
+      finishOfflineRender();
+      if (fellBack) startVidRecord();
+    }
+  }
+
+  function finishOfflineRender() {
+    vidRendering = false;
+    $('vidProgressRow').style.display = 'none';
+    $('vidRecordBtn').style.display = '';
+    ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec', 'vidEngine', 'vidSeek']
+      .forEach(id => { $(id).disabled = false; });
+    initVidCanvas(false);
+  }
+
+  function vidResetState() {
+    vidFocus = vidPrevFocus = -1;
+    vidTransT = vidLitT = -1;
+    vidLit = false;
+    vidPitch = 0;
+    vidScroll = null;
+    vidLastFrame = 0;
+  }
+
+  // Advance every animated value to audio time t. nowMs is whatever clock the
+  // transitions run against, so an offline render can hand it exact virtual
+  // milliseconds and get the same frames every time.
+  function vidAdvance(t, nowMs, dtMs) {
     const st = vidActiveAt(t);
-    const now = performance.now();
-    vidDt = vidLastFrame ? Math.min(100, now - vidLastFrame) : 16;
-    vidLastFrame = now;
+    vidDt = dtMs;
     // focus: the line being sung, or — in a gap / before the start — the
     // upcoming one, shown dim so viewers can read ahead like a songbook
     const focus = st.line >= 0 ? st.line : vidUpcoming(t);
@@ -2807,25 +3117,37 @@
       const far = vidFocus < 0 || focus < 0 || Math.abs(focus - vidFocus) > 2;
       vidPrevFocus = far ? focus : vidFocus;
       vidFocus = focus;
-      vidTransT = now;
+      vidTransT = nowMs;
       vidLit = st.line === focus && focus >= 0;
-      vidLitT = now;
+      vidLitT = nowMs;
     } else if (((st.line === vidFocus) && vidFocus >= 0) !== vidLit) {
       vidLit = !vidLit;
-      vidLitT = now;
+      vidLitT = nowMs;
     }
     // continuous scroll position, lightly smoothed so the pace never kinks
     // where one line's timing meets the next
     const target = vidScrollAt(t);
     if (vidScroll === null || Math.abs(target - vidScroll) > 2.5) vidScroll = target;  // opened / seeked
-    else vidScroll += (target - vidScroll) * (1 - Math.exp(-vidDt / 130));
+    else vidScroll += (target - vidScroll) * (1 - Math.exp(-dtMs / 130));
     const transMs = Math.max(80, +$('vidTransMs').value || 700);
-    const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (now - vidTransT) / transMs));
-    const litP = vidLitT < 0 ? 1 : Math.min(1, (now - vidLitT) / Math.min(400, transMs * 0.6));
+    const roll = vidTransT < 0 ? 1 : vidEase(Math.min(1, (nowMs - vidTransT) / transMs));
+    const litP = vidLitT < 0 ? 1 : Math.min(1, (nowMs - vidLitT) / Math.min(400, transMs * 0.6));
     const bright = vidLit ? 0.55 + 0.45 * litP : 1 - 0.45 * litP;
-    drawVidFrame(vidCanvas, vidCtx, st, roll, bright, t);
+    return { st, roll, bright };
+  }
+
+  // runs only while the modal is open (or recording) — not on every app frame
+  function vidLoop() {
+    if (!vidLoopOn) return;
+    initVidCanvas();
+    const t = player.currentTime - offsetVal();
+    const now = performance.now();
+    const dt = vidLastFrame ? Math.min(100, now - vidLastFrame) : 16;
+    vidLastFrame = now;
+    const fr = vidAdvance(t, now, dt);
+    drawVidFrame(vidCanvas, vidCtx, fr.st, fr.roll, fr.bright, t);
     // geometry of the frame just drawn — handy when checking the scroll
-    window.__vidDebug = { scroll: vidScroll, focus: vidFocus, pitch: vidPitch, line: st.line };
+    window.__vidDebug = { scroll: vidScroll, focus: vidFocus, pitch: vidPitch, line: fr.st.line };
     // transport: scrub position, clock and the play icon
     const dur = isFinite(player.duration) ? player.duration : 0;
     if (!vidSeeking) {
@@ -2854,7 +3176,12 @@
     const h265 = $('vidCodec').value === 'h265';
     let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
                (h265 ? 'H.265' : 'H.264') + '.';
-    if (uhd) note += ' 4K is recorded in real time — on a slower machine it can drop frames; 1080p is the safe choice.';
+    if (vidOfflineChoice())
+      note += ' Rendered frame by frame, so every frame lands — usually quicker than playing the song.';
+    else if (vidCanUseOffline() && vidBgKind === 'video')
+      note += ' A background video has to be captured as it plays, so this records in real time.';
+    else if (uhd)
+      note += ' Recorded in real time; on a slower machine 4K can drop frames.';
     if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
   }
@@ -2954,12 +3281,7 @@
     refreshMotionUI();
     refreshQualityUI();
     refreshEnColourUI();
-    vidFocus = vidPrevFocus = -1;
-    vidTransT = vidLitT = -1;
-    vidLastFrame = 0;
-    vidLit = false;
-    vidPitch = 0;
-    vidScroll = null;
+    vidResetState();
     if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
     $('videoModal').classList.add('show');
     if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
@@ -3029,6 +3351,7 @@
       stopVidRecord(true);          // discard this attempt; onstop runs the retry
     });
     vidRecording = true;
+    vidRenderStats = null;
     vidRecFrames = 0;
     vidRecSeconds = 0;
     vidRecStart = performance.now();
@@ -3047,10 +3370,7 @@
     player.playbackRate = 1;                // a real-time recording must run at 1×
     player.currentTime = 0;
     if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.currentTime = 0; vidBgMedia.play(); } catch (e) {} }
-    vidFocus = vidPrevFocus = -1;
-    vidTransT = vidLitT = -1;
-    vidLit = false;
-    vidPitch = 0;
+    vidResetState();
     player.addEventListener('ended', vidOnEnded);
     vidRecorder.start(500);
     setTimeout(() => player.play(), 120);
@@ -3122,10 +3442,15 @@
   function vidResultSummary(blob, codecs) {
     const size = vidExportSize();
     const target = vidFps();
-    // the frame rate is capped by BOTH how fast we could draw and the rate the
-    // stream is sampled at — drawing at 60 while capturing 30 still yields 30
-    const drawn = vidRecSeconds > 0.5 ? vidRecFrames / vidRecSeconds : target;
-    const got = Math.min(drawn, target);
+    let got;
+    if (vidRenderStats) {
+      got = target;         // every frame was drawn and encoded; no clock to fall behind
+    } else {
+      // the frame rate is capped by BOTH how fast we could draw and the rate the
+      // stream is sampled at — drawing at 60 while capturing 30 still yields 30
+      const drawn = vidRecSeconds > 0.5 ? vidRecFrames / vidRecSeconds : target;
+      got = Math.min(drawn, target);
+    }
     const bits = [];
     bits.push(blob.type.indexOf('mp4') >= 0 ? 'MP4' : 'WebM');
     if (codecs.video) bits.push(codecs.video);
@@ -3134,13 +3459,22 @@
     bits.push(Math.round(got) + ' fps');
     bits.push(Math.round(blob.size / 1048576 * 10) / 10 + ' MB');
     const warn = [];
-    if (got < target * 0.85)
+    if (vidRenderStats) {
+      const secs = Math.max(0.1, vidRenderStats.seconds);
+      const songSecs = vidRenderStats.frames / target;
+      bits.push('rendered in ' + Math.round(secs) + 's' +
+                (songSecs > secs * 1.1 ? ' (' + (songSecs / secs).toFixed(1) + '× real time)' : ''));
+      if (!vidRenderStats.audio) warn.push('The audio could not be encoded, so this video is silent.');
+      if ($('vidCodec').value === 'h265')
+        warn.push('The fast renderer writes H.264 — choose "record in real time" if you need H.265.');
+    } else if (got < target * 0.85) {
       warn.push('This machine only kept up with ' + Math.round(got) + ' of ' + target +
                 ' fps, so the scroll may judder. Try 1080p, or 30 fps.');
+    }
     if (codecs.audio === 'Opus' && blob.type.indexOf('mp4') >= 0)
       warn.push('The browser chose Opus audio inside an MP4 — Apple players (QuickTime, iMovie, ' +
                 'Final Cut) may play it silently. Recording again often lands on AAC.');
-    if (codecs.video === 'H.264' && $('vidCodec').value === 'h265')
+    if (!vidRenderStats && codecs.video === 'H.264' && $('vidCodec').value === 'h265')
       warn.push('H.265 was not available, so this was recorded as H.264.');
     return { line: bits.join(' · '), warn };
   }
@@ -3208,6 +3542,7 @@
     return {
       format: $('vidFormat').value, bg: $('vidBg').value,
       quality: $('vidQuality').value, fps: +$('vidFps').value, codec: $('vidCodec').value,
+      engine: $('vidEngine').value,
       active: $('vidActiveColor').value, base: $('vidBaseColor').value, next: $('vidNextColor').value,
       font: $('vidFont').value, weight: $('vidWeight').value,
       enFont: $('vidEnFont').value, enWeight: $('vidEnWeight').value,
@@ -3236,6 +3571,7 @@
     if (v.quality) $('vidQuality').value = v.quality;
     if (v.fps) $('vidFps').value = String(v.fps);
     if (v.codec && (v.codec !== 'h265' || vidHevcSupported())) $('vidCodec').value = v.codec;
+    if (v.engine) $('vidEngine').value = v.engine;
     if (v.weight) $('vidWeight').value = v.weight;
     if (v.enWeight) $('vidEnWeight').value = v.enWeight;
     if (v.enSize != null) $('vidEnSize').value = v.enSize;
@@ -3308,8 +3644,16 @@
   ['change', 'pointerup', 'pointercancel', 'blur'].forEach(ev =>
     $('vidSeek').addEventListener(ev, () => { vidSeeking = false; }));
   $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
-  $('vidRecordBtn').addEventListener('click', startVidRecord);
-  $('vidCancelBtn').addEventListener('click', () => stopVidRecord(true));
+  $('vidRecordBtn').addEventListener('click', () => {
+    if (vidRendering || vidRecording) return;
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
+    if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
+  });
+  $('vidCancelBtn').addEventListener('click', () => {
+    if (vidRendering) { vidCancelled = true; return; }
+    stopVidRecord(true);
+  });
   // the video panel's stamping mode is the sidebar's — drive the real control
   // so its own change handler does the rest
   $('vidMode').addEventListener('change', () => {
@@ -3342,7 +3686,7 @@
     } catch (err) { toast('Could not read that font file', true); }
   });
   ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec',
-   'vidFont', 'vidWeight', 'vidEnFont', 'vidEnWeight', 'vidEnSize', 'vidEnGap', 'vidEnGlow',
+   'vidEngine', 'vidFont', 'vidWeight', 'vidEnFont', 'vidEnWeight', 'vidEnSize', 'vidEnGap', 'vidEnGlow',
    'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish',
@@ -3352,8 +3696,8 @@
    'vidLogoPos']
     .forEach(id => $(id).addEventListener('input', () => {
       if (id === 'vidFormat' || id === 'vidQuality') { initVidCanvas(); refreshLogoUI(); }
-      if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidFps' || id === 'vidCodec')
-        refreshQualityUI();
+      if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidFps' || id === 'vidCodec' ||
+          id === 'vidEngine') refreshQualityUI();
       if (id === 'vidWmMode') refreshLogoUI();
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
