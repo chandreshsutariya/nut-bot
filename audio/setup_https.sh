@@ -105,26 +105,65 @@ wait_200 "http://127.0.0.1/login" "$HOST" \
 echo "  proxy reaches the app"
 
 say "Getting the certificate"
-if ! command -v certbot >/dev/null || ! [ -d /usr/lib/python3/dist-packages/certbot_nginx ]; then
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx
+
+# A working certbot must actually run and expose the nginx plugin. The Ubuntu
+# package often cannot: its pyOpenSSL is too old for the newer `cryptography`
+# that pip-installed tools (torch, demucs, whisper) bring in system-wide, and
+# it dies with "module 'lib' has no attribute X509_V_FLAG_NOTIFY_POLICY".
+# Upgrading pyOpenSSL system-wide could break those tools, so fall back to a
+# self-contained virtualenv that shares nothing with the system packages.
+CERTBOT=""
+certbot_works() {
+  local exe="$1"
+  "$exe" --version >/dev/null 2>&1 && "$exe" plugins 2>/dev/null | grep -qi nginx
+}
+
+if command -v certbot >/dev/null 2>&1 && certbot_works certbot; then
+  CERTBOT=certbot
+else
+  if ! command -v certbot >/dev/null 2>&1; then
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot python3-certbot-nginx || true
+  fi
+  if command -v certbot >/dev/null 2>&1 && certbot_works certbot; then
+    CERTBOT=certbot
+  fi
 fi
+
+if [ -z "$CERTBOT" ]; then
+  echo "  the packaged certbot cannot run here — installing an isolated one in /opt/certbot"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv >/dev/null
+  rm -rf /opt/certbot
+  python3 -m venv /opt/certbot
+  /opt/certbot/bin/pip install -q --upgrade pip setuptools wheel
+  /opt/certbot/bin/pip install -q certbot certbot-nginx
+  CERTBOT=/opt/certbot/bin/certbot
+  certbot_works "$CERTBOT" || die "could not get a working certbot even in a venv"
+  ln -sf /opt/certbot/bin/certbot /usr/local/bin/certbot
+  # the packaged timer would run the broken binary — replace it
+  systemctl disable --now certbot.timer >/dev/null 2>&1 || true
+  cat > /etc/cron.d/certbot-venv <<'CRON'
+0 3,15 * * * root /opt/certbot/bin/certbot renew -q --deploy-hook "systemctl reload nginx"
+CRON
+  echo "  renewal scheduled in /etc/cron.d/certbot-venv"
+fi
+echo "  using: $($CERTBOT --version 2>&1 | head -1)"
 
 if [ "$EMAIL" = none ]; then
   MAILARG=(--register-unsafely-without-email)
 else
   MAILARG=(-m "$EMAIL")
 fi
-certbot --nginx -d "$HOST" --agree-tos --non-interactive --redirect "${MAILARG[@]}"
+"$CERTBOT" --nginx -d "$HOST" --agree-tos --non-interactive --redirect "${MAILARG[@]}"
 
 say "Checking the result"
 wait_200 "https://${HOST}/login" "" 30 \
   || die "HTTPS did not come up cleanly — see: journalctl -u nginx -n 50"
 echo "  https://${HOST}/login -> 200"
 
-certbot renew --dry-run >/dev/null 2>&1 \
+"$CERTBOT" renew --dry-run >/dev/null 2>&1 \
   && echo "  automatic renewal: working" \
-  || echo "  NOTE: renewal dry-run failed — check 'certbot renew --dry-run'"
+  || echo "  NOTE: renewal dry-run failed — check '$CERTBOT renew --dry-run'"
 
 cat <<DONE
 
