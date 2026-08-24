@@ -662,17 +662,22 @@
         </div>
 
         <div class="vid-pane" id="vidPaneText">
-        <h2>Colours</h2>
-        <div class="vid-colors">
+        <h2>Gujarati line</h2>
+        <select id="vidFont" style="width:100%;"></select>
+        <div class="vid-colors" style="margin-top:6px;">
           <div><label class="hint">Active</label><input type="color" id="vidActiveColor" value="#34d399"></div>
           <div><label class="hint">Normal</label><input type="color" id="vidBaseColor" value="#ffffff"></div>
-          <div><label class="hint">Next line</label><input type="color" id="vidNextColor" value="#cfd8e8"></div>
+          <div><label class="hint">Other lines</label><input type="color" id="vidNextColor" value="#cfd8e8"></div>
         </div>
-        <h2>Size &amp; glow</h2>
-        <label class="hint">Text size</label>
+        <label class="hint" style="margin-top:6px;">Text size</label>
         <input type="range" id="vidTextSize" min="40" max="220" value="100">
         <label class="hint">Glow</label>
         <input type="range" id="vidGlow" min="0" max="40" value="14">
+        <select id="vidWeight" style="width:100%;margin-top:6px;">
+          <option value="400">Weight: regular</option>
+          <option value="600">Weight: semi-bold</option>
+          <option value="700" selected>Weight: bold</option>
+        </select>
         <h2>Highlight</h2>
         <select id="vidStyle" style="width:100%;">
           <option value="box" selected>🔲 Filled box behind the word</option>
@@ -686,6 +691,42 @@
           <option value="custom">🎚 Custom…</option>
         </select>
         <input type="range" id="vidPosY" min="5" max="95" value="50">
+
+        <details id="vidEnBox">
+          <summary>▸ English line</summary>
+          <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
+            <input type="checkbox" id="vidEnglish" checked> Show the English line
+          </label>
+          <label class="hint" style="margin-top:8px;">Font</label>
+          <select id="vidEnFont" style="width:100%;"></select>
+          <label class="hint" style="margin-top:6px;">Size (% of the Gujarati line)</label>
+          <input type="range" id="vidEnSize" min="20" max="150" value="55">
+          <label class="hint">Gap under the Gujarati line</label>
+          <input type="range" id="vidEnGap" min="0" max="120" value="25">
+          <label class="hint">Glow</label>
+          <input type="range" id="vidEnGlow" min="0" max="40" value="14">
+          <select id="vidEnWeight" style="width:100%;margin-top:6px;">
+            <option value="400">Weight: regular</option>
+            <option value="600" selected>Weight: semi-bold</option>
+            <option value="700">Weight: bold</option>
+          </select>
+          <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:8px;">
+            <input type="checkbox" id="vidEnSameColor" checked> Use the Gujarati colours
+          </label>
+          <div class="vid-colors" id="vidEnColors" style="display:none;margin-top:6px;">
+            <div><label class="hint">Active</label><input type="color" id="vidEnActiveColor" value="#34d399"></div>
+            <div><label class="hint">Normal</label><input type="color" id="vidEnBaseColor" value="#ffffff"></div>
+            <div><label class="hint">Other lines</label><input type="color" id="vidEnNextColor" value="#cfd8e8"></div>
+          </div>
+        </details>
+
+        <details id="vidFontBox">
+          <summary>▸ Custom fonts</summary>
+          <label class="filelabel" for="vidFontFile" style="width:100%;">⬆ Add a font file (.ttf .otf .woff2)…</label>
+          <input type="file" id="vidFontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff2">
+          <div id="vidFontList"></div>
+          <div class="hint">Added fonts show up in both font lists above and are packed into the saved project, so the same lettering follows the file to another computer.</div>
+        </details>
 
         <details id="vidShadowBox">
           <summary>▸ Shadow &amp; outline</summary>
@@ -729,10 +770,6 @@
         </label>
         <div class="hint">Painted at full strength in the “Next line” colour, so the lines ahead
           can be read rather than squinted at.</div>
-        <h2>English</h2>
-        <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
-          <input type="checkbox" id="vidEnglish" checked> Include the English lyrics
-        </label>
         </div>
 
         <div class="vid-pane" id="vidPaneExtras">
@@ -2046,7 +2083,110 @@
   // draws the karaoke onto a real-resolution canvas and records it with
   // MediaRecorder while the song plays once in real time
   const vidCanvas = $('videoCanvas'), vidCtx = vidCanvas.getContext('2d');
-  const VID_FONT = '"Noto Sans Gujarati", "Mukta Vaani", system-ui, -apple-system, "Segoe UI", sans-serif';
+  // Fonts offered for the video. Only families that ship with an OS are listed
+  // — the app has to work offline — and anything else arrives by upload.
+  const VID_FONT_LIST = [
+    { id: 'auto',     name: 'Automatic (system Gujarati)', stack: '"Noto Sans Gujarati","Mukta Vaani","Gujarati Sangam MN","Shruti","Nirmala UI",system-ui,-apple-system,"Segoe UI",sans-serif' },
+    { id: 'noto',     name: 'Noto Sans Gujarati',  stack: '"Noto Sans Gujarati",sans-serif' },
+    { id: 'mukta',    name: 'Mukta Vaani',         stack: '"Mukta Vaani",sans-serif' },
+    { id: 'sangam',   name: 'Gujarati Sangam MN',  stack: '"Gujarati Sangam MN",sans-serif' },
+    { id: 'kohinoor', name: 'Kohinoor Gujarati',   stack: '"Kohinoor Gujarati",sans-serif' },
+    { id: 'shruti',   name: 'Shruti',              stack: '"Shruti",sans-serif' },
+    { id: 'nirmala',  name: 'Nirmala UI',          stack: '"Nirmala UI",sans-serif' },
+    { id: 'serif',    name: 'Serif',               stack: 'Georgia,"Times New Roman",serif' },
+    { id: 'sans',     name: 'Sans',                stack: 'Helvetica,Arial,sans-serif' },
+    { id: 'display',  name: 'Display',             stack: '"Trebuchet MS",Verdana,sans-serif' },
+    { id: 'mono',     name: 'Monospace',           stack: 'ui-monospace,Menlo,Consolas,monospace' }
+  ];
+  const VID_FONT = VID_FONT_LIST[0].stack;
+  let vidCustomFonts = [];        // {id, name, family, data} — uploaded, travels with the project
+
+  function vidFontStack(id) {
+    const built = VID_FONT_LIST.find(f => f.id === id);
+    if (built) return built.stack;
+    const custom = vidCustomFonts.find(f => f.id === id);
+    return custom ? '"' + custom.family + '",' + VID_FONT : VID_FONT;
+  }
+
+  // the family + weight each line is drawn with
+  function vidGjFont() { return vidFontStack($('vidFont').value); }
+  function vidEnFont() { return vidFontStack($('vidEnFont').value); }
+
+  function refreshFontSelects() {
+    for (const id of ['vidFont', 'vidEnFont']) {
+      const sel = $(id);
+      const keep = sel.value;
+      sel.innerHTML = '';
+      const add = (v, label) => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = label;
+        sel.appendChild(o);
+      };
+      VID_FONT_LIST.forEach(f => add(f.id, f.name));
+      vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
+      sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : 'auto';
+    }
+    const list = $('vidFontList');
+    list.innerHTML = '';
+    vidCustomFonts.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'hint';
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;';
+      const nm = document.createElement('span');
+      nm.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+      nm.textContent = f.name;
+      nm.style.fontFamily = '"' + f.family + '",' + VID_FONT;
+      row.appendChild(nm);
+      const del = document.createElement('button');
+      del.textContent = '\u2716';
+      del.title = 'Remove this font';
+      del.addEventListener('click', () => {
+        vidCustomFonts = vidCustomFonts.filter(x => x.id !== f.id);
+        for (const id of ['vidFont', 'vidEnFont'])
+          if ($(id).value === f.id) $(id).value = 'auto';
+        refreshFontSelects();
+        saveCustomFonts();
+        saveLocal();
+      });
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  // register an uploaded font with the page so canvas can draw with it
+  function saveCustomFonts() {
+    idbPutAsset('fonts', vidCustomFonts.map(f => ({ id: f.id, name: f.name, family: f.family, data: f.data })));
+  }
+
+  // bring uploaded fonts back after a reload
+  async function restoreCustomFonts() {
+    const saved = await idbGetAsset('fonts');
+    if (!saved || !saved.length) return;
+    for (const f of saved) {
+      try {
+        const buf = await (await fetch(f.data)).arrayBuffer();
+        const face = new FontFace(f.family, buf);
+        await face.load();
+        document.fonts.add(face);
+        if (!vidCustomFonts.some(x => x.id === f.id)) vidCustomFonts.push(f);
+      } catch (e) {}
+    }
+    refreshFontSelects();
+  }
+
+  async function addCustomFont(name, dataUrl) {
+    const id = 'cf_' + name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 16) + '_' + vidCustomFonts.length;
+    const family = 'VidFont_' + id;
+    const buf = await (await fetch(dataUrl)).arrayBuffer();
+    const face = new FontFace(family, buf);
+    await face.load();
+    document.fonts.add(face);
+    vidCustomFonts = vidCustomFonts.filter(f => f.name !== name);
+    vidCustomFonts.push({ id, name, family, data: dataUrl });
+    refreshFontSelects();
+    saveCustomFonts();
+    return id;
+  }
   let vidLoopOn = false, vidRecording = false, vidRecorder = null, vidCancelled = false, vidChunks = [];
   // encoder fallback: some browsers advertise MP4 recording but its encoder
   // then fails to initialize — remember failures and retry with the next format
@@ -2275,30 +2415,40 @@
     for (let i = 0; i < words.length; i++)
       if (words[i].line === ln) gw.push({ text: words[i].text, i });
     if (!gw.length) return null;
-    const fontPx = Math.round(vidScale(c) * (+$('vidTextSize').value || 100) * (sizeMul || 1));
+    const sc = vidScale(c);
+    const fontPx = Math.round(sc * (+$('vidTextSize').value || 100) * (sizeMul || 1));
     const aCol = $('vidActiveColor').value, bCol = baseColOverride || $('vidBaseColor').value;
-    const glow = Math.round(vidScale(c) * (+$('vidGlow').value || 0));
+    const glow = Math.round(sc * (+$('vidGlow').value || 0));
     const boxStyle = $('vidStyle').value === 'box';
     const lineLit = isCurrent && lineMode();
     const maxW = c.width * 0.9;
     const ts = vidTextStyle(c);
+    const gjFace = ($('vidWeight').value || '700') + ' ' + fontPx + 'px ' + vidGjFont();
+    // the English line carries its own font, weight, size, spacing and glow
+    const sameCol = $('vidEnSameColor').checked;
+    const enACol = sameCol ? aCol : $('vidEnActiveColor').value;
+    const enBCol = sameCol ? bCol
+                 : (baseColOverride ? $('vidEnNextColor').value : $('vidEnBaseColor').value);
+    const enGlow = Math.round(sc * (+$('vidEnGlow').value || 0));
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    ctx.font = gjFace;
     const rows = vidWrap(ctx, gw, maxW);
     // the English word k pairs with the Gujarati word k of the same line
     const k0 = lineFirstIdx(ln);
-    const enPx = Math.round(fontPx * 0.55);
+    const enPx = Math.max(8, Math.round(fontPx * ((+$('vidEnSize').value || 55) / 100)));
+    const enFace = ($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont();
     let enRows = [];
     if ($('vidEnglish').checked) {
       const toks = (enLines()[ln] || '').split(/\s+/).filter(Boolean).map((t, k) => ({ text: t, k }));
       if (toks.length) {
-        ctx.font = '600 ' + enPx + 'px ' + VID_FONT;
+        ctx.font = enFace;
         enRows = vidWrap(ctx, toks, maxW);
       }
     }
-    const rowH = fontPx * 1.5, enRowH = enPx * 1.55, gap = fontPx * 0.25;
+    const rowH = fontPx * 1.5, enRowH = enPx * 1.55;
+    const gap = fontPx * ((+$('vidEnGap').value || 25) / 100);
     const total = rows.length * rowH + (enRows.length ? enRows.length * enRowH + gap : 0);
     const pos = $('vidPos').value;
     let top;
@@ -2308,7 +2458,7 @@
     else top = (c.height - total) / 2;
     top += dy;
     const top0 = top;
-    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    ctx.font = gjFace;
     const spaceW = ctx.measureText(' ').width;
     for (const row of rows) {
       const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
@@ -2337,17 +2487,18 @@
     if (enRows.length) {
       top += gap;
       const enActive = (!lineLit && activeWord >= 0 && k0 >= 0) ? activeWord - k0 : -1;
-      ctx.font = '600 ' + enPx + 'px ' + VID_FONT;
+      ctx.font = enFace;
       const enSpaceW = ctx.measureText(' ').width;
       for (const row of enRows) {
         const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - enSpaceW;
         let x = (c.width - rw) / 2;
         const cy = top + enRowH / 2;
         for (const tk of row) {
-          if (tk.k === enActive)
-            vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+          const enLit = lineLit || tk.k === enActive;
+          if (enLit)
+            vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(enACol, 0.7 * alpha), enGlow);
           else
-            vidPaint(ctx, tk.text, x, cy, hexA(bCol, 0.85 * alpha), alpha, ts, null, 0);
+            vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
           x += ctx.measureText(tk.text + ' ').width;
         }
         top += enRowH;
@@ -2383,7 +2534,7 @@
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = '700 ' + fontPx + 'px ' + VID_FONT;
+    ctx.font = ($('vidWeight').value || '700') + ' ' + fontPx + 'px ' + vidGjFont();
     const toks = title.split(/\s+/).filter(Boolean).map(t => ({ text: t }));
     const rows = vidWrap(ctx, toks, c.width * 0.9);
     const rowH = fontPx * 1.5;
@@ -2565,7 +2716,7 @@
     if (wmText) {
       ctx.save();
       const px = Math.max(16, Math.round(c.height * 0.022));
-      ctx.font = '600 ' + px + 'px ' + VID_FONT;
+      ctx.font = '600 ' + px + 'px ' + vidGjFont();
       ctx.textAlign = wmPos.includes('l') ? 'left' : wmPos.includes('c') ? 'center' : 'right';
       ctx.textBaseline = wmPos[0] === 't' ? 'top' : 'bottom';
       const x = wmPos.includes('l') ? pad : wmPos.includes('c') ? c.width / 2 : c.width - pad;
@@ -2657,6 +2808,10 @@
     $('vidQualityNote').textContent = note;
   }
 
+  function refreshEnColourUI() {
+    $('vidEnColors').style.display = $('vidEnSameColor').checked ? 'none' : 'flex';
+  }
+
   // continuous scroll and stepped motion need different controls
   function refreshMotionUI() {
     const scroll = $('vidMotion').value !== 'step';
@@ -2687,6 +2842,7 @@
     refreshLogoUI();
     refreshMotionUI();
     refreshQualityUI();
+    refreshEnColourUI();
     vidFocus = vidPrevFocus = -1;
     vidTransT = vidLitT = -1;
     vidLastFrame = 0;
@@ -2941,6 +3097,11 @@
       format: $('vidFormat').value, bg: $('vidBg').value,
       quality: $('vidQuality').value, fps: +$('vidFps').value, codec: $('vidCodec').value,
       active: $('vidActiveColor').value, base: $('vidBaseColor').value, next: $('vidNextColor').value,
+      font: $('vidFont').value, weight: $('vidWeight').value,
+      enFont: $('vidEnFont').value, enWeight: $('vidEnWeight').value,
+      enSize: +$('vidEnSize').value, enGap: +$('vidEnGap').value, enGlow: +$('vidEnGlow').value,
+      enSameColor: $('vidEnSameColor').checked, enActive: $('vidEnActiveColor').value,
+      enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
       glow: +$('vidGlow').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
@@ -2963,6 +3124,17 @@
     if (v.quality) $('vidQuality').value = v.quality;
     if (v.fps) $('vidFps').value = String(v.fps);
     if (v.codec && (v.codec !== 'h265' || vidHevcSupported())) $('vidCodec').value = v.codec;
+    if (v.weight) $('vidWeight').value = v.weight;
+    if (v.enWeight) $('vidEnWeight').value = v.enWeight;
+    if (v.enSize != null) $('vidEnSize').value = v.enSize;
+    if (v.enGap != null) $('vidEnGap').value = v.enGap;
+    if (v.enGlow != null) $('vidEnGlow').value = v.enGlow;
+    if (v.enSameColor != null) $('vidEnSameColor').checked = !!v.enSameColor;
+    if (v.enActive) $('vidEnActiveColor').value = v.enActive;
+    if (v.enBase) $('vidEnBaseColor').value = v.enBase;
+    if (v.enNext) $('vidEnNextColor').value = v.enNext;
+    if (v.font) $('vidFont').value = v.font;
+    if (v.enFont) $('vidEnFont').value = v.enFont;
     if (v.active) $('vidActiveColor').value = v.active;
     if (v.base) $('vidBaseColor').value = v.base;
     if (v.next) $('vidNextColor').value = v.next;
@@ -2994,6 +3166,7 @@
     refreshLogoUI();
     refreshMotionUI();
     refreshQualityUI();
+    refreshEnColourUI();
   }
 
   $('videoBtn').addEventListener('click', openVideoModal);
@@ -3031,13 +3204,32 @@
     $('stampMode').dispatchEvent(new Event('change', { bubbles: true }));
   });
   $('stampMode').addEventListener('change', () => { $('vidMode').value = $('stampMode').value; });
+  refreshFontSelects();
+  restoreCustomFonts();
   attachSliderNumbers($('vidSettingsCol'));
   // HEVC recording is far from universal — only offer it where it exists
   if (!vidHevcSupported()) {
     const opt = $('vidCodec').querySelector('option[value="h265"]');
     if (opt) opt.remove();
   }
+  $('vidEnSameColor').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
+  $('vidFontFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!/\.(ttf|otf|woff2?|TTF|OTF|WOFF2?)$/.test(f.name)) { toast('Not a font file', true); return; }
+    try {
+      const data = await blobToDataURL(f);
+      const id = await addCustomFont(f.name.replace(/\.[^.]+$/, ''), data);
+      $('vidFont').value = id;                 // a font you just added is the one you want
+      refreshFontSelects();
+      saveLocal();
+      toast('Font added: ' + f.name);
+    } catch (err) { toast('Could not read that font file', true); }
+  });
   ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec',
+   'vidFont', 'vidWeight', 'vidEnFont', 'vidEnWeight', 'vidEnSize', 'vidEnGap', 'vidEnGlow',
+   'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish',
    'vidTransMs', 'vidMotion', 'vidVisible',
@@ -3169,11 +3361,26 @@
   // autosave restore can bring the audio back without re-picking the file
   function idbOpen() {
     return new Promise((res, rej) => {
-      const q = indexedDB.open('stamper-db', 1);
-      q.onupgradeneeded = () => q.result.createObjectStore('audio');
+      const q = indexedDB.open('stamper-db', 2);
+      q.onupgradeneeded = () => {
+        const db = q.result;
+        if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio');
+        if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets');
+      };
       q.onsuccess = () => res(q.result);
       q.onerror = () => rej(q.error);
     });
+  }
+  function idbPutAsset(key, value) {
+    idbOpen().then(db => db.transaction('assets', 'readwrite')
+      .objectStore('assets').put(value, key)).catch(() => {});
+  }
+  function idbGetAsset(key) {
+    return idbOpen().then(db => new Promise((res, rej) => {
+      const q = db.transaction('assets').objectStore('assets').get(key);
+      q.onsuccess = () => res(q.result || null);
+      q.onerror = () => rej(q.error);
+    })).catch(() => null);
   }
   function idbPutAudio(blob, name) {
     idbOpen().then(db => db.transaction('audio', 'readwrite')
