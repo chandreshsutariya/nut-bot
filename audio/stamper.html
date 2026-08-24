@@ -313,6 +313,15 @@
   }
   #vidTransport { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   #vidTransport button { flex: none; padding: 7px 12px; }
+  /* full-screen preview: the real Fullscreen API where it is allowed, and a
+     fixed overlay everywhere else */
+  #vidStage:fullscreen, #vidStage.stage-full {
+    background: #000; border: none; border-radius: 0; padding: 0;
+  }
+  #vidStage.stage-full { position: fixed; inset: 0; z-index: 400; }
+  #vidStage:fullscreen #videoCanvas, #vidStage.stage-full #videoCanvas {
+    max-width: 100vw; max-height: 100vh; border-radius: 0; box-shadow: none;
+  }
   #vidSeek { flex: 1; min-width: 0; margin: 0; }
   #vidTime {
     flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -463,6 +472,10 @@
       <div class="btn-col">
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
         <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
+        <div class="btn-row">
+          <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
+          <button id="exportSrtEn">⬇ SRT — English only</button>
+        </div>
         <button id="exportZip" class="primary">📦 Export folder — SRTs + audio + project (.zip)</button>
         <div class="btn-row">
           <button id="saveProject">💾 Save project</button>
@@ -751,7 +764,9 @@
         <h2>How the lyrics move</h2>
         <select id="vidMotion" style="width:100%;">
           <option value="scroll" selected>📜 Continuous scroll — for singing along</option>
-          <option value="step">⤴ One line at a time</option>
+          <option value="slide">⤴ One line at a time — slide up</option>
+          <option value="fade">🌗 One line at a time — crossfade</option>
+          <option value="cut">✂ One line at a time — instant cut</option>
         </select>
         <div class="hint" id="vidMotionNote"></div>
         <div id="vidScrollOpts">
@@ -835,10 +850,28 @@
         <div id="vidTransport">
           <button id="vidPlayBtn" title="Play / pause">▶</button>
           <button id="vidRestartBtn" title="Back to the start">⟲</button>
+          <button id="vidFullBtn" title="Full screen preview">⛶</button>
           <input type="range" id="vidSeek" min="0" max="1000" value="0" title="Scrub the song">
           <span id="vidTime">0:00 / 0:00</span>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="saveModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b>💾 Save project</b>
+      <button id="saveClose">✖</button>
+    </div>
+    <div class="hint" style="margin-bottom:10px;">Tick what should travel inside the file. Anything
+      you include is restored automatically when the project is opened on another computer.</div>
+    <div id="saveList"></div>
+    <div class="hint" id="saveSize" style="margin-top:10px;"></div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button id="saveCancel">Cancel</button>
+      <button id="saveGo" class="primary">💾 Save file</button>
     </div>
   </div>
 </div>
@@ -1881,7 +1914,7 @@
     return words.map((w, i) => ({ ...w, i })).filter(w => w.start !== null);
   }
 
-  function buildWordSrt() {
+  function buildWordSrt(kind) {
     const sw = stampedWords();
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
@@ -1893,8 +1926,11 @@
       if (end <= start) end = start + 0.3;
       // the English transcription word shares its Gujarati word's stamp
       const enw = (en[sw[k].line] || [])[sw[k].i - lineFirstIdx(sw[k].line)];
-      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
-             sw[k].text + (enw ? '\n' + enw : '') + '\n\n';
+      let body;
+      if (kind === 'gj') body = sw[k].text;
+      else if (kind === 'en') { if (!enw) continue; body = enw; }
+      else body = sw[k].text + (enw ? '\n' + enw : '');
+      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + body + '\n\n';
     }
     return out;
   }
@@ -1904,7 +1940,7 @@
     return $('lyricsEn').value.split('\n').map(s => s.trim());
   }
 
-  function buildLineSrt() {
+  function buildLineSrt(kind) {
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
     // every line with a start gets a cue carrying the FULL line text
@@ -1932,8 +1968,11 @@
       else end = Math.min(lines[k].lastStart + off + 2.5, dur);
       if (end <= start) end = start + 0.5;
       const e = en[lines[k].line];
-      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' +
-             lines[k].text + (e ? '\n' + e : '') + '\n\n';
+      let body;
+      if (kind === 'gj') body = lines[k].text;
+      else if (kind === 'en') { if (!e) continue; body = e; }
+      else body = lines[k].text + (e ? '\n' + e : '');
+      out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + body + '\n\n';
     }
     return out;
   }
@@ -2192,6 +2231,9 @@
   // then fails to initialize — remember failures and retry with the next format
   let vidBadMimes = {}, vidRetryPending = false;
   let vidBgMedia = null, vidWmImg = null, vidAudioDest = null;
+  // the original files behind the background and logo, kept so they can be
+  // packed into a saved project and restored on another machine
+  let vidBgBlob = null, vidBgKind = '', vidBgName = '', vidWmBlob = null, vidWmName = '';
   // rolling two-line state: the focus line sits in the main slot (dim before
   // its stamp, bright while sung); when the focus moves on, the finished line
   // rolls up and away while the next one glides up into its place
@@ -2622,7 +2664,8 @@
     }
     if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha, -rise * 0.5 * (1 - titleAlpha));
     const lyr = 1 - titleAlpha;                               // the lyrics fade in underneath
-    const scrollMode = $('vidMotion').value !== 'step';
+    const motion = $('vidMotion').value;
+    const scrollMode = motion === 'scroll';
     const showOthers = $('vidNextLine').checked;
     const anchorLine = scrollMode ? vidScroll : vidFocus;
     if (anchorLine >= -1.5 && lineCount > 0 && lyr > 0) {
@@ -2638,9 +2681,10 @@
         above = showOthers ? Math.max(0.55, half * 0.85) : 0.55;
         below = showOthers ? Math.max(0.55, half * 1.15) : 0.55;
       } else {
-        // stepped: the stack glides one slot per line change
+        // stepped: slide travels, fade swaps in place, cut jumps straight there
         const from = vidPrevFocus >= 0 ? vidPrevFocus : vidFocus;
-        scrollPos = from + (vidFocus - from) * roll;
+        const r = motion === 'cut' ? 1 : roll;
+        scrollPos = motion === 'fade' ? vidFocus : from + (vidFocus - from) * r;
         shift = 0;
         above = 1.3;
         below = showOthers ? 2 : 1.3;
@@ -2653,7 +2697,10 @@
       cand.sort((a, b) => Math.abs(b - scrollPos + shift) - Math.abs(a - scrollPos + shift));
       let focusInfo = null;
       for (const ln of cand) {
-        const d = ln - scrollPos + shift;      // 0 = the reading anchor
+        // crossfade keeps the outgoing line in the reading slot and dissolves
+        // it, rather than moving it anywhere
+        const fading = motion === 'fade' && ln === vidPrevFocus && ln !== vidFocus && roll < 1;
+        const d = fading ? 0 : ln - scrollPos + shift;   // 0 = the reading anchor
         const active = ln === st.line;
         let a, sizeMul;
         if (scrollMode) {
@@ -2673,6 +2720,10 @@
             a = Math.max(f, trail);
           }
           sizeMul = 0.6 + 0.4 * f;
+          if (motion === 'fade') {
+            if (fading) a *= 1 - roll;            // dissolve the old line out
+            else if (ln === vidFocus) a *= roll;  // and the new one in
+          }
         }
         if (a <= 0.01) continue;
         const other = !active && (scrollMode || ln !== vidFocus);
@@ -2814,12 +2865,16 @@
 
   // continuous scroll and stepped motion need different controls
   function refreshMotionUI() {
-    const scroll = $('vidMotion').value !== 'step';
+    let m = $('vidMotion').value;
+    if (m === 'step') { $('vidMotion').value = m = 'slide'; }   // projects saved earlier
+    const scroll = m === 'scroll';
     $('vidScrollOpts').style.display = scroll ? '' : 'none';
-    $('vidStepOpts').style.display = scroll ? 'none' : '';
-    $('vidMotionNote').textContent = scroll
-      ? 'The whole page creeps upward as the kirtan is sung, so nothing ever jumps and singers keep their place.'
-      : 'Lines swap one at a time. Snappier for reels, but singers can lose their place.';
+    $('vidStepOpts').style.display = (scroll || m === 'cut') ? 'none' : '';
+    $('vidMotionNote').textContent =
+      scroll ? 'The whole page creeps upward as the kirtan is sung, so nothing ever jumps and singers keep their place.'
+    : m === 'slide' ? 'The finished line slides up and out while the next one takes its place.'
+    : m === 'fade'  ? 'The finished line dissolves and the next one appears in the same spot.'
+    : 'Lines change instantly, with no animation at all.';
   }
 
   // the logo can be a corner badge or cover the whole frame — the size and
@@ -2831,6 +2886,62 @@
     $('vidLogoNote').textContent = !vidWmImg ? ''
       : full ? 'This logo fills the whole frame — it matches the video’s shape.'
              : 'Shown as a badge. A logo the same shape as the video fills the frame automatically.';
+  }
+
+  // one place that turns a blob into the live background, so uploads, project
+  // loads and reload-restores all behave identically
+  function setVidBackground(blob, kind, name) {
+    if (kind !== 'video' && kind !== 'image') return false;
+    if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
+    if (vidBgMedia && vidBgMedia.src && vidBgMedia.src.startsWith('blob:')) URL.revokeObjectURL(vidBgMedia.src);
+    const url = URL.createObjectURL(blob);
+    if (kind === 'video') {
+      const v = document.createElement('video');
+      v.src = url; v.muted = true; v.loop = true; v.playsInline = true;
+      v.play().catch(() => {});
+      vidBgMedia = v;
+    } else {
+      const img = new Image();
+      img.src = url;
+      vidBgMedia = img;
+    }
+    vidBgBlob = blob; vidBgKind = kind; vidBgName = name || '';
+    $('vidBgRemove').style.display = '';
+    return true;
+  }
+
+  function setVidLogo(blob, name) {
+    if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
+    vidWmImg = new Image();
+    vidWmImg.addEventListener('load', refreshLogoUI);   // its shape decides badge vs full frame
+    vidWmImg.src = URL.createObjectURL(blob);
+    vidWmBlob = blob; vidWmName = name || '';
+    $('vidWmRemove').style.display = '';
+  }
+
+  // bring background and logo back after a reload
+  function restoreVidAssets() {
+    idbGetAsset('bg').then(a => { if (a && a.blob) setVidBackground(a.blob, a.kind, a.name); }).catch(() => {});
+    idbGetAsset('logo').then(a => { if (a && a.blob) setVidLogo(a.blob, a.name); }).catch(() => {});
+  }
+
+  // full-screen preview — the same frame the export will contain, filling the
+  // screen so you can judge it the way viewers will see it
+  function toggleVidFullscreen() {
+    const stage = $('vidStage');
+    if (document.fullscreenElement === stage) { document.exitFullscreen(); return; }
+    if (stage.classList.contains('stage-full')) { stage.classList.remove('stage-full'); return; }
+    if (stage.requestFullscreen) {
+      stage.requestFullscreen().catch(() => stage.classList.add('stage-full'));
+    } else if (stage.webkitRequestFullscreen) {
+      try { stage.webkitRequestFullscreen(); } catch (e) { stage.classList.add('stage-full'); }
+    } else {
+      stage.classList.add('stage-full');
+    }
+  }
+
+  function vidFullscreenOn() {
+    return document.fullscreenElement === $('vidStage') || $('vidStage').classList.contains('stage-full');
   }
 
   function openVideoModal() {
@@ -2855,6 +2966,7 @@
   }
 
   function closeVideoModal() {
+    if (vidFullscreenOn()) toggleVidFullscreen();
     if (vidRecording) stopVidRecord(true);
     vidLoopOn = false;
     if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
@@ -3195,6 +3307,7 @@
   });
   ['change', 'pointerup', 'pointercancel', 'blur'].forEach(ev =>
     $('vidSeek').addEventListener(ev, () => { vidSeeking = false; }));
+  $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
   $('vidRecordBtn').addEventListener('click', startVidRecord);
   $('vidCancelBtn').addEventListener('click', () => stopVidRecord(true));
   // the video panel's stamping mode is the sidebar's — drive the real control
@@ -3206,6 +3319,7 @@
   $('stampMode').addEventListener('change', () => { $('vidMode').value = $('stampMode').value; });
   refreshFontSelects();
   restoreCustomFonts();
+  restoreVidAssets();
   attachSliderNumbers($('vidSettingsCol'));
   // HEVC recording is far from universal — only offer it where it exists
   if (!vidHevcSupported()) {
@@ -3249,47 +3363,62 @@
     const f = e.target.files[0];
     if (!f) return;
     if (vidBgMedia && vidBgMedia.src && vidBgMedia.src.startsWith('blob:')) URL.revokeObjectURL(vidBgMedia.src);
-    if (f.type.startsWith('video/')) {
-      const v = document.createElement('video');
-      v.src = URL.createObjectURL(f);
-      v.muted = true;
-      v.loop = true;
-      v.playsInline = true;
-      v.play().catch(() => {});
-      vidBgMedia = v;
-    } else if (f.type.startsWith('image/')) {
-      const img = new Image();
-      img.src = URL.createObjectURL(f);
-      vidBgMedia = img;
-    } else { toast('Not an image or video file', true); e.target.value = ''; return; }
-    $('vidBgRemove').style.display = '';
+    if (!setVidBackground(f, f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : '', f.name)) {
+      toast('Not an image or video file', true); e.target.value = ''; return;
+    }
+    idbPutAsset('bg', { blob: f, kind: vidBgKind, name: f.name });
     toast('Background loaded: ' + f.name);
     e.target.value = '';
   });
   $('vidBgRemove').addEventListener('click', () => {
     if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
     if (vidBgMedia && vidBgMedia.src && vidBgMedia.src.startsWith('blob:')) URL.revokeObjectURL(vidBgMedia.src);
-    vidBgMedia = null;
+    vidBgMedia = null; vidBgBlob = null; vidBgKind = ''; vidBgName = '';
     $('vidBgRemove').style.display = 'none';
+    idbPutAsset('bg', null);
   });
   $('vidWmFile').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
     if (!f.type.startsWith('image/')) { toast('Not an image file', true); e.target.value = ''; return; }
-    if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
-    vidWmImg = new Image();
-    vidWmImg.addEventListener('load', refreshLogoUI);   // its shape decides badge vs full frame
-    vidWmImg.src = URL.createObjectURL(f);
-    $('vidWmRemove').style.display = '';
+    setVidLogo(f, f.name);
+    idbPutAsset('logo', { blob: f, name: f.name });
     toast('Logo loaded: ' + f.name);
     e.target.value = '';
   });
   $('vidWmRemove').addEventListener('click', () => {
     if (vidWmImg && vidWmImg.src && vidWmImg.src.startsWith('blob:')) URL.revokeObjectURL(vidWmImg.src);
-    vidWmImg = null;
+    vidWmImg = null; vidWmBlob = null; vidWmName = '';
     $('vidWmRemove').style.display = 'none';
     refreshLogoUI();
+    idbPutAsset('logo', null);
   });
+
+  // unpack fonts, logo and background that travelled inside a project file
+  async function restoreProjectAssets(d) {
+    const a = d && d.assets;
+    if (a && Array.isArray(a.fonts)) {
+      for (const f of a.fonts) {
+        try { await addCustomFont(f.name, f.data); } catch (e) {}
+      }
+      if (d.video) {   // re-apply now that the families exist
+        if (d.video.font) $('vidFont').value = d.video.font;
+        if (d.video.enFont) $('vidEnFont').value = d.video.enFont;
+      }
+    }
+    if (a && a.logo && a.logo.data) {
+      try { setVidLogo(await (await fetch(a.logo.data)).blob(), a.logo.name); idbPutAsset('logo', { blob: vidWmBlob, name: vidWmName }); } catch (e) {}
+    }
+    if (a && a.bg && a.bg.data) {
+      try {
+        const blob = await (await fetch(a.bg.data)).blob();
+        setVidBackground(blob, a.bg.kind, a.bg.name);
+        idbPutAsset('bg', { blob, kind: a.bg.kind, name: a.bg.name });
+      } catch (e) {}
+    }
+    if (Array.isArray(d.missing) && d.missing.length)
+      toast('This project was saved without its ' + d.missing.join(', '), true);
+  }
 
   // ---------- project save/load ----------
   function projectData() {
@@ -3316,6 +3445,7 @@
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
+    restoreProjectAssets(d);
     applyVidSettings(d.video);
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
@@ -3733,6 +3863,19 @@
     download(buildLineSrt(), baseName() + '_lines.srt');
     toast('Line-by-line SRT exported');
   });
+  // one language per file, for players that show a single subtitle track
+  $('exportSrtGj').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    download(buildLineSrt('gj'), baseName() + '_gujarati.srt');
+    toast('Gujarati-only SRT exported');
+  });
+  $('exportSrtEn').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    const srt = buildLineSrt('en');
+    if (!srt.trim()) { toast('No English lyrics to export', true); return; }
+    download(srt, baseName() + '_english.srt');
+    toast('English-only SRT exported');
+  });
   $('exportZip').addEventListener('click', async () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
     const enc = new TextEncoder();
@@ -3741,6 +3884,10 @@
       { name: folder + '/' + folder + '_lines.srt', data: enc.encode(buildLineSrt()) },
       { name: folder + '/' + folder + '_word_by_word.srt', data: enc.encode(buildWordSrt()) },
     ];
+    if (enLines().some(l => l)) {
+      files.push({ name: folder + '/' + folder + '_gujarati.srt', data: enc.encode(buildLineSrt('gj')) });
+      files.push({ name: folder + '/' + folder + '_english.srt', data: enc.encode(buildLineSrt('en')) });
+    }
     const proj = projectData();
     if (audioBlob) {
       files.push({ name: folder + '/' + (audioName || folder + '.mp3'),
@@ -3754,15 +3901,108 @@
     download(buildZip(files), folder + '.zip', 'application/zip');
     toast(audioBlob ? 'Folder exported: SRTs + audio + project' : 'Folder exported without audio — load the audio file to include it', !audioBlob);
   });
-  $('saveProject').addEventListener('click', async () => {
-    const data = projectData();
-    if (audioBlob) {
-      try { data.audio = await blobToDataURL(audioBlob); }
-      catch (e) { toast('Could not pack the audio — saving without it', true); }
+  function fmtBytes(n) {
+    return n >= 1048576 ? (Math.round(n / 1048576 * 10) / 10) + ' MB'
+         : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+  }
+
+  // What can travel inside the project file. Everything ticked is embedded as
+  // a data URL, which costs about a third more than the raw bytes.
+  function saveBundleItems() {
+    const items = [];
+    if (audioBlob) items.push({ key: 'audio', label: 'Audio — ' + (audioName || 'track'),
+                                bytes: audioBlob.size, on: true });
+    if (vidCustomFonts.length) {
+      const bytes = vidCustomFonts.reduce((a, f) => a + Math.round(f.data.length * 0.75), 0);
+      items.push({ key: 'fonts', label: 'Custom fonts — ' + vidCustomFonts.length +
+                   ' (' + vidCustomFonts.map(f => f.name).join(', ') + ')', bytes, on: true });
     }
-    download(JSON.stringify(data, null, 2), baseName() + '_project.json', 'application/json');
-    toast(data.audio ? 'Complete project saved (audio included)' : 'Project saved — no audio loaded');
-  });
+    if (vidWmBlob) items.push({ key: 'logo', label: 'Watermark logo — ' + (vidWmName || 'image'),
+                               bytes: vidWmBlob.size, on: true });
+    if (vidBgBlob) items.push({ key: 'bg', label: 'Background ' + vidBgKind + ' — ' + (vidBgName || ''),
+                               bytes: vidBgBlob.size,
+                               // a background video can be hundreds of MB — off unless asked for
+                               on: vidBgKind === 'image' && vidBgBlob.size < 25 * 1048576 });
+    return items;
+  }
+
+  function openSaveModal() {
+    const items = saveBundleItems();
+    const box = $('saveList');
+    box.innerHTML = '';
+    if (!items.length) {
+      box.innerHTML = '<div class="hint">Nothing extra to pack — the file will hold the lyrics, ' +
+                      'stamps and every video setting.</div>';
+    }
+    for (const it of items) {
+      const row = document.createElement('label');
+      row.className = 'hint';
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;cursor:pointer;margin-bottom:6px;';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = it.on;
+      cb.dataset.key = it.key;
+      cb.dataset.bytes = it.bytes;
+      cb.addEventListener('change', updateSaveSize);
+      row.appendChild(cb);
+      const txt = document.createElement('span');
+      txt.style.flex = '1';
+      txt.textContent = it.label + '  (' + fmtBytes(it.bytes) + ')';
+      row.appendChild(txt);
+      box.appendChild(row);
+    }
+    updateSaveSize();
+    $('saveModal').classList.add('show');
+  }
+
+  function updateSaveSize() {
+    let bytes = 0;
+    $('saveList').querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      if (cb.checked) bytes += +cb.dataset.bytes || 0;
+    });
+    const packed = Math.round(bytes * 1.37);      // data-URL overhead
+    $('saveSize').textContent = 'Estimated file size: ' + fmtBytes(packed + 40000) +
+      (packed > 300 * 1048576 ? ' — that is very large; consider leaving the background out.' : '');
+  }
+
+  function closeSaveModal() { $('saveModal').classList.remove('show'); }
+  $('saveClose').addEventListener('click', closeSaveModal);
+  $('saveCancel').addEventListener('click', closeSaveModal);
+  $('saveGo').addEventListener('click', doSaveProject);
+
+  async function doSaveProject() {
+    const picked = {};
+    $('saveList').querySelectorAll('input[type="checkbox"]').forEach(cb => { picked[cb.dataset.key] = cb.checked; });
+    closeSaveModal();
+    toast('Packing the project…');
+    const data = projectData();
+    data.assets = {};
+    data.missing = [];
+    // each asset is packed on its own — one that fails must not take the
+    // others down with it
+    const pack = async (want, label, fn) => {
+      if (!want) { data.missing.push(label); return; }
+      try { await fn(); }
+      catch (e) {
+        data.missing.push(label);
+        toast('Could not pack the ' + label + ' — saved without it', true);
+      }
+    };
+    if (audioBlob) await pack(picked.audio, 'audio', async () => { data.audio = await blobToDataURL(audioBlob); });
+    if (vidCustomFonts.length) await pack(picked.fonts, 'fonts', async () => {
+      data.assets.fonts = vidCustomFonts.map(f => ({ name: f.name, data: f.data }));
+    });
+    if (vidWmBlob) await pack(picked.logo, 'logo', async () => {
+      data.assets.logo = { name: vidWmName, data: await blobToDataURL(vidWmBlob) };
+    });
+    if (vidBgBlob) await pack(picked.bg, 'background', async () => {
+      data.assets.bg = { name: vidBgName, kind: vidBgKind, data: await blobToDataURL(vidBgBlob) };
+    });
+    download(JSON.stringify(data), baseName() + '_project.json', 'application/json');
+    toast('Project saved' + (data.missing.length ? ' (without ' + data.missing.join(', ') + ')' : ' with everything'));
+  }
+
+  $('saveProject').addEventListener('click', openSaveModal);
   $('loadProjectFile').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
@@ -3815,6 +4055,12 @@
       if (e.code === 'Escape' || e.key === '?') { e.preventDefault(); closeShortcuts(); }
       return;
     }
+    // --- save chooser ---
+    if ($('saveModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); closeSaveModal(); }
+      else if (e.code === 'Enter') { e.preventDefault(); doSaveProject(); }
+      return;
+    }
     // --- data box: only Escape ---
     if ($('dataModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeDataBox(); }
@@ -3841,6 +4087,7 @@
     }
     // --- 🎬 video export ---
     if ($('videoModal').classList.contains('show')) {
+      if (e.code === 'Escape' && vidFullscreenOn()) { e.preventDefault(); toggleVidFullscreen(); return; }
       if (e.code === 'Escape') { e.preventDefault(); closeVideoModal(); return; }
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); togglePlay(); }
