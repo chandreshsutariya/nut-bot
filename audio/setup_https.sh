@@ -24,6 +24,23 @@ SITE=/etc/nginx/sites-available/stamper
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo; echo "==> $*"; }
 
+# nginx reloads asynchronously: the old workers keep answering for a moment
+# after systemctl returns, so poll instead of probing once
+wait_200() {
+  local url="$1" host="${2:-}" tries="${3:-24}" code=000 i
+  for (( i = 0; i < tries; i++ )); do
+    if [ -n "$host" ]; then
+      code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -H "Host: $host" "$url" || echo 000)
+    else
+      code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$url" || echo 000)
+    fi
+    [ "$code" = 200 ] && return 0
+    sleep 0.5
+  done
+  echo "  last status was $code" >&2
+  return 1
+}
+
 [ -n "$HOST" ]  || die "give the hostname, e.g. 5.9.231.70.sslip.io"
 [ -n "$EMAIL" ] || die "give an email for Let's Encrypt (or 'none')"
 [ "$(id -u)" = 0 ] || die "run with sudo"
@@ -33,7 +50,7 @@ command -v nginx >/dev/null || die "nginx is not installed"
 systemctl is-active --quiet nginx || die "nginx is not running"
 echo "  nginx: $(nginx -v 2>&1)"
 
-curl -fsS -m 5 -o /dev/null "http://127.0.0.1:${APP_PORT}/login" \
+wait_200 "http://127.0.0.1:${APP_PORT}/login" "" 10 \
   || die "the app is not answering on 127.0.0.1:${APP_PORT} — start it first (pm2 list)"
 echo "  app on ${APP_PORT}: responding"
 
@@ -83,8 +100,8 @@ nginx -t || die "nginx config test failed — nothing has been reloaded"
 systemctl reload nginx
 echo "  nginx reloaded"
 
-curl -fsS -m 8 -o /dev/null -H "Host: ${HOST}" "http://127.0.0.1/login" \
-  || die "the proxy is not reaching the app yet"
+wait_200 "http://127.0.0.1/login" "$HOST" \
+  || die "the proxy is not reaching the app — check: nginx -T | grep -n '$HOST'"
 echo "  proxy reaches the app"
 
 say "Getting the certificate"
@@ -101,10 +118,9 @@ fi
 certbot --nginx -d "$HOST" --agree-tos --non-interactive --redirect "${MAILARG[@]}"
 
 say "Checking the result"
-sleep 2
-CODE="$(curl -s -m 15 -o /dev/null -w '%{http_code}' "https://${HOST}/login" || echo 000)"
-echo "  https://${HOST}/login -> ${CODE}"
-[ "$CODE" = 200 ] || die "HTTPS did not come up cleanly (got ${CODE}) — see: journalctl -u nginx -n 50"
+wait_200 "https://${HOST}/login" "" 30 \
+  || die "HTTPS did not come up cleanly — see: journalctl -u nginx -n 50"
+echo "  https://${HOST}/login -> 200"
 
 certbot renew --dry-run >/dev/null 2>&1 \
   && echo "  automatic renewal: working" \
