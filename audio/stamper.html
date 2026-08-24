@@ -2145,6 +2145,9 @@
   ];
   const VID_FONT = VID_FONT_LIST[0].stack;
   let vidCustomFonts = [];        // {id, name, family, data} — uploaded, travels with the project
+  // fonts load asynchronously; these hold a requested choice until it exists
+  let vidWantFont = '', vidWantEnFont = '';
+  const vidFontIdsUsed = {};      // ids handed out this session, never reused
 
   function vidFontStack(id) {
     const built = VID_FONT_LIST.find(f => f.id === id);
@@ -2169,7 +2172,11 @@
       };
       VID_FONT_LIST.forEach(f => add(f.id, f.name));
       vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
-      sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : 'auto';
+      const want = (id === 'vidFont' ? vidWantFont : vidWantEnFont) || keep;
+      const has = v => v && [...sel.options].some(o => o.value === v);
+      sel.value = has(want) ? want : (has(keep) ? keep : 'auto');
+      if (id === 'vidFont' && has(vidWantFont)) vidWantFont = '';
+      if (id === 'vidEnFont' && has(vidWantEnFont)) vidWantEnFont = '';
     }
     const list = $('vidFontList');
     list.innerHTML = '';
@@ -2213,14 +2220,27 @@
         const face = new FontFace(f.family, buf);
         await face.load();
         document.fonts.add(face);
+        vidFontIdsUsed[f.id] = true;
         if (!vidCustomFonts.some(x => x.id === f.id)) vidCustomFonts.push(f);
       } catch (e) {}
     }
     refreshFontSelects();
   }
 
-  async function addCustomFont(name, dataUrl) {
-    const id = 'cf_' + name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 16) + '_' + vidCustomFonts.length;
+  // wantId lets a project restore a font under the id it was saved with
+  async function addCustomFont(name, dataUrl, wantId) {
+    const same = vidCustomFonts.find(f => f.name === name && f.data === dataUrl);
+    if (same) return same.id;
+    let id = wantId;
+    if (!id || vidCustomFonts.some(f => f.id === id) || vidFontIdsUsed[id]) {
+      // ids must stay unique for the life of the page — deleting a font must
+      // not free its id for a different one
+      const base = 'cf_' + name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 16) + '_';
+      let n = vidCustomFonts.length;
+      while (vidFontIdsUsed[base + n] || vidCustomFonts.some(f => f.id === base + n)) n++;
+      id = base + n;
+    }
+    vidFontIdsUsed[id] = true;
     const family = 'VidFont_' + id;
     const buf = await (await fetch(dataUrl)).arrayBuffer();
     const face = new FontFace(family, buf);
@@ -2498,7 +2518,8 @@
       }
     }
     const rowH = fontPx * 1.5, enRowH = enPx * 1.55;
-    const gap = fontPx * ((+$('vidEnGap').value || 25) / 100);
+    const gapPct = parseFloat($('vidEnGap').value);
+    const gap = fontPx * ((isNaN(gapPct) ? 25 : gapPct) / 100);
     const total = rows.length * rowH + (enRows.length ? enRows.length * enRowH + gap : 0);
     const pos = $('vidPos').value;
     let top;
@@ -2675,8 +2696,10 @@
     const motion = $('vidMotion').value;
     const scrollMode = motion === 'scroll';
     const showOthers = $('vidNextLine').checked;
-    const anchorLine = scrollMode ? vidScroll : vidFocus;
-    if (anchorLine >= -1.5 && lineCount > 0 && lyr > 0) {
+    // with no line in focus there is nothing to draw — without this the stepped
+    // modes wrap back to line 0 once the last line's end stamp has passed
+    const anchored = scrollMode ? (vidScroll !== null && vidScroll >= -1.5) : vidFocus >= 0;
+    if (anchored && lineCount > 0 && lyr > 0) {
       const S = vidPitch || baseFontPx * 2.6;
       let scrollPos, above, below, shift;
       if (scrollMode) {
@@ -2838,11 +2861,25 @@
       mp4Full('stsd', 0, 0, mp4U32(1), desc),
       mp4Full('stts', 0, 0, mp4U32(1), mp4U32(samples.length), mp4U32(delta))
     ];
+    // Build the per-sample tables into one buffer rather than spreading an
+    // argument per sample: a long kirtan has tens of thousands of frames, and
+    // spreading them blows the call stack.
+    const table = (count, value) => {
+      const out = new Uint8Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        const v = value(i);
+        out[i * 4] = (v / 16777216) & 255; out[i * 4 + 1] = (v >>> 16) & 255;
+        out[i * 4 + 2] = (v >>> 8) & 255;  out[i * 4 + 3] = v & 255;
+      }
+      return out;
+    };
     if (syncList)
-      boxes.push(mp4Full('stss', 0, 0, mp4U32(syncList.length), ...syncList.map(n => mp4U32(n))));
+      boxes.push(mp4Full('stss', 0, 0, mp4U32(syncList.length),
+        table(syncList.length, i => syncList[i])));
     boxes.push(
       mp4Full('stsc', 0, 0, mp4U32(1), mp4U32(1), mp4U32(samples.length), mp4U32(1)),
-      mp4Full('stsz', 0, 0, mp4U32(0), mp4U32(samples.length), ...samples.map(x => mp4U32(x.size))),
+      mp4Full('stsz', 0, 0, mp4U32(0), mp4U32(samples.length),
+        table(samples.length, i => samples[i].size)),
       mp4Full('stco', 0, 0, mp4U32(1), mp4U32(chunkOffset)));
     return mp4Box('stbl', ...boxes);
   }
@@ -2926,7 +2963,7 @@
     const parts = [ftyp, moov, mp4Concat([mp4U32(vBytes + aBytes + 8), mp4Str('mdat')])];
     for (const x of video.samples) parts.push(x.data);
     if (hasAudio) for (const x of audio.samples) parts.push(x.data);
-    return new Blob([mp4Concat(parts)], { type: 'video/mp4' });
+    return new Blob(parts, { type: 'video/mp4' });
   }
 
   // ---------- offline render (WebCodecs) ----------
@@ -2998,6 +3035,10 @@
     vidRendering = true;
     vidCancelled = false;
     vidRenderStats = null;
+    // Stop the preview loop first. It writes the same scroll/pitch/brightness
+    // state the render reads, and the render yields to the event loop, so
+    // leaving it running corrupts the exported frames.
+    vidLoopOn = false;
     $('vidRecordBtn').style.display = 'none';
     $('vidProgressRow').style.display = 'flex';
     $('vidProgressFill').style.width = '0';
@@ -3088,6 +3129,11 @@
 
   function finishOfflineRender() {
     vidRendering = false;
+    vidResetState();                       // drop the render's state before previewing again
+    if ($('videoModal').classList.contains('show') && !vidLoopOn) {
+      vidLoopOn = true;
+      requestAnimationFrame(vidLoop);
+    }
     $('vidProgressRow').style.display = 'none';
     $('vidRecordBtn').style.display = '';
     ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec', 'vidEngine', 'vidSeek']
@@ -3149,7 +3195,8 @@
     const fr = vidAdvance(t, now, dt);
     drawVidFrame(vidCanvas, vidCtx, fr.st, fr.roll, fr.bright, t);
     // geometry of the frame just drawn — handy when checking the scroll
-    window.__vidDebug = { scroll: vidScroll, focus: vidFocus, pitch: vidPitch, line: fr.st.line };
+    window.__vidDebug = { scroll: vidScroll, focus: vidFocus, pitch: vidPitch, line: fr.st.line,
+                          n: ((window.__vidDebug && window.__vidDebug.n) || 0) + 1 };
     // transport: scrub position, clock and the play icon
     const dur = isFinite(player.duration) ? player.duration : 0;
     if (!vidSeeking) {
@@ -3294,6 +3341,7 @@
 
   function closeVideoModal() {
     if (vidFullscreenOn()) toggleVidFullscreen();
+    if (vidRendering) vidCancelled = true;      // abandon a frame-by-frame render
     if (vidRecording) stopVidRecord(true);
     vidLoopOn = false;
     if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
@@ -3586,8 +3634,9 @@
     if (v.enActive) $('vidEnActiveColor').value = v.enActive;
     if (v.enBase) $('vidEnBaseColor').value = v.enBase;
     if (v.enNext) $('vidEnNextColor').value = v.enNext;
-    if (v.font) $('vidFont').value = v.font;
-    if (v.enFont) $('vidEnFont').value = v.enFont;
+    if (v.font) vidWantFont = v.font;
+    if (v.enFont) vidWantEnFont = v.enFont;
+    refreshFontSelects();          // applies them now, or as soon as they load
     if (v.active) $('vidActiveColor').value = v.active;
     if (v.base) $('vidBaseColor').value = v.base;
     if (v.next) $('vidNextColor').value = v.next;
@@ -3599,7 +3648,8 @@
     if (v.nextLine != null) $('vidNextLine').checked = !!v.nextLine;
     if (v.english != null) $('vidEnglish').checked = !!v.english;
     if (v.transMs != null) $('vidTransMs').value = v.transMs;
-    if (v.motion) $('vidMotion').value = v.motion;
+    if (v.motion) $('vidMotion').value = v.motion === 'step' ? 'slide' : v.motion;
+    if (!$('vidMotion').value) $('vidMotion').value = 'scroll';   // unknown value
     if (v.visible != null) $('vidVisible').value = v.visible;
     if (v.shadow != null) $('vidShadow').value = v.shadow;
     if (v.shadowDark != null) $('vidShadowDark').value = v.shadowDark;
@@ -3748,12 +3798,9 @@
     const a = d && d.assets;
     if (a && Array.isArray(a.fonts)) {
       for (const f of a.fonts) {
-        try { await addCustomFont(f.name, f.data); } catch (e) {}
+        try { await addCustomFont(f.name, f.data, f.id); } catch (e) {}
       }
-      if (d.video) {   // re-apply now that the families exist
-        if (d.video.font) $('vidFont').value = d.video.font;
-        if (d.video.enFont) $('vidEnFont').value = d.video.enFont;
-      }
+      refreshFontSelects();       // the wanted ids exist now, so the choice sticks
     }
     if (a && a.logo && a.logo.data) {
       try { setVidLogo(await (await fetch(a.logo.data)).blob(), a.logo.name); idbPutAsset('logo', { blob: vidWmBlob, name: vidWmName }); } catch (e) {}
@@ -3845,6 +3892,12 @@
         const db = q.result;
         if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio');
         if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets');
+      };
+      // another tab on the older version holds the upgrade open — fail instead
+      // of leaving every asset read pending forever
+      q.onblocked = () => {
+        toast('Close the other Word Stamper tab so saved fonts and images can load', true);
+        rej(new Error('database upgrade blocked by another tab'));
       };
       q.onsuccess = () => res(q.result);
       q.onerror = () => rej(q.error);
@@ -4339,7 +4392,7 @@
     };
     if (audioBlob) await pack(picked.audio, 'audio', async () => { data.audio = await blobToDataURL(audioBlob); });
     if (vidCustomFonts.length) await pack(picked.fonts, 'fonts', async () => {
-      data.assets.fonts = vidCustomFonts.map(f => ({ name: f.name, data: f.data }));
+      data.assets.fonts = vidCustomFonts.map(f => ({ id: f.id, name: f.name, data: f.data }));
     });
     if (vidWmBlob) await pack(picked.logo, 'logo', async () => {
       data.assets.logo = { name: vidWmName, data: await blobToDataURL(vidWmBlob) };
