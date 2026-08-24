@@ -845,8 +845,7 @@
             <button id="vidCancelBtn" class="danger">✖</button>
           </div>
           <div id="vidResult" style="display:none;margin-top:10px;"></div>
-          <div class="hint" style="margin-top:6px;">Plays the song once in real time and captures this preview.
-            Keep the tab visible while it records.</div>
+          <div class="hint" id="vidFooterNote" style="margin-top:6px;"></div>
         </div>
       </div>
       <div id="vidPreviewCol">
@@ -3174,6 +3173,9 @@
   // resolution / frame rate / codec explained in one line, plus the warnings
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
+    $('vidFooterNote').textContent = vidOfflineChoice()
+      ? 'Renders every frame and encodes it — no need to sit through the song.'
+      : 'Plays the song once in real time and captures this preview. Keep the tab visible while it records.';
     const s = vidExportSize(), fps = vidFps();
     const uhd = $('vidQuality').value === 'uhd';
     const h265 = $('vidCodec').value === 'h265';
