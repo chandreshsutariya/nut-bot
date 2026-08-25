@@ -791,6 +791,11 @@
           <label class="hint" style="margin-top:8px;">Change speed (ms per line)</label>
           <input type="range" id="vidTransMs" min="150" max="1600" step="50" value="700">
         </div>
+        <h2>Spacing</h2>
+        <label class="hint">Space between lines</label>
+        <input type="range" id="vidLineGap" min="0" max="250" value="90">
+        <div class="hint">How far apart the lines sit on the page. The gap between a
+          Gujarati line and its own English line is set separately, under Text.</div>
         <h2>Surrounding lines</h2>
         <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="vidNextLine" checked> Show the lines around the one being sung
@@ -979,6 +984,7 @@
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
+      <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
       <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
@@ -2795,7 +2801,9 @@
       // ease the slot pitch toward the focus line's real height, so wrapped
       // lines and English rows never collide with their neighbours
       if (focusInfo) {
-        const target = (focusInfo.bottom - focusInfo.top) + baseFontPx * 0.9;
+        const lineGap = parseFloat($('vidLineGap').value);
+        const target = (focusInfo.bottom - focusInfo.top) +
+                       baseFontPx * ((isNaN(lineGap) ? 90 : lineGap) / 100);
         // time-based easing, so the glide looks the same at 30 and 60 fps
         vidPitch = vidPitch ? vidPitch + (target - vidPitch) * (1 - Math.exp(-vidDt / 90)) : target;
       }
@@ -3656,7 +3664,7 @@
       posX: +$('vidPosX').value, rotate: +$('vidRotate').value,
       enPosX: +$('vidEnPosX').value, enRotate: +$('vidEnRotate').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
-      transMs: +$('vidTransMs').value,
+      transMs: +$('vidTransMs').value, lineGap: +$('vidLineGap').value,
       motion: $('vidMotion').value, visible: +$('vidVisible').value,
       shadow: +$('vidShadow').value, shadowDark: +$('vidShadowDark').value,
       shadowX: +$('vidShadowX').value, shadowY: +$('vidShadowY').value,
@@ -3703,6 +3711,7 @@
     if (v.nextLine != null) $('vidNextLine').checked = !!v.nextLine;
     if (v.english != null) $('vidEnglish').checked = !!v.english;
     if (v.transMs != null) $('vidTransMs').value = v.transMs;
+    if (v.lineGap != null) $('vidLineGap').value = v.lineGap;
     if (v.motion) $('vidMotion').value = v.motion === 'step' ? 'slide' : v.motion;
     if (!$('vidMotion').value) $('vidMotion').value = 'scroll';   // unknown value
     if (v.visible != null) $('vidVisible').value = v.visible;
@@ -3800,7 +3809,7 @@
    'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
-   'vidTransMs', 'vidMotion', 'vidVisible',
+   'vidTransMs', 'vidMotion', 'vidVisible', 'vidLineGap',
    'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
    'vidStroke', 'vidStrokeColor', 'vidTitle', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
    'vidLogoPos']
