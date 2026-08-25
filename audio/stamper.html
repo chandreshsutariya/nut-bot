@@ -708,6 +708,10 @@
           <option value="custom">🎚 Custom…</option>
         </select>
         <input type="range" id="vidPosY" min="5" max="95" value="50">
+        <label class="hint">Move sideways</label>
+        <input type="range" id="vidPosX" min="-50" max="50" value="0">
+        <label class="hint">Rotate (degrees)</label>
+        <input type="range" id="vidRotate" min="-180" max="180" value="0">
 
         <details id="vidEnBox">
           <summary>▸ English line</summary>
@@ -720,6 +724,10 @@
           <input type="range" id="vidEnSize" min="20" max="150" value="55">
           <label class="hint">Gap under the Gujarati line</label>
           <input type="range" id="vidEnGap" min="0" max="120" value="25">
+          <label class="hint">Move sideways</label>
+          <input type="range" id="vidEnPosX" min="-50" max="50" value="0">
+          <label class="hint">Rotate (degrees)</label>
+          <input type="range" id="vidEnRotate" min="-180" max="180" value="0">
           <label class="hint">Glow</label>
           <input type="range" id="vidEnGlow" min="0" max="40" value="14">
           <select id="vidEnWeight" style="width:100%;margin-top:6px;">
@@ -969,7 +977,8 @@
       <p>5. 🎬 <b>Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
-      <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. A background video is the exception: it has to be captured as it plays, in real time. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
+      <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
+      <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
@@ -2529,6 +2538,22 @@
     else top = (c.height - total) / 2;
     top += dy;
     const top0 = top;
+    // Placement is applied only while painting — the layout above is untouched,
+    // so wrapping, line spacing and the scroll pitch stay put no matter how the
+    // text is moved or turned.
+    const nudge = (rotDeg, dxPct, blockTop, blockH) => {
+      const rot = (rotDeg || 0) * Math.PI / 180;
+      const dx = c.width * ((dxPct || 0) / 100);
+      if (!rot && !dx) return false;
+      const cy = blockTop + blockH / 2;
+      ctx.save();
+      ctx.translate(dx, 0);
+      ctx.translate(c.width / 2, cy);
+      ctx.rotate(rot);
+      ctx.translate(-c.width / 2, -cy);
+      return true;
+    };
+    const moved = nudge(+$('vidRotate').value, +$('vidPosX').value, top, rows.length * rowH);
     ctx.font = gjFace;
     const spaceW = ctx.measureText(' ').width;
     for (const row of rows) {
@@ -2555,8 +2580,11 @@
       }
       top += rowH;
     }
+    if (moved) ctx.restore();
     if (enRows.length) {
       top += gap;
+      const enMoved = nudge(+$('vidEnRotate').value, +$('vidEnPosX').value,
+                            top, enRows.length * enRowH);
       const enActive = (!lineLit && activeWord >= 0 && k0 >= 0) ? activeWord - k0 : -1;
       ctx.font = enFace;
       const enSpaceW = ctx.measureText(' ').width;
@@ -2574,6 +2602,7 @@
         }
         top += enRowH;
       }
+      if (enMoved) ctx.restore();
     }
     ctx.restore();
     return { top: top0, bottom: top, fontPx };
@@ -2970,6 +2999,26 @@
   // Draws every frame at an exact timestamp and encodes it directly, so a 4K
   // 60 fps export is frame-perfect instead of whatever the machine managed to
   // capture in real time — and it finishes without playing the song through.
+  // Yield to the event loop without using a timer. Browsers clamp setTimeout in
+  // background tabs (and stop rAF entirely), which would stall an export the
+  // moment the window is minimised; a MessageChannel message is not clamped.
+  const vidYieldChan = typeof MessageChannel === 'function' ? new MessageChannel() : null;
+  let vidYieldWaiters = [];
+  if (vidYieldChan) {
+    vidYieldChan.port1.onmessage = () => {
+      const waiting = vidYieldWaiters;
+      vidYieldWaiters = [];
+      for (const done of waiting) done();
+    };
+  }
+  function vidYield() {
+    if (!vidYieldChan) return new Promise(r => setTimeout(r, 0));
+    return new Promise(r => {
+      vidYieldWaiters.push(r);
+      vidYieldChan.port2.postMessage(0);
+    });
+  }
+
   function vidCanUseOffline() {
     return typeof VideoEncoder === 'function' && typeof VideoFrame === 'function' &&
            typeof AudioEncoder === 'function' && typeof AudioData === 'function';
@@ -3019,7 +3068,7 @@
         format: 'f32', sampleRate: rate, numberOfFrames: n, numberOfChannels: ch,
         timestamp: Math.round(i / rate * 1e6), data: inter
       }));
-      if ((i / FRAME) % 500 === 0) await new Promise(r => setTimeout(r, 0));
+      if ((i / FRAME) % 500 === 0) await vidYield();
     }
     try { await enc.flush(); enc.close(); } catch (e) { return null; }
     if (failed || !description || !chunks.length) return null;
@@ -3054,7 +3103,7 @@
       // the audio goes first: it is quick, and failing here should not waste a
       // whole video pass
       $('vidStatus').textContent = 'audio…';
-      await new Promise(r => setTimeout(r, 0));
+      await vidYield();
       const audio = await vidEncodeAudio();
 
       const canvas = document.createElement('canvas');
@@ -3102,8 +3151,8 @@
           $('vidStatus').textContent = Math.floor(pct) + '%' +
             (rate > 0.5 ? ' • ' + Math.ceil((total - i) / rate) + 's left' : '');
           // let the encoder drain, and keep the page responsive
-          while (enc.encodeQueueSize > 12 && !vidCancelled) await new Promise(r => setTimeout(r, 4));
-          await new Promise(r => setTimeout(r, 0));
+          while (enc.encodeQueueSize > 12 && !vidCancelled) await vidYield();
+          await vidYield();
         }
       }
       await enc.flush();
@@ -3112,7 +3161,7 @@
       if (!samples.length || !description) throw new Error('the encoder produced nothing');
 
       $('vidStatus').textContent = 'writing the file…';
-      await new Promise(r => setTimeout(r, 0));
+      await vidYield();
       const blob = mp4Build({ samples, description, width: size.w, height: size.h, fps }, audio);
       vidRenderStats = { frames: samples.length, fps, audio: !!audio,
                          seconds: (performance.now() - started) / 1000 };
@@ -3221,8 +3270,8 @@
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
     $('vidFooterNote').textContent = vidOfflineChoice()
-      ? 'Renders every frame and encodes it — no need to sit through the song.'
-      : 'Plays the song once in real time and captures this preview. Keep the tab visible while it records.';
+      ? 'Renders every frame and encodes it — no need to sit through the song, and it keeps going if you switch away.'
+      : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
     const s = vidExportSize(), fps = vidFps();
     const uhd = $('vidQuality').value === 'uhd';
     const h265 = $('vidCodec').value === 'h265';
@@ -3604,6 +3653,8 @@
       enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
       glow: +$('vidGlow').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
+      posX: +$('vidPosX').value, rotate: +$('vidRotate').value,
+      enPosX: +$('vidEnPosX').value, enRotate: +$('vidEnRotate').value,
       nextLine: $('vidNextLine').checked, english: $('vidEnglish').checked,
       transMs: +$('vidTransMs').value,
       motion: $('vidMotion').value, visible: +$('vidVisible').value,
@@ -3644,6 +3695,10 @@
     if (v.style) $('vidStyle').value = v.style;
     if (v.pos) $('vidPos').value = v.pos;
     if (v.posY != null) $('vidPosY').value = v.posY;
+    if (v.posX != null) $('vidPosX').value = v.posX;
+    if (v.rotate != null) $('vidRotate').value = v.rotate;
+    if (v.enPosX != null) $('vidEnPosX').value = v.enPosX;
+    if (v.enRotate != null) $('vidEnRotate').value = v.enRotate;
     if (v.size != null) $('vidTextSize').value = v.size;
     if (v.nextLine != null) $('vidNextLine').checked = !!v.nextLine;
     if (v.english != null) $('vidEnglish').checked = !!v.english;
@@ -3744,7 +3799,7 @@
    'vidEngine', 'vidFont', 'vidWeight', 'vidEnFont', 'vidEnWeight', 'vidEnSize', 'vidEnGap', 'vidEnGlow',
    'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
-   'vidPos', 'vidPosY', 'vidTextSize', 'vidNextLine', 'vidEnglish',
+   'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
    'vidTransMs', 'vidMotion', 'vidVisible',
    'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
    'vidStroke', 'vidStrokeColor', 'vidTitle', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
