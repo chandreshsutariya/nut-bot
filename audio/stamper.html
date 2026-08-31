@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Word Stamper — MP3 word/line timing & SRT export</title>
 <style>
-  :root, :root[data-theme="dark"] {
+  :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #10141c;
     --panel: #181e2a;
@@ -36,11 +36,12 @@
     --tl-ruler-bg: #0f1219; --tl-tick: #39415a; --tl-tick-faint: #242a38;
     --tl-label: #8b93a7; --tl-wave-bg: #121722; --tl-wave: #3f7dd6;
     --tl-wave-text: rgba(255, 255, 255, .75);
-    --word-size: 28px;
   }
+  :root { --word-size: 28px; }
+
   /* Light theme. The ground is a soft off-white rather than pure white, and the
      accent darkens so it still reads as green against it. */
-  :root[data-theme="light"] {
+  :root, :root[data-theme="light"] {
     color-scheme: light;
     --bg: #f3f5fa;
     --panel: #ffffff;
@@ -608,9 +609,9 @@
       <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
       <h2 style="margin-top:14px;">Appearance</h2>
       <select id="themeSel" style="width:100%;">
-        <option value="auto" selected>Theme: match my system</option>
+        <option value="light" selected>Theme: light</option>
         <option value="dark">Theme: dark</option>
-        <option value="light">Theme: light</option>
+        <option value="auto">Theme: match my system</option>
       </select>
       <h2 style="margin-top:14px;">Word display size</h2>
       <input type="range" id="sizeSlider" min="16" max="64" value="28">
@@ -1172,7 +1173,8 @@
       <p style="margin-top:10px;"><b>Light or dark</b></p>
       <p>Under <b>⋮ → Appearance</b> you can pick <b>light</b>, <b>dark</b>, or let it follow your
         computer's setting. The choice is remembered on this device and is not part of the project,
-        so a project you share does not force your theme on anyone else. The exported video is
+        so a project you share does not force your theme on anyone else. Light is the default;
+        pick <b>match my system</b> if you would rather it follow your computer. The exported video is
         unaffected either way — it always looks exactly as you designed it.</p>
       <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
       <p>The <b>Timeline</b> button beside the clock opens a track view of the whole kirtan: every
@@ -1267,7 +1269,7 @@
 
   function applyTheme() {
     let want = 'auto';
-    try { want = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+    try { want = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
     const resolved = want === 'auto' ? ((prefersLight && prefersLight.matches) ? 'light' : 'dark') : want;
     document.documentElement.setAttribute('data-theme', resolved);
     if ($('themeSel')) $('themeSel').value = want;
@@ -1283,7 +1285,7 @@
   if (prefersLight && prefersLight.addEventListener)
     prefersLight.addEventListener('change', () => {
       let want = 'auto';
-      try { want = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+      try { want = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
       if (want === 'auto') applyTheme();
     });
 

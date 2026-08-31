@@ -115,6 +115,32 @@ const canvasLum = (page, id) => page.evaluate(i => {
   page.on('dialog', d => d.accept());
   await boot(page);
 
+  console.log('\ndefault');
+  // a first-time visitor, before any preference has been stored
+  const fresh = await page.evaluate(() => ({
+    stored: localStorage.getItem('word-stamper-theme'),
+    attr: document.documentElement.getAttribute('data-theme'),
+    picker: document.getElementById('themeSel').value,
+    bg: getComputedStyle(document.body).backgroundColor
+  }));
+  ck('a fresh visitor gets light (' + fresh.bg + ')',
+     fresh.attr === 'light' && fresh.picker === 'light' &&
+     (await page.evaluate(b => window.__lum(b), fresh.bg)) > 0.6);
+  // and the stylesheet itself falls back to light, so there is no dark flash
+  // in the moment before the script runs
+  const preScript = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:-9999px;background:var(--bg);';
+    document.documentElement.removeAttribute('data-theme');
+    document.body.appendChild(probe);
+    const c = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    document.documentElement.setAttribute('data-theme', 'light');
+    return c;
+  });
+  ck('with no data-theme the stylesheet is already light (' + preScript + ')',
+     (await page.evaluate(b => window.__lum(b), preScript)) > 0.6);
+
   console.log('\nswitching');
   await setTheme(page, 'dark');
   const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
