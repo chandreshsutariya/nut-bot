@@ -143,6 +143,23 @@ const canvasLum = (page, id) => page.evaluate(i => {
     ck(`${sel} contrast ${c} (needs ${min})`, c !== null && c >= min);
   }
 
+  console.log('\nnative widgets and control edges');
+  for (const t of ['dark', 'light']) {
+    await setTheme(page, t);
+    const cs = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    ck(`${t}: color-scheme is declared, so the audio player and scrollbars follow (${cs})`, cs === t);
+    // WCAG 1.4.11 wants 3:1 for the edge of a control you can interact with
+    const edge = await page.evaluate(() => {
+      const side = getComputedStyle(document.getElementById('sidebar')).backgroundColor;
+      const inp = getComputedStyle(document.getElementById('lyrics'));
+      const f = window.__lum(inp.borderTopColor), b = window.__lum(side);
+      const hi = Math.max(f, b), lo = Math.min(f, b);
+      return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    });
+    ck(`${t}: the text box edge is visible (${edge}, needs 3)`, edge >= 3);
+  }
+  await setTheme(page, 'light');
+
   console.log('\ntimeline follows the theme');
   await page.click('#timelineBtn'); await sleep(1400);
   const rulerLight = await canvasLum(page, 'tlRuler');
@@ -154,6 +171,9 @@ const canvasLum = (page, id) => page.evaluate(i => {
      rulerLight > rulerDark + 40);
   ck(`the waveform repaints too (light ${waveLight.toFixed(0)} vs dark ${waveDark.toFixed(0)})`,
      waveLight > waveDark + 40);
+  const grip = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.tl-grip')).backgroundImage);
+  ck('the block grips stay light against the purple block', /255, 255, 255/.test(grip));
 
   console.log('\nthe exported video ignores the theme');
   await page.evaluate(() => document.getElementById('tlClose').click());
