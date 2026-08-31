@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Word Stamper — MP3 word/line timing & SRT export</title>
 <style>
-  :root {
+  :root, :root[data-theme="dark"] {
     --bg: #10141c;
     --panel: #181e2a;
     --panel2: #1f2736;
@@ -13,10 +13,55 @@
     --text: #e8ecf4;
     --dim: #8b95ab;
     --accent: #4ade80;
-    --accent-dark: #14532d;
     --blue: #60a5fa;
     --danger: #f87171;
+    /* text that sits ON the accent colour */
+    --on-accent: #06220f;
+    --primary-bg: #14532d; --primary-fg: #d9ffe6; --primary-hover: #166534;
+    --btn-hover-bg: #273349; --btn-hover-border: #3d4d73;
+    --danger-border: #6b2f34; --danger-fg: #ffb4b4;
+    --danger-bg: #57272b; --danger-bg-fg: #ffe2e2;
+    --scrim: rgba(8, 10, 16, .92);
+    --shadow: rgba(0, 0, 0, .55);
+    --shadow-strong: rgba(0, 0, 0, .6);
+    --bar-bg: rgba(7, 11, 20, .82);
+    --num-bg: #2a3040; --num-fg: #aab4c8; --num-stamped-bg: #1e3a5f;
+    --cursor-line: rgba(96, 165, 250, .08);
+    --dash: #3d4d73;
+    --check-a: #15181f; --check-b: #1b1f28;
+    --tl-ruler-bg: #0f1219; --tl-tick: #39415a; --tl-tick-faint: #242a38;
+    --tl-label: #8b93a7; --tl-wave-bg: #121722; --tl-wave: #3f7dd6;
+    --tl-wave-text: rgba(255, 255, 255, .75);
     --word-size: 28px;
+  }
+  /* Light theme. The ground is a soft off-white rather than pure white, and the
+     accent darkens so it still reads as green against it. */
+  :root[data-theme="light"] {
+    --bg: #f3f5fa;
+    --panel: #ffffff;
+    --panel2: #eef1f7;
+    --border: #ccd5e4;
+    --text: #131923;
+    --dim: #55607a;
+    --accent: #14803f;
+    --blue: #1d4ed8;
+    --danger: #c0392f;
+    --on-accent: #ffffff;
+    --primary-bg: #14803f; --primary-fg: #ffffff; --primary-hover: #106533;
+    --btn-hover-bg: #e3e9f3; --btn-hover-border: #a8b6cd;
+    --danger-border: #e0a5a0; --danger-fg: #a02b22;
+    --danger-bg: #fbe3e0; --danger-bg-fg: #7b1f18;
+    --scrim: rgba(26, 34, 50, .55);
+    --shadow: rgba(24, 34, 56, .16);
+    --shadow-strong: rgba(24, 34, 56, .22);
+    --bar-bg: rgba(243, 245, 250, .92);
+    --num-bg: #dde3ee; --num-fg: #4d5870; --num-stamped-bg: #d6e4fb;
+    --cursor-line: rgba(29, 78, 216, .07);
+    --dash: #9aabc6;
+    --check-a: #e7ebf3; --check-b: #f2f5fa;
+    --tl-ruler-bg: #e9eef7; --tl-tick: #a9b5cc; --tl-tick-faint: #d5dcea;
+    --tl-label: #55607a; --tl-wave-bg: #f1f4fa; --tl-wave: #2c68c4;
+    --tl-wave-text: rgba(19, 25, 35, .72);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -50,7 +95,7 @@
     width: 296px; max-height: 74vh; overflow-y: auto;
     background: var(--panel2); border: 1px solid var(--border);
     border-radius: 14px; padding: 14px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+    box-shadow: 0 12px 32px var(--shadow);
   }
   #menuPanel.open { display: block; }
   #helpBody {
@@ -74,12 +119,12 @@
     transition: background .15s, border-color .15s;
     white-space: nowrap;
   }
-  button:hover { background: #273349; border-color: #3d4d73; }
+  button:hover { background: var(--btn-hover-bg); border-color: var(--btn-hover-border); }
   button:active { transform: translateY(1px); }
-  button.primary { background: var(--accent-dark); border-color: var(--accent); color: #d9ffe6; }
-  button.primary:hover { background: #166534; }
-  button.danger { border-color: #6b2f34; color: #ffb4b4; }
-  button.danger:hover { background: #57272b; border-color: var(--danger); }
+  button.primary { background: var(--primary-bg); border-color: var(--accent); color: var(--primary-fg); }
+  button.primary:hover { background: var(--primary-hover); }
+  button.danger { border-color: var(--danger-border); color: var(--danger-fg); }
+  button.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
   button:disabled { opacity: .4; cursor: not-allowed; }
 
   .btn-row { display: flex; gap: 8px; }
@@ -130,9 +175,9 @@
   #stampBtn {
     font-size: 18px; font-weight: 700; padding: 16px;
     border-radius: 14px;
-    background: var(--accent-dark); border: 2px solid var(--accent); color: #d9ffe6;
+    background: var(--primary-bg); border: 2px solid var(--accent); color: var(--primary-fg);
   }
-  #stampBtn:hover { background: #166534; }
+  #stampBtn:hover { background: var(--primary-hover); }
 
   .stats { display: flex; gap: 8px; }
   .stat {
@@ -145,7 +190,7 @@
   #dropOverlay {
     position: fixed; inset: 0; z-index: 90; display: none;
     align-items: center; justify-content: center;
-    background: rgba(7, 11, 20, .82); pointer-events: none;
+    background: var(--bar-bg); pointer-events: none;
   }
   #dropOverlay.show { display: flex; }
   #dropOverlay .box {
@@ -157,13 +202,13 @@
 
   #toast {
     position: fixed; left: 16px; bottom: 16px; z-index: 50;
-    background: var(--accent-dark); border: 1px solid var(--accent);
-    color: #d9ffe6; padding: 10px 16px; border-radius: 10px;
+    background: var(--primary-bg); border: 1px solid var(--accent);
+    color: var(--primary-fg); padding: 10px 16px; border-radius: 10px;
     font-size: 13px; opacity: 0; pointer-events: none;
     transition: opacity .3s;
   }
   #toast.show { opacity: 1; }
-  #toast.err { background: #57272b; border-color: var(--danger); color: #ffe2e2; }
+  #toast.err { background: var(--danger-bg); border-color: var(--danger); color: var(--danger-bg-fg); }
 
   /* ---------- Main word area ---------- */
   #main {
@@ -202,17 +247,17 @@
   .modal-hint { font-size: 11px; color: var(--dim); text-align: center; margin-top: 10px; line-height: 1.7; }
 
   .line { display: flex; flex-wrap: wrap; gap: 14px 26px; margin-bottom: 34px; border-radius: 12px; }
-  .line.cursor-line { background: rgba(96,165,250,.08); outline: 1px dashed #3d4d73; outline-offset: 6px; }
+  .line.cursor-line { background: var(--cursor-line); outline: 1px dashed var(--dash); outline-offset: 6px; }
 
   .line-head {
     flex-basis: 100%; display: flex; align-items: center; gap: 6px;
     border-left: 3px solid var(--blue); padding-left: 8px;
   }
   .line-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-  .line-head .delline { border-color: #6b2f34; }
-  .line-head .delline:hover { background: #57272b; border-color: var(--danger); }
+  .line-head .delline { border-color: var(--danger-border); }
+  .line-head .delline:hover { background: var(--danger-bg); border-color: var(--danger); }
   .line-head .stampline.stamped {
-    background: var(--accent-dark); border-color: var(--accent); color: #d9ffe6;
+    background: var(--primary-bg); border-color: var(--accent); color: var(--primary-fg);
   }
   .line-badge {
     margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -221,14 +266,14 @@
 
   /* ---------- Overlays & modals ---------- */
   .overlay {
-    position: fixed; inset: 0; background: rgba(8, 10, 16, .92);
+    position: fixed; inset: 0; background: var(--scrim);
     display: none; justify-content: center; align-items: center; z-index: 100;
   }
   .overlay.show { display: flex; }
   .modal {
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
     padding: 18px; width: 92%; max-width: 430px;
-    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    box-shadow: 0 10px 40px var(--shadow-strong);
   }
   .modal-head {
     display: flex; justify-content: space-between; align-items: center;
@@ -267,25 +312,25 @@
 
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
   #previewText {
-    font-size: 34px; font-weight: 700; color: var(--accent); text-align: center;
+    font-size: 34px; font-weight: 700; color: #4ade80; text-align: center;
     line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
   /* the sung word lights up here exactly as it does on the stamping page */
   #previewText .pw, #previewTextEn .pw { padding: 0 2px; }
   #previewText .pw.on {
-    background: var(--accent); color: #06220f;
+    background: #4ade80; color: #06220f;
     border-radius: 8px; padding: 2px 10px;
   }
-  #previewTextEn .pw.on { color: var(--accent); font-weight: 700; }
+  #previewTextEn .pw.on { color: #4ade80; font-weight: 700; }
   #previewTextEn {
-    font-size: 20px; color: var(--text); opacity: .85; text-align: center;
+    font-size: 20px; color: #e8ecf4; opacity: .85; text-align: center;
     line-height: 1.5; max-width: 90%; margin-top: 14px;
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
   .line-en { width: 100%; font-size: 14px; color: var(--dim); }
   .line-en.active { color: var(--text); }
   .enw.active {
-    color: #052e12; background: var(--accent);
+    color: var(--on-accent); background: var(--accent);
     border-radius: 5px; padding: 1px 5px; font-weight: 700;
   }
   #previewClose {
@@ -311,12 +356,12 @@
   /* the canvas keeps its own aspect ratio instead of stretching to the box */
   #vidStage {
     flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
-    background: repeating-conic-gradient(#15181f 0% 25%, #1b1f28 0% 50%) 50% / 22px 22px;
+    background: repeating-conic-gradient(var(--check-a) 0% 25%, var(--check-b) 0% 50%) 50% / 22px 22px;
     border: 1px solid var(--border); border-radius: 12px; padding: 10px;
   }
   #videoCanvas {
     width: auto; height: auto; max-width: 100%; max-height: 100%;
-    background: #000; border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,.55);
+    background: #000; border-radius: 6px; box-shadow: 0 6px 22px var(--shadow);
   }
   #vidTransport { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   #vidTransport button { flex: none; padding: 7px 12px; }
@@ -446,7 +491,7 @@
     padding: 5px 9px; cursor: grab; user-select: none;
   }
   .tl-block.sung { background: #2f9e6e; border-color: var(--accent); }
-  .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
   .tl-block .tl-txt {
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
     overflow: hidden; pointer-events: none;
@@ -484,18 +529,18 @@
   .word .num {
     position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
     font-size: 10px; font-weight: 600;
-    background: #2a3040; color: #aab4c8;
+    background: var(--num-bg); color: var(--num-fg);
     border-radius: 6px; padding: 1px 6px;
     pointer-events: none;
   }
   .word.stamped { color: var(--text); }
-  .word.stamped .num { background: #1e3a5f; color: var(--blue); }
+  .word.stamped .num { background: var(--num-stamped-bg); color: var(--blue); }
   .word.cursor { border-color: var(--blue); color: var(--text); }
   .word.active {
-    background: var(--accent); color: #06220f !important;
+    background: var(--accent); color: var(--on-accent) !important;
     font-weight: 700;
   }
-  .word.active .num { background: #06220f; color: var(--accent); }
+  .word.active .num { background: var(--on-accent); color: var(--accent); }
   .word:hover { background: var(--panel2); }
   .word.active:hover { background: var(--accent); }
   .word .time {
@@ -548,6 +593,12 @@
         <button id="resetBtn" class="danger">♻ Reset project</button>
       </div>
       <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
+      <h2 style="margin-top:14px;">Appearance</h2>
+      <select id="themeSel" style="width:100%;">
+        <option value="auto" selected>Theme: match my system</option>
+        <option value="dark">Theme: dark</option>
+        <option value="light">Theme: light</option>
+      </select>
       <h2 style="margin-top:14px;">Word display size</h2>
       <input type="range" id="sizeSlider" min="16" max="64" value="28">
       <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
@@ -1105,6 +1156,11 @@
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
       <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
+      <p style="margin-top:10px;"><b>Light or dark</b></p>
+      <p>Under <b>⋮ → Appearance</b> you can pick <b>light</b>, <b>dark</b>, or let it follow your
+        computer's setting. The choice is remembered on this device and is not part of the project,
+        so a project you share does not force your theme on anyone else. The exported video is
+        unaffected either way — it always looks exactly as you designed it.</p>
       <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
       <p>The <b>Timeline</b> button beside the clock opens a track view of the whole kirtan: every
         line becomes a block above the waveform. <b>Drag a block</b> to move that line — its word
@@ -1187,6 +1243,36 @@
   const $ = id => document.getElementById(id);
   const player = $('player');
   const wordsArea = $('wordsArea');
+
+  // ---------- theme ----------
+  const THEME_KEY = 'word-stamper-theme';
+  const prefersLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function applyTheme() {
+    let want = 'auto';
+    try { want = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+    const resolved = want === 'auto' ? ((prefersLight && prefersLight.matches) ? 'light' : 'dark') : want;
+    document.documentElement.setAttribute('data-theme', resolved);
+    if ($('themeSel')) $('themeSel').value = want;
+    // anything painted onto a canvas has to be redrawn in the new colours
+    if (typeof tlOpen !== 'undefined' && tlOpen) tlRedraw();
+  }
+
+  function setTheme(v) {
+    try { localStorage.setItem(THEME_KEY, v); } catch (e) {}
+    applyTheme();
+  }
+
+  if (prefersLight && prefersLight.addEventListener)
+    prefersLight.addEventListener('change', () => {
+      let want = 'auto';
+      try { want = localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) {}
+      if (want === 'auto') applyTheme();
+    });
 
   // ---------- helpers ----------
   function toast(msg, err = false) {
@@ -2158,7 +2244,7 @@
     if (c.width !== w) c.width = w;
     c.style.width = w + 'px';
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = '#0f1219';
+    ctx.fillStyle = cssVar('--tl-ruler-bg');
     ctx.fillRect(0, 0, c.width, c.height);
     // pick a tick spacing that keeps labels readable at this zoom
     const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
@@ -2169,12 +2255,12 @@
     for (let t = first; t * tlPxPerSec - off < w + 80; t += step) {
       if (t < 0) continue;
       const x = Math.round(t * tlPxPerSec - off) + 0.5;
-      ctx.strokeStyle = '#39415a';
+      ctx.strokeStyle = cssVar('--tl-tick');
       ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, c.height); ctx.stroke();
-      ctx.fillStyle = '#8b93a7';
+      ctx.fillStyle = cssVar('--tl-label');
       ctx.fillText(step >= 1 ? fmtTl(t).replace(/\.\d$/, '') : t.toFixed(2) + 's', x + 4, 3);
       const half = x + step * tlPxPerSec / 2;
-      ctx.strokeStyle = '#242a38';
+      ctx.strokeStyle = cssVar('--tl-tick-faint');
       ctx.beginPath(); ctx.moveTo(half, 19); ctx.lineTo(half, c.height); ctx.stroke();
     }
   }
@@ -2185,16 +2271,16 @@
     if (c.width !== w) c.width = w;
     c.style.width = w + 'px';
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = '#121722';
+    ctx.fillStyle = cssVar('--tl-wave-bg');
     ctx.fillRect(0, 0, c.width, c.height);
     if (!tlPeaks) {
-      ctx.fillStyle = '#6b7387';
+      ctx.fillStyle = cssVar('--tl-label');
       ctx.font = '12px system-ui, sans-serif';
       ctx.fillText(audioBlob ? 'reading the waveform…' : 'load an audio file to see its waveform', 10, 30);
       return;
     }
     const mid = c.height / 2, amp = c.height / 2 - 3;
-    ctx.strokeStyle = '#3f7dd6';
+    ctx.strokeStyle = cssVar('--tl-wave');
     ctx.beginPath();
     for (let x = 0; x < w; x++) {
       const t0 = (off + x) / tlPxPerSec, t1 = (off + x + 1) / tlPxPerSec;
@@ -2208,7 +2294,7 @@
     }
     ctx.stroke();
     if (audioName) {
-      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.fillStyle = cssVar('--tl-wave-text');
       ctx.font = '12px system-ui, sans-serif';
       ctx.fillText('♫ ' + audioName, 10, c.height - 10);
     }
@@ -4834,6 +4920,7 @@
   $('resetBtn').addEventListener('click', resetAll);
   $('offset').addEventListener('change', saveLocal);
 
+  $('themeSel').addEventListener('change', e => setTheme(e.target.value));
   $('sizeSlider').addEventListener('input', e =>
     document.documentElement.style.setProperty('--word-size', e.target.value + 'px'));
   $('showTimes').addEventListener('change', e =>
@@ -5102,6 +5189,7 @@
     else if (e.key === '?') { e.preventDefault(); openShortcuts(); }
   });
 
+  applyTheme();
   restoreLocal();
 })();
 </script>
