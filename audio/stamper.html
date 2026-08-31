@@ -270,6 +270,13 @@
     font-size: 34px; font-weight: 700; color: var(--accent); text-align: center;
     line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
+  /* the sung word lights up here exactly as it does on the stamping page */
+  #previewText .pw, #previewTextEn .pw { padding: 0 2px; }
+  #previewText .pw.on {
+    background: var(--accent); color: #06220f;
+    border-radius: 8px; padding: 2px 10px;
+  }
+  #previewTextEn .pw.on { color: var(--accent); font-weight: 700; }
   #previewTextEn {
     font-size: 20px; color: var(--text); opacity: .85; text-align: center;
     line-height: 1.5; max-width: 90%; margin-top: 14px;
@@ -560,14 +567,14 @@
         <input type="checkbox" id="restampMode"> Re-stamp mode — highlight stays put;
         only <b>Space</b> moves to the next word/line
       </label>
-      <button id="stampBtn">⏱ STAMP (Space)</button>
+      <button id="stampBtn">⏱ STAMP (Space / M)</button>
       <div class="btn-row">
         <button id="undoBtn">↩ Undo (⌫)</button>
         <button id="clearBtn">Clear all</button>
       </div>
     </div>
     <div class="hint">
-      Hit <b>Space</b> when the word / line is sung; <b>⌫</b> undoes.
+      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung; <b>⌫</b> undoes.
       Full guide: <b>⋮ → ❓ Help</b>.
     </div>
   </section>
@@ -718,6 +725,12 @@
           <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
             <input type="checkbox" id="vidEnglish" checked> Show the English line
           </label>
+          <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:8px;">
+            <input type="checkbox" id="vidEnMatch"> Use every Gujarati text setting
+          </label>
+          <div class="hint">Font, weight, size, glow, colours, rotation and sideways position all
+            come from the Gujarati line. Only the gap below stays yours.</div>
+          <div id="vidEnOwn">
           <label class="hint" style="margin-top:8px;">Font</label>
           <select id="vidEnFont" style="width:100%;"></select>
           <label class="hint" style="margin-top:6px;">Size (% of the Gujarati line)</label>
@@ -742,6 +755,7 @@
             <div><label class="hint">Active</label><input type="color" id="vidEnActiveColor" value="#34d399"></div>
             <div><label class="hint">Normal</label><input type="color" id="vidEnBaseColor" value="#ffffff"></div>
             <div><label class="hint">Other lines</label><input type="color" id="vidEnNextColor" value="#cfd8e8"></div>
+          </div>
           </div>
         </details>
 
@@ -800,8 +814,29 @@
         <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
           <input type="checkbox" id="vidNextLine" checked> Show the lines around the one being sung
         </label>
-        <div class="hint">Painted at full strength in the “Next line” colour, so the lines ahead
+        <div class="hint">Painted at full strength in the “Other lines” colour, so the lines ahead
           can be read rather than squinted at.</div>
+        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:6px;">
+          <input type="checkbox" id="vidOtherMatch" checked> Style them like the line being sung
+        </label>
+        <div id="vidOtherOwn" style="display:none;">
+          <label class="hint" style="margin-top:6px;">Font</label>
+          <select id="vidOtherFont" style="width:100%;"></select>
+          <select id="vidOtherWeight" style="width:100%;margin-top:6px;">
+            <option value="400">Weight: regular</option>
+            <option value="600">Weight: semi-bold</option>
+            <option value="700" selected>Weight: bold</option>
+          </select>
+          <label class="hint">Size (% of the sung line)</label>
+          <input type="range" id="vidOtherSize" min="30" max="150" value="100">
+          <label class="hint">Glow</label>
+          <input type="range" id="vidOtherGlow" min="0" max="40" value="0">
+          <label class="hint">Move sideways</label>
+          <input type="range" id="vidOtherPosX" min="-50" max="50" value="0">
+          <label class="hint">Rotate (degrees)</label>
+          <input type="range" id="vidOtherRotate" min="-180" max="180" value="0">
+          <div class="hint">Their colour is set under Text → “Other lines”.</div>
+        </div>
         </div>
 
         <div class="vid-pane" id="vidPaneExtras">
@@ -945,7 +980,7 @@
     </div>
     <table class="sc-table">
       <tr class="sc-group"><td colspan="2">Everywhere</td></tr>
-      <tr><td><kbd>Space</kbd></td><td>Stamp next word / line</td></tr>
+      <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp next word / line</td></tr>
       <tr><td><kbd>⌫ Backspace</kbd></td><td>Undo last stamp (rewinds a little)</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seek −5s / +5s</td></tr>
@@ -1106,7 +1141,7 @@
   let awaitingEnd = false;
 
   function refreshStampBtn() {
-    $('stampBtn').textContent = awaitingEnd ? '⏹ STAMP END (Space)' : '⏱ STAMP (Space)';
+    $('stampBtn').textContent = awaitingEnd ? '⏹ STAMP END (Space / M)' : '⏱ STAMP (Space / M)';
   }
 
   function lineStartIdx(i) {
@@ -1687,6 +1722,7 @@
 
   // ---------- fullscreen preview ----------
   function openPreview() {
+    previewSig = '';
     if (!words.length) { toast('Load words first', true); return; }
     previewing = true;
     $('previewOverlay').classList.add('show');
@@ -1839,6 +1875,8 @@
     previewEndTime = null;
     $('lyrics').value = '';
     $('lyricsEn').value = '';
+    $('stampMode').value = 'word';        // back to the everyday mode
+    $('vidMode').value = 'word';
     $('enDetails').open = false;
     $('offset').value = 0;
     $('applyOffsetExport').checked = false;
@@ -1913,22 +1951,51 @@
         }
       }
     }
-    if (previewing) {
-      let txt = '', en = '';
-      if (activeIdx >= 0 && words[activeIdx]) {
-        const ln = words[activeIdx].line;
-        const e = lineEnds[ln];
-        if (e == null || player.currentTime - offsetVal() <= e) {
-          txt = words.filter(w => w.line === ln).map(w => w.text).join(' ');
-          en = enLines()[ln] || '';
-        }
-      }
-      $('previewText').textContent = txt || '🎵';
-      $('previewTextEn').textContent = en;
-    }
+    if (previewing) drawPreviewOverlay();
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+
+  // The full-screen preview mirrors the stamping page: the whole line is shown
+  // and the word being sung lights up, with its English counterpart alongside.
+  let previewSig = '';
+  function drawPreviewOverlay() {
+    // read the position the same way the exported video does, so the preview
+    // matches it — and so it still shows the line while paused or scrubbing
+    const st = vidActiveAt(player.currentTime - offsetVal());
+    const ln = st.line;
+    const active = lineMode() ? -1 : st.word;   // line modes light the whole line
+    const sig = ln + '|' + active + '|' + (lineMode() ? 'L' : 'W');
+    if (sig === previewSig) return;             // nothing changed since last frame
+    previewSig = sig;
+
+    const gj = $('previewText'), en = $('previewTextEn');
+    gj.innerHTML = '';
+    en.innerHTML = '';
+    if (ln < 0) { gj.textContent = '🎵'; return; }
+
+    const first = lineFirstIdx(ln);
+    const lineWords = [];
+    for (let i = 0; i < words.length; i++) if (words[i].line === ln) lineWords.push(i);
+    const lit = i => lineMode() || i === active;
+    lineWords.forEach((i, k) => {
+      const sp = document.createElement('span');
+      sp.className = 'pw' + (lit(i) ? ' on' : '');
+      sp.textContent = words[i].text;
+      gj.appendChild(sp);
+      if (k < lineWords.length - 1) gj.appendChild(document.createTextNode(' '));
+    });
+    // the English word at the same position shares its Gujarati word's stamp
+    const enWords = (enLines()[ln] || '').split(/\s+/).filter(Boolean);
+    const activeK = active >= 0 && first >= 0 ? active - first : -1;
+    enWords.forEach((w, k) => {
+      const sp = document.createElement('span');
+      sp.className = 'pw' + ((lineMode() || k === activeK) ? ' on' : '');
+      sp.textContent = w;
+      en.appendChild(sp);
+      if (k < enWords.length - 1) en.appendChild(document.createTextNode(' '));
+    });
+  }
 
   // ---------- SRT building ----------
   function stampedWords() {
@@ -2161,7 +2228,7 @@
   const VID_FONT = VID_FONT_LIST[0].stack;
   let vidCustomFonts = [];        // {id, name, family, data} — uploaded, travels with the project
   // fonts load asynchronously; these hold a requested choice until it exists
-  let vidWantFont = '', vidWantEnFont = '';
+  let vidWantFont = '', vidWantEnFont = '', vidWantOtherFont = '';
   const vidFontIdsUsed = {};      // ids handed out this session, never reused
 
   function vidFontStack(id) {
@@ -2176,7 +2243,7 @@
   function vidEnFont() { return vidFontStack($('vidEnFont').value); }
 
   function refreshFontSelects() {
-    for (const id of ['vidFont', 'vidEnFont']) {
+    for (const id of ['vidFont', 'vidEnFont', 'vidOtherFont']) {
       const sel = $(id);
       const keep = sel.value;
       sel.innerHTML = '';
@@ -2187,11 +2254,13 @@
       };
       VID_FONT_LIST.forEach(f => add(f.id, f.name));
       vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
-      const want = (id === 'vidFont' ? vidWantFont : vidWantEnFont) || keep;
+      const want = (id === 'vidFont' ? vidWantFont
+                 : id === 'vidEnFont' ? vidWantEnFont : vidWantOtherFont) || keep;
       const has = v => v && [...sel.options].some(o => o.value === v);
       sel.value = has(want) ? want : (has(keep) ? keep : 'auto');
       if (id === 'vidFont' && has(vidWantFont)) vidWantFont = '';
       if (id === 'vidEnFont' && has(vidWantEnFont)) vidWantEnFont = '';
+      if (id === 'vidOtherFont' && has(vidWantOtherFont)) vidWantOtherFont = '';
     }
     const list = $('vidFontList');
     list.innerHTML = '';
@@ -2209,7 +2278,7 @@
       del.title = 'Remove this font';
       del.addEventListener('click', () => {
         vidCustomFonts = vidCustomFonts.filter(x => x.id !== f.id);
-        for (const id of ['vidFont', 'vidEnFont'])
+        for (const id of ['vidFont', 'vidEnFont', 'vidOtherFont'])
           if ($(id).value === f.id) $(id).value = 'auto';
         refreshFontSelects();
         saveCustomFonts();
@@ -2501,20 +2570,28 @@
       if (words[i].line === ln) gw.push({ text: words[i].text, i });
     if (!gw.length) return null;
     const sc = vidScale(c);
-    const fontPx = Math.round(sc * (+$('vidTextSize').value || 100) * (sizeMul || 1));
+    // a line that is not the one being sung can carry its own look
+    const other = !!baseColOverride;
+    const otherOwn = other && !$('vidOtherMatch').checked;
+    const otherMul = otherOwn ? ((+$('vidOtherSize').value || 100) / 100) : 1;
+    const fontPx = Math.round(sc * (+$('vidTextSize').value || 100) * (sizeMul || 1) * otherMul);
     const aCol = $('vidActiveColor').value, bCol = baseColOverride || $('vidBaseColor').value;
-    const glow = Math.round(sc * (+$('vidGlow').value || 0));
+    const glow = Math.round(sc * (+(otherOwn ? $('vidOtherGlow') : $('vidGlow')).value || 0));
     const boxStyle = $('vidStyle').value === 'box';
     const lineLit = isCurrent && lineMode();
     const maxW = c.width * 0.9;
     const ts = vidTextStyle(c);
-    const gjFace = ($('vidWeight').value || '700') + ' ' + fontPx + 'px ' + vidGjFont();
-    // the English line carries its own font, weight, size, spacing and glow
-    const sameCol = $('vidEnSameColor').checked;
+    const gjWeight = otherOwn ? ($('vidOtherWeight').value || '700') : ($('vidWeight').value || '700');
+    const gjFam = otherOwn ? vidFontStack($('vidOtherFont').value) : vidGjFont();
+    const gjFace = gjWeight + ' ' + fontPx + 'px ' + gjFam;
+    // the English line either mirrors the Gujarati line completely, or keeps
+    // its own font, weight, size, glow, colours and placement
+    const enMatch = $('vidEnMatch').checked;
+    const sameCol = enMatch || $('vidEnSameColor').checked;
     const enACol = sameCol ? aCol : $('vidEnActiveColor').value;
     const enBCol = sameCol ? bCol
                  : (baseColOverride ? $('vidEnNextColor').value : $('vidEnBaseColor').value);
-    const enGlow = Math.round(sc * (+$('vidEnGlow').value || 0));
+    const enGlow = enMatch ? glow : Math.round(sc * (+$('vidEnGlow').value || 0));
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -2522,8 +2599,10 @@
     const rows = vidWrap(ctx, gw, maxW);
     // the English word k pairs with the Gujarati word k of the same line
     const k0 = lineFirstIdx(ln);
-    const enPx = Math.max(8, Math.round(fontPx * ((+$('vidEnSize').value || 55) / 100)));
-    const enFace = ($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont();
+    const enPx = enMatch ? fontPx
+               : Math.max(8, Math.round(fontPx * ((+$('vidEnSize').value || 55) / 100)));
+    const enFace = enMatch ? gjFace
+                 : (($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont());
     let enRows = [];
     if ($('vidEnglish').checked) {
       const toks = (enLines()[ln] || '').split(/\s+/).filter(Boolean).map((t, k) => ({ text: t, k }));
@@ -2559,7 +2638,10 @@
       ctx.translate(-c.width / 2, -cy);
       return true;
     };
-    const moved = nudge(+$('vidRotate').value, +$('vidPosX').value, top, rows.length * rowH);
+    const moved = nudge(
+      otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value,
+      otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value,
+      top, rows.length * rowH);
     ctx.font = gjFace;
     const spaceW = ctx.measureText(' ').width;
     for (const row of rows) {
@@ -2589,8 +2671,10 @@
     if (moved) ctx.restore();
     if (enRows.length) {
       top += gap;
-      const enMoved = nudge(+$('vidEnRotate').value, +$('vidEnPosX').value,
-                            top, enRows.length * enRowH);
+      const enMoved = nudge(
+        enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
+        enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
+        top, enRows.length * enRowH);
       const enActive = (!lineLit && activeWord >= 0 && k0 >= 0) ? activeWord - k0 : -1;
       ctx.font = enFace;
       const enSpaceW = ctx.measureText(' ').width;
@@ -3296,7 +3380,10 @@
   }
 
   function refreshEnColourUI() {
-    $('vidEnColors').style.display = $('vidEnSameColor').checked ? 'none' : 'flex';
+    const match = $('vidEnMatch').checked;
+    $('vidEnOwn').style.display = match ? 'none' : '';
+    $('vidEnColors').style.display = (match || $('vidEnSameColor').checked) ? 'none' : 'flex';
+    $('vidOtherOwn').style.display = $('vidOtherMatch').checked ? 'none' : '';
   }
 
   // continuous scroll and stepped motion need different controls
@@ -3657,6 +3744,11 @@
       font: $('vidFont').value, weight: $('vidWeight').value,
       enFont: $('vidEnFont').value, enWeight: $('vidEnWeight').value,
       enSize: +$('vidEnSize').value, enGap: +$('vidEnGap').value, enGlow: +$('vidEnGlow').value,
+      enMatch: $('vidEnMatch').checked,
+      otherMatch: $('vidOtherMatch').checked, otherFont: $('vidOtherFont').value,
+      otherWeight: $('vidOtherWeight').value, otherSize: +$('vidOtherSize').value,
+      otherGlow: +$('vidOtherGlow').value, otherPosX: +$('vidOtherPosX').value,
+      otherRotate: +$('vidOtherRotate').value,
       enSameColor: $('vidEnSameColor').checked, enActive: $('vidEnActiveColor').value,
       enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
       glow: +$('vidGlow').value, style: $('vidStyle').value,
@@ -3690,6 +3782,14 @@
     if (v.enGap != null) $('vidEnGap').value = v.enGap;
     if (v.enGlow != null) $('vidEnGlow').value = v.enGlow;
     if (v.enSameColor != null) $('vidEnSameColor').checked = !!v.enSameColor;
+    if (v.enMatch != null) $('vidEnMatch').checked = !!v.enMatch;
+    if (v.otherMatch != null) $('vidOtherMatch').checked = !!v.otherMatch;
+    if (v.otherWeight) $('vidOtherWeight').value = v.otherWeight;
+    if (v.otherSize != null) $('vidOtherSize').value = v.otherSize;
+    if (v.otherGlow != null) $('vidOtherGlow').value = v.otherGlow;
+    if (v.otherPosX != null) $('vidOtherPosX').value = v.otherPosX;
+    if (v.otherRotate != null) $('vidOtherRotate').value = v.otherRotate;
+    if (v.otherFont) vidWantOtherFont = v.otherFont;
     if (v.enActive) $('vidEnActiveColor').value = v.enActive;
     if (v.enBase) $('vidEnBaseColor').value = v.enBase;
     if (v.enNext) $('vidEnNextColor').value = v.enNext;
@@ -3790,6 +3890,8 @@
     if (opt) opt.remove();
   }
   $('vidEnSameColor').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
+  $('vidEnMatch').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
+  $('vidOtherMatch').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
   $('vidFontFile').addEventListener('change', async e => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -3807,6 +3909,8 @@
   ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec',
    'vidEngine', 'vidFont', 'vidWeight', 'vidEnFont', 'vidEnWeight', 'vidEnSize', 'vidEnGap', 'vidEnGlow',
    'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
+   'vidOtherFont', 'vidOtherWeight', 'vidOtherSize', 'vidOtherGlow',
+   'vidOtherPosX', 'vidOtherRotate',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
    'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
    'vidTransMs', 'vidMotion', 'vidVisible', 'vidLineGap',
@@ -3901,7 +4005,10 @@
     $('lyricsEn').value = d.english || '';
     $('enDetails').open = !!d.english;
     $('offset').value = Math.round((d.offset || 0) * 1000);
-    if (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') $('stampMode').value = d.mode;
+    // word by word is the default; only an explicit saved mode overrides it
+    $('stampMode').value =
+      (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') ? d.mode : 'word';
+    $('vidMode').value = $('stampMode').value;
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
@@ -4568,7 +4675,9 @@
 
     // --- global ---
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
-    if (e.code === 'Space') { e.preventDefault(); stamp(); }
+    // M stamps as well as Space — handy when a click has left the focus on a
+    // button, or on keyboards where the space bar is awkward mid-kirtan
+    if (e.code === 'Space' || e.code === 'KeyM') { e.preventDefault(); stamp(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
     else if (e.code === 'Enter') { e.preventDefault(); togglePlay(); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }

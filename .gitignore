@@ -1,1 +1,7 @@
 *pycache*
+*.mp3
+*.json
+*.srt
+# browser test deps
+audio/tests/node_modules/
+audio/tests/package-lock.json

@@ -1,0 +1,218 @@
+/*
+ * Regression suite for stamper.html — run it after changing the video export.
+ *
+ *   cd audio/tests
+ *   npm install puppeteer-core        # once
+ *   node video-export.test.js
+ *
+ * It drives a real Chrome, renders real videos and inspects the pixels, so it
+ * catches things a unit test cannot: a frame that renders black, a scroll that
+ * jumps, a font that silently falls back.
+ */
+const puppeteer = require('puppeteer-core');
+const path = require('path');
+const fs = require('fs');
+
+const CHROME = process.env.CHROME ||
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const HTML = 'file://' + path.resolve(__dirname, '..', 'stamper.html');
+const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'stamper-test-'));
+
+let pass = 0, fail = 0;
+const ck = (name, ok) => { console.log((ok ? '  PASS ' : '  FAIL ') + name); ok ? pass++ : fail++; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// a 3-second tone, so the tests never depend on a real audio file
+function makeWav(file, secs) {
+  const sr = 8000, n = sr * secs, d = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), i * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(sr, 24);
+  h.writeUInt32LE(sr * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(d.length, 40);
+  fs.writeFileSync(file, Buffer.concat([h, d]));
+}
+const WAV = path.join(TMP, 'tone.wav');
+makeWav(WAV, 3);
+
+const LINES = ['aaa bbb', 'ccc ddd', 'eee fff', 'ggg hhh'];
+const PROJECT = {
+  app: 'word-stamper', v: 1,
+  lyrics: LINES.join('\n'),
+  english: LINES.map((_, i) => 'ee' + (i + 1) + ' ff' + (i + 1)).join('\n'),
+  words: LINES.flatMap((t, l) => t.split(' ').map((w, k) => ({ t: w, l, s: 0.3 + l * 0.8 + k * 0.35 })))
+};
+
+const setv = (p, id, v) => p.evaluate((i, val) => {
+  const e = document.getElementById(i); e.value = String(val);
+  e.dispatchEvent(new Event('input', { bubbles: true }));
+}, id, v);
+const tick = (p, id, on) => p.evaluate((i, v) => {
+  const e = document.getElementById(i); e.checked = v;
+  e.dispatchEvent(new Event('change', { bubbles: true }));
+}, id, on);
+const tab = (p, pane) => p.evaluate(x => {
+  const t = [...document.querySelectorAll('#vidTabs .vid-tab')].find(b => b.dataset.pane === x);
+  if (t) t.click();
+  document.querySelectorAll('#vidSettingsCol details').forEach(d => d.open = true);
+}, pane).then(() => sleep(150));
+
+// bounding box + amount of drawn ink on the export canvas
+const ink = p => p.evaluate(() => {
+  const c = document.getElementById('videoCanvas');
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = 1e9, x1 = -1, n = 0, sx = 0;
+  for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) {
+    const i = (y * c.width + x) * 4;
+    if (d[i] > 45 || d[i + 1] > 45 || d[i + 2] > 45) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; sx += x; n++;
+    }
+  }
+  return { w: n ? x1 - x0 : 0, n, cx: n ? sx / n / c.width : 0 };
+});
+
+async function load(page, project) {
+  await page.goto(HTML);
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => new Promise(r => {
+    const q = indexedDB.deleteDatabase('stamper-db');
+    q.onsuccess = q.onerror = q.onblocked = () => r();
+  }));
+  await page.goto(HTML);
+  await page.click('#menuBtn');
+  await page.click('#pasteDataBtn');
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, project || PROJECT);
+  await page.evaluate(() => {
+    [...document.querySelectorAll('#dataBtns button')].find(b => b.textContent.includes('Load now')).click();
+  });
+  await sleep(250);
+  await (await page.$('#audioFile')).uploadFile(WAV);
+  await sleep(500);
+}
+
+(async () => {
+  const browser = await puppeteer.launch({
+    executablePath: CHROME, headless: 'new',
+    args: ['--autoplay-policy=no-user-gesture-required'],
+    defaultViewport: { width: 1400, height: 900 }
+  });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept());
+
+  console.log('\nstamping');
+  await load(page);
+  ck('word by word is the default mode',
+     await page.evaluate(() => document.getElementById('stampMode').value) === 'word');
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.0; document.body.focus(); });
+  await page.keyboard.press('KeyM'); await sleep(200);
+  ck('M stamps', await page.evaluate(() => document.querySelectorAll('#wordsArea .word.stamped').length) > 0);
+
+  console.log('\nfull preview');
+  await load(page);
+  await page.evaluate(() => document.getElementById('previewBtn').click());
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.15; });
+  await sleep(600);
+  const pv = await page.evaluate(() => ({
+    words: document.querySelectorAll('#previewText .pw').length,
+    on: document.querySelectorAll('#previewText .pw.on').length,
+    enOn: document.querySelectorAll('#previewTextEn .pw.on').length
+  }));
+  ck('the sung word is highlighted (' + pv.on + '/' + pv.words + ')', pv.words > 1 && pv.on === 1);
+  ck('its English counterpart is highlighted', pv.enOn === 1);
+  await page.evaluate(() => document.getElementById('previewClose').click());
+
+  console.log('\nexport panel');
+  await page.click('#videoBtn'); await sleep(300);
+  for (const [q, f, w, h] of [['hd', 'vertical', 1080, 1920], ['uhd', 'horizontal', 3840, 2160]]) {
+    await setv(page, 'vidQuality', q); await setv(page, 'vidFormat', f); await sleep(200);
+    ck(`badge reads ${w}x${h}`,
+       (await page.evaluate(() => document.getElementById('vidResBadge').textContent)).replace(/\s/g, '') === w + '×' + h);
+  }
+  await setv(page, 'vidQuality', 'hd'); await setv(page, 'vidFormat', 'vertical'); await sleep(200);
+
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.15; });
+  await sleep(900);
+  const base = await ink(page);
+  ck('a frame is drawn (' + base.n + ' ink)', base.n > 500);
+
+  await tab(page, 'vidPaneText');
+  await tick(page, 'vidEnMatch', true); await sleep(700);
+  ck('"use every Gujarati setting" enlarges the English line', (await ink(page)).n > base.n * 1.15);
+  await tick(page, 'vidEnMatch', false); await sleep(500);
+
+  await setv(page, 'vidPosX', 30); await sleep(700);
+  const moved = await ink(page);
+  ck(`the text can be moved sideways (${base.cx.toFixed(2)} -> ${moved.cx.toFixed(2)})`,
+     moved.cx > base.cx + 0.1);
+  await setv(page, 'vidPosX', 0); await sleep(400);
+  await setv(page, 'vidRotate', 90); await sleep(800);
+  const turned = await ink(page);
+  ck(`the text can be rotated (width ${base.w} -> ${turned.w})`, turned.w < base.w * 0.6);
+  await setv(page, 'vidRotate', 0); await sleep(400);
+
+  await tab(page, 'vidPaneLines');
+  await tick(page, 'vidOtherMatch', false);
+  await setv(page, 'vidOtherSize', 40); await sleep(700);
+  ck('the surrounding lines can be styled on their own', (await ink(page)).n < base.n * 0.9);
+  await tick(page, 'vidOtherMatch', true); await sleep(400);
+
+  console.log('\nscrolling');
+  await setv(page, 'vidMotion', 'scroll');
+  await page.evaluate(() => { document.getElementById('player').currentTime = 0; });
+  await page.evaluate(() => document.getElementById('player').play());
+  await sleep(300);
+  const samples = await page.evaluate(async () => {
+    const out = []; const t0 = performance.now();
+    while (performance.now() - t0 < 1500) {
+      const d = window.__vidDebug || {};
+      out.push({ t: performance.now(), y: (d.scroll || 0) * (d.pitch || 1) });
+      await new Promise(r => requestAnimationFrame(r));
+    }
+    return out;
+  });
+  await page.evaluate(() => document.getElementById('player').pause());
+  const steps = [];
+  for (let i = 1; i < samples.length; i++) {
+    const dt = samples[i].t - samples[i - 1].t;
+    if (dt > 0 && dt < 60) steps.push(Math.abs(samples[i].y - samples[i - 1].y) * (16 / dt));
+  }
+  steps.sort((a, b) => a - b);
+  const med = steps[Math.floor(steps.length / 2)] || 0;
+  const p95 = steps[Math.floor(steps.length * 0.95)] || 0;
+  ck(`the page scrolls at a steady pace (p95/median ${(p95 / Math.max(med, 0.01)).toFixed(1)})`,
+     med > 0.05 && p95 / Math.max(med, 0.01) < 3);
+
+  console.log('\nexport');
+  const t0 = Date.now();
+  await page.click('#vidRecordBtn');
+  let out = null;
+  for (let i = 0; i < 60 && !out; i++) {
+    await sleep(1000);
+    out = await page.evaluate(async () => {
+      const v = document.querySelector('#vidResult video');
+      if (!v) return null;
+      const blob = await fetch(v.src).then(r => r.blob());
+      return { size: blob.size, type: blob.type,
+               spec: [...document.querySelectorAll('#vidResult .hint')]
+                 .map(h => h.textContent).find(t => t.includes('·')) || '' };
+    });
+  }
+  ck('a video is produced in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's', !!out && out.size > 10000);
+  if (out) {
+    console.log('       ' + out.spec);
+    ck('it reports its real resolution and frame rate', /1080×1920/.test(out.spec) && /fps/.test(out.spec));
+  }
+
+  ck('no uncaught page errors' + (errors.length ? ': ' + errors[0] : ''), errors.length === 0);
+
+  console.log(`\n${pass} passed, ${fail} failed\n`);
+  // Chrome sometimes keeps the devtools pipe open after a capture, so give the
+  // clean shutdown a moment and then stop waiting on it
+  await Promise.race([browser.close().catch(() => {}), sleep(5000)]);
+  try { const proc = browser.process(); if (proc) proc.kill('SIGKILL'); } catch (e) {}
+  fs.rmSync(TMP, { recursive: true, force: true });
+  process.exit(fail ? 1 : 0);
+})();
