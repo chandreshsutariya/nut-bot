@@ -418,6 +418,57 @@
     #vidTabs { position: sticky; top: 0; z-index: 2; background: var(--panel); }
   }
 
+  /* ---- 🎞 timeline ---- */
+  #timelinePanel {
+    display: none; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel); margin-bottom: 14px; overflow: hidden;
+  }
+  #timelinePanel.show { display: block; }
+  #tlBar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  #tlBar button { padding: 6px 10px; }
+  #tlClock {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+    color: var(--text); white-space: nowrap;
+  }
+  #tlClock span { color: var(--dim); }
+  #tlSpacer { flex: 1; }
+  #tlScroll { overflow-x: auto; overflow-y: hidden; position: relative; }
+  #tlInner { position: relative; }
+  .tl-sticky { position: sticky; left: 0; display: block; }
+  #tlBlocks { position: relative; height: 74px; }
+  .tl-block {
+    position: absolute; top: 6px; height: 62px; box-sizing: border-box;
+    background: #6d4bd6; border: 1px solid #9b7cf0; border-radius: 8px;
+    color: #fff; font-size: 12px; line-height: 1.25; overflow: hidden;
+    padding: 5px 9px; cursor: grab; user-select: none;
+  }
+  .tl-block.sung { background: #2f9e6e; border-color: var(--accent); }
+  .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .tl-block .tl-txt {
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; pointer-events: none;
+  }
+  .tl-grip {
+    position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize;
+    background: linear-gradient(var(--text), var(--text)) center/2px 22px no-repeat;
+    opacity: .55;
+  }
+  .tl-grip:hover { opacity: 1; }
+  .tl-grip.l { left: 0; } .tl-grip.r { right: 0; }
+  #tlPlayhead {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text);
+    pointer-events: none; z-index: 6;
+  }
+  #tlPlayhead::before {
+    content: ''; position: absolute; top: 0; left: -6px;
+    border-left: 7px solid transparent; border-right: 7px solid transparent;
+    border-top: 9px solid var(--text);
+  }
+  #tlHint { padding: 8px 10px; }
+
   .word {
     position: relative;
     font-size: var(--word-size);
@@ -610,6 +661,31 @@
       <span id="clock">00:00.000</span>
       <span id="trackName">No track loaded</span>
     </div>
+    <button id="timelineBtn" title="Show the timeline">🎞 Timeline</button>
+  </div>
+  <div id="timelinePanel">
+    <div id="tlBar">
+      <button id="tlBack5" title="Back 5 seconds">⏪</button>
+      <button id="tlPlay" class="primary" title="Play / pause">▶</button>
+      <button id="tlFwd5" title="Forward 5 seconds">⏩</button>
+      <span id="tlClock">0:00.0 <span>/ 0:00.0</span></span>
+      <span id="tlSpacer"></span>
+      <button id="tlZoomOut" title="Zoom out">🔍−</button>
+      <button id="tlZoomIn" title="Zoom in">🔍+</button>
+      <button id="tlFit" title="Fit the whole song">Fit</button>
+      <button id="tlClose" title="Hide the timeline">✖</button>
+    </div>
+    <div id="tlScroll">
+      <div id="tlInner">
+        <canvas id="tlRuler" class="tl-sticky" height="26"></canvas>
+        <div id="tlBlocks"></div>
+        <canvas id="tlWave" class="tl-sticky" height="72"></canvas>
+        <div id="tlPlayhead"></div>
+      </div>
+    </div>
+    <div class="hint" id="tlHint">Drag a block to move the line, drag its edges to change where it
+      starts and ends, and click the ruler to jump. Everything you change here is the same timing the
+      words above and the exported SRT use.</div>
   </div>
   <div id="placeholder">
     <p style="font-size:22px;margin-bottom:14px;">👋 Welcome</p>
@@ -1029,6 +1105,14 @@
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
       <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
+      <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
+      <p>The <b>Timeline</b> button beside the clock opens a track view of the whole kirtan: every
+        line becomes a block above the waveform. <b>Drag a block</b> to move that line — its word
+        stamps travel with it — or <b>drag its left or right edge</b> to change where the line starts
+        and ends. Click the ruler or the waveform to jump there, zoom with the buttons or
+        <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + scroll, and press <b>Fit</b> to see the whole song. Double-click
+        a block to open the usual line editor. Everything you change is the same timing the words
+        above and the exported SRT use, and <kbd>⌫</kbd> undoes it.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
       <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
@@ -1198,6 +1282,7 @@
 
   // ---------- rendering ----------
   function render() {
+    if (tlOpen) setTimeout(tlLayout, 0);
     wordsArea.innerHTML = '';
     $('placeholder').style.display = words.length ? 'none' : 'block';
     let currentLine = -1, lineEl = null;
@@ -1294,6 +1379,7 @@
   }
 
   function updateStats() {
+    if (tlOpen) tlLayout();          // keep the timeline honest after any edit
     $('statWords').textContent = words.length;
     $('statStamped').textContent = words.filter(w => w.start !== null).length;
   }
@@ -1952,6 +2038,22 @@
       }
     }
     if (previewing) drawPreviewOverlay();
+    if (tlOpen) {
+      const x = player.currentTime * tlPxPerSec;
+      $('tlPlayhead').style.left = x + 'px';
+      $('tlClock').innerHTML = fmtTl(player.currentTime) +
+        ' <span>/ ' + fmtTl(tlDur()) + '</span>';
+      const icon = player.paused ? '▶' : '⏸';
+      if ($('tlPlay').textContent !== icon) $('tlPlay').textContent = icon;
+      // keep the playhead on screen while the song plays
+      if (!player.paused && !tlDrag) {
+        const sc = $('tlScroll'), vp = tlViewport();
+        if (x < sc.scrollLeft + 40 || x > sc.scrollLeft + vp - 40) {
+          sc.scrollLeft = Math.max(0, x - vp * 0.35);
+        }
+      }
+      tlMarkSung();
+    }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -1995,6 +2097,275 @@
       en.appendChild(sp);
       if (k < enWords.length - 1) en.appendChild(document.createTextNode(' '));
     });
+  }
+
+  // ---------- 🎞 timeline ----------
+  // A track view of the stamps: every line is a block you can slide or trim
+  // against the waveform, editing exactly the same starts and ends the words
+  // above and the exported SRT use.
+  let tlOpen = false, tlPxPerSec = 60, tlPeaks = null, tlPeakRate = 0, tlPeaksFor = '';
+  let tlDrag = null;
+
+  const tlDur = () => (isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
+  const tlWidth = () => Math.max(1, Math.round(tlDur() * tlPxPerSec));
+
+  function fmtTl(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    const m = Math.floor(sec / 60);
+    return m + ':' + String(Math.floor(sec % 60)).padStart(2, '0') + '.' +
+           Math.floor((sec % 1) * 10);
+  }
+
+  // one min/max pair per bucket, so the waveform stays honest when zoomed out
+  async function tlBuildPeaks() {
+    if (!audioBlob) { tlPeaks = null; return; }
+    const key = audioName + ':' + audioBlob.size;
+    if (tlPeaksFor === key) return;
+    tlPeaksFor = key;
+    tlPeaks = null;
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = await ac.decodeAudioData(await audioBlob.arrayBuffer());
+      ac.close();
+      const rate = 200;                                   // buckets per second
+      const n = Math.max(1, Math.ceil(buf.duration * rate));
+      const per = Math.floor(buf.length / n) || 1;
+      const lo = new Float32Array(n), hi = new Float32Array(n);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) {
+        let mn = 0, mx = 0;
+        const a = i * per, b = Math.min(buf.length, a + per);
+        for (let k = a; k < b; k++) {
+          const v = ch[k];
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+        }
+        lo[i] = mn; hi[i] = mx;
+      }
+      tlPeaks = { lo, hi, n };
+      tlPeakRate = rate;
+      tlDrawWave();
+    } catch (e) { tlPeaks = null; }
+  }
+
+  function tlViewport() { return Math.max(200, $('tlScroll').clientWidth); }
+
+  // the ruler and waveform are only ever drawn for what is on screen, so the
+  // zoom can go as deep as it likes without a canvas the size of the song
+  function tlDrawRuler() {
+    const c = $('tlRuler'), ctx = c.getContext('2d');
+    const w = tlViewport(), off = $('tlScroll').scrollLeft;
+    if (c.width !== w) c.width = w;
+    c.style.width = w + 'px';
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#0f1219';
+    ctx.fillRect(0, 0, c.width, c.height);
+    // pick a tick spacing that keeps labels readable at this zoom
+    const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
+    const step = steps.find(v => v * tlPxPerSec >= 70) || steps[steps.length - 1];
+    const first = Math.floor(off / tlPxPerSec / step) * step;
+    ctx.font = '10px ui-monospace, Menlo, monospace';
+    ctx.textBaseline = 'top';
+    for (let t = first; t * tlPxPerSec - off < w + 80; t += step) {
+      if (t < 0) continue;
+      const x = Math.round(t * tlPxPerSec - off) + 0.5;
+      ctx.strokeStyle = '#39415a';
+      ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, c.height); ctx.stroke();
+      ctx.fillStyle = '#8b93a7';
+      ctx.fillText(step >= 1 ? fmtTl(t).replace(/\.\d$/, '') : t.toFixed(2) + 's', x + 4, 3);
+      const half = x + step * tlPxPerSec / 2;
+      ctx.strokeStyle = '#242a38';
+      ctx.beginPath(); ctx.moveTo(half, 19); ctx.lineTo(half, c.height); ctx.stroke();
+    }
+  }
+
+  function tlDrawWave() {
+    const c = $('tlWave'), ctx = c.getContext('2d');
+    const w = tlViewport(), off = $('tlScroll').scrollLeft;
+    if (c.width !== w) c.width = w;
+    c.style.width = w + 'px';
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#121722';
+    ctx.fillRect(0, 0, c.width, c.height);
+    if (!tlPeaks) {
+      ctx.fillStyle = '#6b7387';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillText(audioBlob ? 'reading the waveform…' : 'load an audio file to see its waveform', 10, 30);
+      return;
+    }
+    const mid = c.height / 2, amp = c.height / 2 - 3;
+    ctx.strokeStyle = '#3f7dd6';
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const t0 = (off + x) / tlPxPerSec, t1 = (off + x + 1) / tlPxPerSec;
+      let a = Math.floor(t0 * tlPeakRate), b = Math.max(a + 1, Math.ceil(t1 * tlPeakRate));
+      if (a >= tlPeaks.n) break;
+      b = Math.min(b, tlPeaks.n);
+      let mn = 0, mx = 0;
+      for (let i = a; i < b; i++) { if (tlPeaks.lo[i] < mn) mn = tlPeaks.lo[i]; if (tlPeaks.hi[i] > mx) mx = tlPeaks.hi[i]; }
+      ctx.moveTo(x + 0.5, mid - mx * amp);
+      ctx.lineTo(x + 0.5, mid - mn * amp);
+    }
+    ctx.stroke();
+    if (audioName) {
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillText('♫ ' + audioName, 10, c.height - 10);
+    }
+  }
+
+  // one block per stamped line, sized by its start and end
+  function tlBlockList() {
+    const out = [];
+    for (let ln = 0; ln < lineCount; ln++) {
+      const st = lineStartTime(ln);
+      if (st === null) continue;
+      let en = lineEndTime(ln);
+      if (en === null || en <= st) en = st + 2;
+      out.push({ line: ln, start: st, end: en,
+                 text: words.filter(w => w.line === ln).map(w => w.text).join(' ') });
+    }
+    return out;
+  }
+
+  function tlRenderBlocks() {
+    const host = $('tlBlocks');
+    host.innerHTML = '';
+    host.style.width = tlWidth() + 'px';
+    $('tlInner').style.width = tlWidth() + 'px';
+    for (const b of tlBlockList()) {
+      const el = document.createElement('div');
+      el.className = 'tl-block';
+      el.dataset.line = b.line;
+      el.style.left = (b.start * tlPxPerSec) + 'px';
+      el.style.width = Math.max(18, (b.end - b.start) * tlPxPerSec) + 'px';
+      el.title = b.text + '\n' + b.start.toFixed(2) + 's → ' + b.end.toFixed(2) + 's';
+      const t = document.createElement('div');
+      t.className = 'tl-txt';
+      t.textContent = b.text;
+      el.appendChild(t);
+      for (const side of ['l', 'r']) {
+        const g = document.createElement('div');
+        g.className = 'tl-grip ' + side;
+        g.dataset.edge = side;
+        el.appendChild(g);
+      }
+      host.appendChild(el);
+    }
+    tlMarkSung();
+  }
+
+  // highlight whichever block the playhead is inside
+  function tlMarkSung() {
+    const t = player.currentTime - offsetVal();
+    const cur = vidActiveAt(t).line;
+    $('tlBlocks').querySelectorAll('.tl-block').forEach(el =>
+      el.classList.toggle('sung', +el.dataset.line === cur));
+  }
+
+  function tlRedraw() {
+    if (!tlOpen) return;
+    tlDrawRuler();
+    tlDrawWave();
+  }
+
+  function tlLayout() {
+    if (!tlOpen) return;
+    tlRenderBlocks();
+    tlRedraw();
+  }
+
+  function tlSetZoom(px, keepCentre) {
+    const dur = tlDur();
+    if (!dur) return;
+    const sc = $('tlScroll');
+    const centre = keepCentre === undefined
+      ? (sc.scrollLeft + tlViewport() / 2) / tlPxPerSec : keepCentre;
+    tlPxPerSec = Math.max(2, Math.min(1200, px));
+    tlLayout();
+    sc.scrollLeft = Math.max(0, centre * tlPxPerSec - tlViewport() / 2);
+    tlRedraw();
+  }
+
+  function tlFit() {
+    const dur = tlDur();
+    if (dur) tlSetZoom((tlViewport() - 20) / dur, 0);
+    $('tlScroll').scrollLeft = 0;
+    tlRedraw();
+  }
+
+  function openTimeline() {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    tlOpen = true;
+    $('timelinePanel').classList.add('show');
+    tlBuildPeaks();
+    if (!tlDur()) { tlLayout(); return; }
+    tlFit();
+  }
+
+  function closeTimeline() {
+    tlOpen = false;
+    $('timelinePanel').classList.remove('show');
+  }
+
+  // ---- dragging: move a line, or trim either end ----
+  function tlPointerDown(e) {
+    const el = e.target.closest('.tl-block');
+    if (!el) return;
+    const ln = +el.dataset.line;
+    const b = tlBlockList().find(x => x.line === ln);
+    if (!b) return;
+    e.preventDefault();
+    tlDrag = {
+      el, line: ln, edge: e.target.dataset.edge || '',
+      x0: e.clientX, start: b.start, end: b.end, moved: false
+    };
+    el.classList.add('drag');
+    el.setPointerCapture(e.pointerId);
+  }
+
+  function tlPointerMove(e) {
+    if (!tlDrag) return;
+    const dt = (e.clientX - tlDrag.x0) / tlPxPerSec;
+    if (Math.abs(e.clientX - tlDrag.x0) > 2) tlDrag.moved = true;
+    let s = tlDrag.start, en = tlDrag.end;
+    if (tlDrag.edge === 'l') s = Math.min(tlDrag.end - 0.05, Math.max(0, tlDrag.start + dt));
+    else if (tlDrag.edge === 'r') en = Math.max(tlDrag.start + 0.05, tlDrag.end + dt);
+    else { s = Math.max(0, tlDrag.start + dt); en = s + (tlDrag.end - tlDrag.start); }
+    tlDrag.el.style.left = (s * tlPxPerSec) + 'px';
+    tlDrag.el.style.width = Math.max(18, (en - s) * tlPxPerSec) + 'px';
+    tlDrag.now = { s, en };
+  }
+
+  function tlPointerUp() {
+    if (!tlDrag) return;
+    const d = tlDrag;
+    tlDrag = null;
+    d.el.classList.remove('drag');
+    if (!d.moved || !d.now) { tlLayout(); return; }
+    tlApplyEdit(d.line, +d.now.s.toFixed(3), +d.now.en.toFixed(3), d.edge);
+  }
+
+  // write the drag back into the stamps, the same way the edit dialog does:
+  // moving a line's start carries its word stamps along with it
+  function tlApplyEdit(ln, newStart, newEnd, edge) {
+    const idx = lineStartWordIdx(ln);
+    if (idx < 0) return;
+    const u = { idx, prevStart: words[idx].start, line: ln, prevEnd: lineEnds[ln] };
+    const oldStart = lineStartTime(ln);
+    if (edge !== 'r' && oldStart !== null && newStart !== oldStart) {
+      shiftLineWordStamps(ln, idx, newStart - oldStart, u);
+      words[idx].start = newStart;
+      updateWordEl(idx);
+    }
+    if (edge !== 'l') lineEnds[ln] = newEnd;
+    else if (lineEnds[ln] != null && lineEnds[ln] <= newStart) delete lineEnds[ln];
+    undoStack.push(u);
+    for (let l = 0; l < lineCount; l++) updateLineUI(l);
+    updateStats();
+    saveLocal();
+    tlLayout();
+    toast('Line ' + (ln + 1) + ': ' + newStart.toFixed(2) + 's → ' + newEnd.toFixed(2) + 's');
   }
 
   // ---------- SRT building ----------
@@ -3835,6 +4206,48 @@
     refreshQualityUI();
     refreshEnColourUI();
   }
+
+  // ---- timeline wiring ----
+  $('timelineBtn').addEventListener('click', () => tlOpen ? closeTimeline() : openTimeline());
+  $('tlClose').addEventListener('click', closeTimeline);
+  $('tlPlay').addEventListener('click', togglePlay);
+  $('tlBack5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
+  $('tlFwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
+  $('tlZoomIn').addEventListener('click', () => tlSetZoom(tlPxPerSec * 1.6));
+  $('tlZoomOut').addEventListener('click', () => tlSetZoom(tlPxPerSec / 1.6));
+  $('tlFit').addEventListener('click', tlFit);
+  $('tlScroll').addEventListener('scroll', tlRedraw);
+  // ctrl/⌘ + wheel zooms around the pointer, like every other timeline
+  $('tlScroll').addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const sc = $('tlScroll');
+    const at = (sc.scrollLeft + e.clientX - sc.getBoundingClientRect().left) / tlPxPerSec;
+    const next = tlPxPerSec * (e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    tlPxPerSec = Math.max(2, Math.min(1200, next));
+    tlLayout();
+    sc.scrollLeft = at * tlPxPerSec - (e.clientX - sc.getBoundingClientRect().left);
+    tlRedraw();
+  }, { passive: false });
+  // clicking the ruler or the waveform jumps there
+  for (const id of ['tlRuler', 'tlWave']) {
+    $(id).addEventListener('pointerdown', e => {
+      const sc = $('tlScroll');
+      const t = (sc.scrollLeft + e.clientX - sc.getBoundingClientRect().left) / tlPxPerSec;
+      player.currentTime = Math.max(0, Math.min(tlDur() || 1e9, t));
+    });
+  }
+  $('tlBlocks').addEventListener('pointerdown', tlPointerDown);
+  $('tlBlocks').addEventListener('pointermove', tlPointerMove);
+  $('tlBlocks').addEventListener('pointerup', tlPointerUp);
+  $('tlBlocks').addEventListener('pointercancel', tlPointerUp);
+  // double-click a block to open the usual line editor
+  $('tlBlocks').addEventListener('dblclick', e => {
+    const el = e.target.closest('.tl-block');
+    if (el) openEditModal(+el.dataset.line);
+  });
+  window.addEventListener('resize', () => { if (tlOpen) tlRedraw(); });
+  player.addEventListener('loadedmetadata', () => { if (tlOpen) tlFit(); tlBuildPeaks(); });
 
   $('videoBtn').addEventListener('click', openVideoModal);
   $('videoClose').addEventListener('click', closeVideoModal);

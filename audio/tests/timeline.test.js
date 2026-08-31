@@ -1,0 +1,119 @@
+/*
+ * Timeline regression for stamper.html — drag, trim, zoom, seek, waveform.
+ *   cd audio/tests && node timeline.test.js
+ */
+// the timeline: blocks, drag to move, drag to trim, zoom, seek, waveform
+const puppeteer=require('puppeteer-core'); const path=require('path'); const fs=require('fs');
+const HTML='file://'+path.resolve(__dirname,'..','stamper.html');
+const CHROME=process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const TMP=fs.mkdtempSync(require('path').join(require('os').tmpdir(),'stamper-tl-'));
+const WAV=path.join(TMP,'tone.wav');
+(function(){const sr=8000,secs=3,n=sr*secs,d=Buffer.alloc(n*2);
+  for(let i=0;i<n;i++)d.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*i/sr)*8000),i*2);
+  const h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+d.length,4);h.write('WAVE',8);h.write('fmt ',12);
+  h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(sr,24);
+  h.writeUInt32LE(sr*2,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(d.length,40);
+  fs.writeFileSync(WAV,Buffer.concat([h,d]));})();
+let pass=0,fail=0; const ck=(n,o)=>{console.log((o?'PASS':'FAIL')+' '+n);o?pass++:fail++;};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const L=['aaa bbb','ccc ddd','eee fff'];
+const P={app:'word-stamper',v:1,lyrics:L.join('\n'),
+  words:L.flatMap((t,l)=>t.split(' ').map((w,k)=>({t:w,l,s:0.3+l*0.8+k*0.3})))};
+const blocks=page=>page.evaluate(()=>[...document.querySelectorAll('#tlBlocks .tl-block')].map(e=>({
+  line:+e.dataset.line, left:parseFloat(e.style.left), width:parseFloat(e.style.width), text:e.textContent.trim()})));
+const stamps=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('word-stamper-autosave')));
+const scale=page=>page.evaluate(()=>parseFloat(document.getElementById('tlInner').style.width)/
+  (document.getElementById('player').duration||1));
+// grab coordinates only after the panel has settled, then drag straight away
+async function dragBy(page, pick, dx){
+  await page.evaluate(()=>document.getElementById('timelinePanel').scrollIntoView({block:'center'}));
+  await sleep(400);
+  const box=await page.evaluate(pick);
+  await page.mouse.move(box.x,box.y); await page.mouse.down();
+  await page.mouse.move(box.x+dx,box.y,{steps:8}); await page.mouse.up();
+  await sleep(600);
+}
+(async()=>{
+  const b=await puppeteer.launch({executablePath:CHROME,
+    headless:'new',args:['--autoplay-policy=no-user-gesture-required'],defaultViewport:{width:1400,height:900}});
+  const page=await b.newPage(); const errs=[];
+  page.on('pageerror',e=>errs.push(e.message)); page.on('dialog',d=>d.accept());
+  await page.goto(HTML); await page.evaluate(()=>localStorage.clear());
+  await page.evaluate(()=>new Promise(r=>{const q=indexedDB.deleteDatabase('stamper-db');q.onsuccess=q.onerror=q.onblocked=()=>r();}));
+  await page.goto(HTML);
+  await page.click('#menuBtn'); await page.click('#pasteDataBtn');
+  await page.evaluate(p=>{document.getElementById('dataText').value=JSON.stringify(p);},P);
+  await page.evaluate(()=>{[...document.querySelectorAll('#dataBtns button')].find(x=>x.textContent.includes('Load now')).click();});
+  await sleep(250);
+  await (await page.$('#audioFile')).uploadFile(WAV);
+  await sleep(700);
+
+  await page.click('#timelineBtn'); await sleep(1200);
+  ck('the timeline opens', await page.evaluate(()=>document.getElementById('timelinePanel').classList.contains('show')));
+  const bs=await blocks(page);
+  ck('one block per stamped line ('+bs.length+')', bs.length===3);
+  ck('blocks carry their line text', bs[0].text.includes('aaa'));
+  ck('blocks are ordered along the track', bs[0].left < bs[1].left && bs[1].left < bs[2].left);
+
+  // the waveform actually drew something
+  const wave=await page.evaluate(()=>{const c=document.getElementById('tlWave');
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0;
+    for(let i=0;i<d.length;i+=16) if(d[i+2]>90&&d[i+2]>d[i]+20) n++; return n;});
+  ck('the waveform is drawn ('+wave+' samples)', wave>50);
+  const ruler=await page.evaluate(()=>{const c=document.getElementById('tlRuler');
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0;
+    for(let i=0;i<d.length;i+=16) if(d[i]>60) n++; return n;});
+  ck('the ruler is drawn ('+ruler+')', ruler>20);
+
+  // --- drag a block sideways: the line's stamps move with it ---
+  const before=await stamps(page);
+  const startBefore=before.words.filter(w=>w.l===1).map(w=>w.s);
+  await dragBy(page, ()=>{const e=document.querySelectorAll('#tlBlocks .tl-block')[1];
+    const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};}, 80);
+  const after=await stamps(page);
+  const startAfter=after.words.filter(w=>w.l===1).map(w=>w.s);
+  const moved=startAfter[0]-startBefore[0];
+  ck('dragging a block moves the line ('+startBefore[0]+'s -> '+startAfter[0]+'s)', moved>0.2);
+  ck('the whole line moves together, keeping word spacing',
+     Math.abs((startAfter[1]-startAfter[0])-(startBefore[1]-startBefore[0]))<0.02);
+  ck('an explicit end was written for it', after.ends && after.ends['1']!=null);
+
+  // --- undo puts it back ---
+  await page.evaluate(()=>document.getElementById('undoBtn').click()); await sleep(500);
+  const undone=await stamps(page);
+  ck('undo restores the original timing',
+     Math.abs(undone.words.filter(w=>w.l===1)[0].s-startBefore[0])<0.02);
+
+  // --- trim the right edge ---
+  await dragBy(page, ()=>{const e=document.querySelectorAll('#tlBlocks .tl-block')[0];
+    const g=e.querySelector('.tl-grip.r'); const r=g.getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};}, 60);
+  const trimmed=await stamps(page);
+  ck('dragging the right edge sets the line end', trimmed.ends && trimmed.ends['0']!=null);
+  const startsKept=trimmed.words.filter(w=>w.l===0).map(w=>w.s);
+  ck('trimming the end leaves the starts alone',
+     Math.abs(startsKept[0]-before.words.filter(w=>w.l===0)[0].s)<0.02);
+
+  // --- zoom + seek ---
+  const z0=await scale(page);
+  await page.click('#tlZoomIn'); await sleep(400);
+  const z1=await scale(page);
+  ck('zoom in increases the scale ('+z0.toFixed(0)+' -> '+z1.toFixed(0)+' px/s)', z1>z0*1.3);
+  await page.click('#tlFit'); await sleep(400);
+  const z2=await scale(page);
+  ck('Fit brings the whole song back into view', Math.abs(z2-z0)<z0*0.2);
+  await page.evaluate(()=>document.getElementById('timelinePanel').scrollIntoView({block:'center'}));
+  await sleep(400);
+  const rulerBox=await page.evaluate(()=>{const r=document.getElementById('tlRuler').getBoundingClientRect();
+    return {x:r.x,y:r.y+r.height/2,w:r.width};});
+  await page.mouse.click(rulerBox.x+rulerBox.w*0.5,rulerBox.y); await sleep(400);
+  const t=await page.evaluate(()=>document.getElementById('player').currentTime);
+  ck('clicking the ruler seeks there ('+t.toFixed(2)+'s of 3s)', t>0.8&&t<2.4);
+
+  ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
+  fs.rmSync(TMP,{recursive:true,force:true});
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await Promise.race([b.close().catch(()=>{}), sleep(5000)]);
+  try{const pr=b.process(); if(pr) pr.kill('SIGKILL');}catch(e){}
+  process.exit(fail?1:0);
+})();
