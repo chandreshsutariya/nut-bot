@@ -498,12 +498,22 @@
   #tlInner { position: relative; }
   .tl-sticky { position: sticky; left: 0; display: block; }
   #tlBlocks { position: relative; height: 74px; }
+  #tlBlocks.words { height: 112px; }
   .tl-block {
     position: absolute; top: 6px; height: 62px; box-sizing: border-box;
     background: #6d4bd6; border: 1px solid #9b7cf0; border-radius: 8px;
     color: #fff; font-size: 12px; line-height: 1.25; overflow: hidden;
     padding: 5px 9px; cursor: grab; user-select: none;
   }
+  /* the word row: one narrow block per stamped word, under its line */
+  .tl-word {
+    position: absolute; top: 74px; height: 30px; box-sizing: border-box;
+    background: #3f6fd8; border: 1px solid #7ea3ef; border-radius: 6px;
+    color: #fff; font-size: 11px; line-height: 28px; overflow: hidden;
+    padding: 0 6px; cursor: grab; user-select: none; white-space: nowrap;
+  }
+  .tl-word.sung { background: #1d8659; border-color: var(--accent); }
+  .tl-word.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
   .tl-block.sung { background: #2f9e6e; border-color: var(--accent); }
   .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
   .tl-block .tl-txt {
@@ -738,6 +748,12 @@
       <button id="tlZoomOut" title="Zoom out">🔍−</button>
       <button id="tlZoomIn" title="Zoom in">🔍+</button>
       <button id="tlFit" title="Fit the whole song">Fit</button>
+      <label class="hint" id="tlWordsRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
+        <input type="checkbox" id="tlWords" checked> Words
+      </label>
+      <label class="hint" id="tlAutoRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
+        <input type="checkbox" id="tlAutoWords"> only when zoomed in
+      </label>
       <button id="tlClose" title="Hide the timeline">✖</button>
     </div>
     <div id="tlScroll">
@@ -748,9 +764,10 @@
         <div id="tlPlayhead"></div>
       </div>
     </div>
-    <div class="hint" id="tlHint">Drag a block to move the line, drag its edges to change where it
-      starts and ends, and click the ruler to jump. Everything you change here is the same timing the
-      words above and the exported SRT use.</div>
+    <div class="hint" id="tlHint">Drag a line block to move the whole line (its words come along),
+      or drag its edges to change where it starts and ends. The row underneath holds one block per
+      word — drag one of those to nudge a single word. Click the ruler to jump. Everything you change
+      here is the same timing the words above and the exported SRT use.</div>
   </div>
   <div id="placeholder">
     <p style="font-size:22px;margin-bottom:14px;">👋 Welcome</p>
@@ -1184,6 +1201,10 @@
         <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + scroll, and press <b>Fit</b> to see the whole song. Double-click
         a block to open the usual line editor. Everything you change is the same timing the words
         above and the exported SRT use, and <kbd>⌫</kbd> undoes it.</p>
+      <p>Under each line is a <b>row of word blocks</b> — drag one to nudge a single word without
+        touching the rest of the line. Untick <b>Words</b> to hide that row, or tick <b>only when
+        zoomed in</b> to have it appear by itself once you zoom close enough for the words to be
+        readable.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
       <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
@@ -1265,6 +1286,22 @@
 
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  const TL_KEY = 'word-stamper-timeline';
+  function saveTlPrefs() {
+    try {
+      localStorage.setItem(TL_KEY, JSON.stringify({
+        words: $('tlWords').checked, auto: $('tlAutoWords').checked
+      }));
+    } catch (e) {}
+  }
+  function loadTlPrefs() {
+    try {
+      const d = JSON.parse(localStorage.getItem(TL_KEY) || '{}');
+      if (d.words != null) $('tlWords').checked = !!d.words;
+      if (d.auto != null) $('tlAutoWords').checked = !!d.auto;
+    } catch (e) {}
   }
 
   function applyTheme() {
@@ -2329,11 +2366,29 @@
     return out;
   }
 
+  // Words are shown when the box is ticked. With "only when zoomed in" also
+  // ticked they appear once there is room to read them, which keeps a
+  // zoomed-out view of a long kirtan uncluttered.
+  // A fixed zoom level is the wrong test: a three-minute kirtan and a
+  // thirty-second one need very different px/s before a word is readable.
+  // Judge it by how wide the typical word actually lands.
+  const TL_WORD_MIN_PX = 26;        // narrower than this and a word is a sliver
+  function tlShowWords() {
+    if (!$('tlWords').checked) return false;
+    if (!$('tlAutoWords').checked) return true;
+    const list = tlWordList();
+    if (!list.length) return false;
+    const widths = list.map(w => (w.end - w.start) * tlPxPerSec).sort((a, b) => a - b);
+    return widths[Math.floor(widths.length / 2)] >= TL_WORD_MIN_PX;
+  }
+
   function tlRenderBlocks() {
     const host = $('tlBlocks');
     host.innerHTML = '';
     host.style.width = tlWidth() + 'px';
     $('tlInner').style.width = tlWidth() + 'px';
+    const withWords = tlShowWords();
+    host.classList.toggle('words', withWords);
     for (const b of tlBlockList()) {
       const el = document.createElement('div');
       el.className = 'tl-block';
@@ -2353,15 +2408,51 @@
       }
       host.appendChild(el);
     }
+    if (withWords) {
+      for (const w of tlWordList()) {
+        const el = document.createElement('div');
+        el.className = 'tl-word';
+        el.dataset.word = w.i;
+        el.style.left = (w.start * tlPxPerSec) + 'px';
+        el.style.width = Math.max(10, (w.end - w.start) * tlPxPerSec) + 'px';
+        el.title = w.text + '\n' + w.start.toFixed(2) + 's';
+        el.textContent = w.text;
+        const g = document.createElement('div');
+        g.className = 'tl-grip l';
+        g.dataset.edge = 'l';
+        el.appendChild(g);
+        host.appendChild(el);
+      }
+    }
     tlMarkSung();
+  }
+
+  // one block per stamped word, running to whatever comes next
+  function tlWordList() {
+    const out = [];
+    const stamped = [];
+    for (let i = 0; i < words.length; i++) if (words[i].start !== null) stamped.push(i);
+    for (let k = 0; k < stamped.length; k++) {
+      const i = stamped[k];
+      const start = words[i].start;
+      let end = (k + 1 < stamped.length) ? words[stamped[k + 1]].start : null;
+      // the last word of a line stops at the line's end, not at the next line
+      const lineEnd = lineEndTime(words[i].line);
+      if (lineEnd !== null && (end === null || lineEnd < end)) end = lineEnd;
+      if (end === null || end <= start) end = start + 0.4;
+      out.push({ i, line: words[i].line, start, end, text: words[i].text });
+    }
+    return out;
   }
 
   // highlight whichever block the playhead is inside
   function tlMarkSung() {
     const t = player.currentTime - offsetVal();
-    const cur = vidActiveAt(t).line;
+    const st = vidActiveAt(t);
     $('tlBlocks').querySelectorAll('.tl-block').forEach(el =>
-      el.classList.toggle('sung', +el.dataset.line === cur));
+      el.classList.toggle('sung', +el.dataset.line === st.line));
+    $('tlBlocks').querySelectorAll('.tl-word').forEach(el =>
+      el.classList.toggle('sung', +el.dataset.word === st.word));
   }
 
   function tlRedraw() {
@@ -2395,7 +2486,12 @@
     tlRedraw();
   }
 
+  function tlRefreshWordUI() {
+    $('tlAutoRow').style.display = $('tlWords').checked ? 'flex' : 'none';
+  }
+
   function openTimeline() {
+    tlRefreshWordUI();
     if (!player.src) { toast('Load an audio file first', true); return; }
     tlOpen = true;
     $('timelinePanel').classList.add('show');
@@ -2411,6 +2507,17 @@
 
   // ---- dragging: move a line, or trim either end ----
   function tlPointerDown(e) {
+    const wordEl = e.target.closest('.tl-word');
+    if (wordEl) {
+      const i = +wordEl.dataset.word;
+      if (words[i] && words[i].start !== null) {
+        e.preventDefault();
+        tlDrag = { el: wordEl, word: i, x0: e.clientX, start: words[i].start, moved: false };
+        wordEl.classList.add('drag');
+        wordEl.setPointerCapture(e.pointerId);
+      }
+      return;
+    }
     const el = e.target.closest('.tl-block');
     if (!el) return;
     const ln = +el.dataset.line;
@@ -2429,6 +2536,12 @@
     if (!tlDrag) return;
     const dt = (e.clientX - tlDrag.x0) / tlPxPerSec;
     if (Math.abs(e.clientX - tlDrag.x0) > 2) tlDrag.moved = true;
+    if (tlDrag.word !== undefined) {          // a single word moves on its own
+      const s = Math.max(0, tlDrag.start + dt);
+      tlDrag.el.style.left = (s * tlPxPerSec) + 'px';
+      tlDrag.now = { s };
+      return;
+    }
     let s = tlDrag.start, en = tlDrag.end;
     if (tlDrag.edge === 'l') s = Math.min(tlDrag.end - 0.05, Math.max(0, tlDrag.start + dt));
     else if (tlDrag.edge === 'r') en = Math.max(tlDrag.start + 0.05, tlDrag.end + dt);
@@ -2444,7 +2557,21 @@
     tlDrag = null;
     d.el.classList.remove('drag');
     if (!d.moved || !d.now) { tlLayout(); return; }
+    if (d.word !== undefined) { tlApplyWordEdit(d.word, +d.now.s.toFixed(3)); return; }
     tlApplyEdit(d.line, +d.now.s.toFixed(3), +d.now.en.toFixed(3), d.edge);
+  }
+
+  // moving a single word touches only that word's stamp
+  function tlApplyWordEdit(i, newStart) {
+    if (!words[i] || words[i].start === null) return;
+    undoStack.push({ idx: i, prevStart: words[i].start });
+    words[i].start = newStart;
+    updateWordEl(i);
+    for (let l = 0; l < lineCount; l++) updateLineUI(l);
+    updateStats();
+    saveLocal();
+    tlLayout();
+    toast('“' + words[i].text + '” → ' + newStart.toFixed(2) + 's');
   }
 
   // write the drag back into the stamps, the same way the edit dialog does:
@@ -4316,6 +4443,8 @@
   $('tlZoomIn').addEventListener('click', () => tlSetZoom(tlPxPerSec * 1.6));
   $('tlZoomOut').addEventListener('click', () => tlSetZoom(tlPxPerSec / 1.6));
   $('tlFit').addEventListener('click', tlFit);
+  $('tlWords').addEventListener('change', () => { tlRefreshWordUI(); tlLayout(); saveTlPrefs(); });
+  $('tlAutoWords').addEventListener('change', () => { tlLayout(); saveTlPrefs(); });
   $('tlScroll').addEventListener('scroll', tlRedraw);
   // ctrl/⌘ + wheel zooms around the pointer, like every other timeline
   $('tlScroll').addEventListener('wheel', e => {
@@ -5204,6 +5333,7 @@
   });
 
   applyTheme();
+  loadTlPrefs();
   restoreLocal();
 })();
 </script>

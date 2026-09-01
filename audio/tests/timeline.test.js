@@ -110,6 +110,66 @@ async function dragBy(page, pick, dx){
   const t=await page.evaluate(()=>document.getElementById('player').currentTime);
   ck('clicking the ruler seeks there ('+t.toFixed(2)+'s of 3s)', t>0.8&&t<2.4);
 
+
+  console.log('\nword row');
+  {
+  const count=()=>page.evaluate(()=>({lines:document.querySelectorAll('.tl-block').length,
+    words:document.querySelectorAll('.tl-word').length,
+    checked:document.getElementById('tlWords').checked}));
+  let c=await count();
+  ck('word row shows by default ('+c.lines+' lines, '+c.words+' words)', c.checked&&c.lines===3&&c.words===6);
+  // words sit under their line
+  const under=await page.evaluate(()=>{const w=document.querySelector('.tl-word').getBoundingClientRect();
+    const l=document.querySelector('.tl-block').getBoundingClientRect(); return w.top>=l.bottom-2;});
+  ck('the word row sits under the line row', under);
+  // drag one word
+  await page.evaluate(()=>document.getElementById('timelinePanel').scrollIntoView({block:'center'}));
+  await sleep(400);
+  const before=await stamps(page);
+  const box=await page.evaluate(()=>{const e=document.querySelectorAll('.tl-word')[1];
+    const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};});
+  await page.mouse.move(box.x,box.y); await page.mouse.down();
+  await page.mouse.move(box.x+50,box.y,{steps:8}); await page.mouse.up();
+  await sleep(600);
+  const after=await stamps(page);
+  const d0=after.words[0].s-before.words[0].s, d1=after.words[1].s-before.words[1].s, d2=after.words[2].s-before.words[2].s;
+  ck('dragging a word moves only that word ('+d1.toFixed(2)+'s)', d1>0.1&&Math.abs(d0)<0.01&&Math.abs(d2)<0.01);
+  await page.evaluate(()=>document.getElementById('undoBtn').click()); await sleep(500);
+  const un=await stamps(page);
+  ck('undo restores it', Math.abs(un.words[1].s-before.words[1].s)<0.01);
+  // auto mode: words drop away once they get too narrow to read, and come back
+  // when there is room again. This clip is short, so Fit is already well past
+  // the threshold — zoom out to cross it.
+  await page.evaluate(()=>{const e=document.getElementById('tlAutoWords');e.checked=true;
+    e.dispatchEvent(new Event('change',{bubbles:true}));});
+  await sleep(300);
+  let zoomedOut=await count();
+  for(let i=0;i<12&&zoomedOut.words>0;i++){
+    await page.evaluate(()=>document.getElementById('tlZoomOut').click());
+    await sleep(200); zoomedOut=await count();
+  }
+  ck('auto mode hides words once they are too narrow ('+zoomedOut.words+')', zoomedOut.words===0);
+  let zoomedIn=null;
+  for(let i=0;i<12;i++){
+    await page.evaluate(()=>document.getElementById('tlZoomIn').click());
+    await sleep(200); zoomedIn=await count(); if(zoomedIn.words>0) break;
+  }
+  ck('auto mode shows them again when there is room ('+zoomedIn.words+')', zoomedIn.words===6);
+  // turning words off hides the sub-option and the row
+  await page.evaluate(()=>{const e=document.getElementById('tlWords');e.checked=false;
+    e.dispatchEvent(new Event('change',{bubbles:true}));});
+  await sleep(400);
+  const off=await count();
+  const subHidden=await page.evaluate(()=>document.getElementById('tlAutoRow').style.display==='none');
+  ck('unticking Words hides the row and the sub-option', off.words===0&&subHidden);
+  // prefs persist
+  await page.reload(); await sleep(900);
+  const kept=await page.evaluate(()=>({w:document.getElementById('tlWords').checked,
+    a:document.getElementById('tlAutoWords').checked}));
+  ck('the choice survives a reload', kept.w===false&&kept.a===true);
+
+  }
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   fs.rmSync(TMP,{recursive:true,force:true});
   console.log(`\n${pass} passed, ${fail} failed`);
