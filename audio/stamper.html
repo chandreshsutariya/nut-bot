@@ -1311,6 +1311,68 @@
   const player = $('player');
   const wordsArea = $('wordsArea');
 
+  // ---------- dialog focus ----------
+  // Every dialog is an .overlay that gains .show, so one watcher handles them
+  // all: focus moves into the dialog when it opens, Tab stays inside it, and
+  // focus returns to whatever opened it. Without this a keyboard user tabs
+  // through the page hidden behind the scrim.
+  const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  let focusReturn = null;
+
+  function dialogOpen() {
+    const all = document.querySelectorAll('.overlay.show');
+    return all.length ? all[all.length - 1] : null;   // the topmost one
+  }
+
+  function focusablesIn(el) {
+    return [...el.querySelectorAll(FOCUSABLE)].filter(n =>
+      !n.disabled && n.offsetParent !== null && getComputedStyle(n).visibility !== 'hidden');
+  }
+
+  function watchDialogs() {
+    const obs = new MutationObserver(muts => {
+      for (const m of muts) {
+        const el = m.target;
+        if (!el.classList || !el.classList.contains('overlay')) continue;
+        const shown = el.classList.contains('show');
+        const was = el.dataset.wasShown === '1';
+        if (shown === was) continue;
+        el.dataset.wasShown = shown ? '1' : '0';
+        if (shown) {
+          focusReturn = document.activeElement;
+          const f = focusablesIn(el);
+          // a text field is what you usually want; otherwise the first control
+          const first = f.find(n => /INPUT|TEXTAREA/.test(n.tagName) && n.type !== 'file') || f[0];
+          if (first) setTimeout(() => first.focus(), 0);
+        } else if (!dialogOpen() && focusReturn && document.contains(focusReturn)) {
+          // the opener may have gone away with its menu — fall back to the
+          // button that opens that menu, so focus never lands on nothing
+          let back = focusReturn;
+          if (back.offsetParent === null) back = back.closest('#menuPanel') ? $('menuBtn') : null;
+          focusReturn = null;
+          if (back) setTimeout(() => back.focus(), 0);
+        }
+      }
+    });
+    document.querySelectorAll('.overlay').forEach(el => {
+      el.dataset.wasShown = el.classList.contains('show') ? '1' : '0';
+      obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+  }
+
+  // keep Tab inside the open dialog
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Tab') return;
+    const dlg = dialogOpen();
+    if (!dlg) return;
+    const f = focusablesIn(dlg);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }, true);
+
   // ---------- theme ----------
   const THEME_KEY = 'word-stamper-theme';
   const prefersLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
@@ -5415,6 +5477,7 @@
   });
 
   applyTheme();
+  watchDialogs();
   loadTlPrefs();
   if (tlWantOpen) openTimeline();
   restoreLocal();
