@@ -492,7 +492,7 @@
   #timelinePanel.show { display: block; }
   #timelinePanel #tlBar { border-bottom: none; border-top: 1px solid var(--border); }
   #tlSpeed { display: flex; gap: 4px; }
-  #timelinePanel #player { height: 30px; max-width: 260px; }
+  #timelinePanel #player { height: 30px; flex: 1 1 320px; min-width: 240px; }
   /* The docked panel is fixed, so the scrolling columns are shortened to end
      above it — padding alone would leave their last controls underneath it,
      visible but unclickable. --tl-h is measured from the panel itself, since
@@ -511,7 +511,7 @@
     color: var(--text); white-space: nowrap;
   }
   #tlClock span { color: var(--dim); }
-  #tlSpacer { flex: 1; }
+  #tlSpacer { flex: 0; }   /* the player claims the slack now */
   #tlScroll { overflow-x: auto; overflow-y: hidden; position: relative; }
   #tlInner { position: relative; }
   .tl-sticky { position: sticky; left: 0; display: block; }
@@ -713,7 +713,7 @@
       </div>
     </div>
     <div class="hint">
-      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung; <b>⌫</b> undoes.
+      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung; <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
       Full guide: <b>⋮ → ❓ Help</b>.
     </div>
   </section>
@@ -770,8 +770,9 @@
       <label class="hint" id="tlWordsRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
         <input type="checkbox" id="tlWords" checked> Words
       </label>
-      <label class="hint" id="tlAutoRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
-        <input type="checkbox" id="tlAutoWords"> only when zoomed in
+      <label class="hint" id="tlAutoRow" title="Show the word row only once you zoom in far enough to read the words"
+             style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
+        <input type="checkbox" id="tlAutoWords"> auto
       </label>
       <button id="tlHelpBtn" title="How the timeline works">?</button>
       <button id="tlClose" title="Hide the timeline">✖</button>
@@ -1160,7 +1161,7 @@
     <table class="sc-table">
       <tr class="sc-group"><td colspan="2">Everywhere</td></tr>
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp next word / line</td></tr>
-      <tr><td><kbd>⌫ Backspace</kbd></td><td>Undo last stamp (rewinds a little)</td></tr>
+      <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seek −5s / +5s</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the current (cursor) line</td></tr>
@@ -5374,7 +5375,8 @@
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
     // M stamps as well as Space — handy when a click has left the focus on a
     // button, or on keyboards where the space bar is awkward mid-kirtan
-    if (e.code === 'Space' || e.code === 'KeyM') { e.preventDefault(); stamp(); }
+    if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
+    else if (e.code === 'Space' || e.code === 'KeyM') { e.preventDefault(); stamp(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
     else if (e.code === 'Enter') { e.preventDefault(); togglePlay(); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }

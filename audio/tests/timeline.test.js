@@ -184,6 +184,71 @@ const ensureTimeline = async page => {
 
   }
 
+
+  console.log('\nplayer width and undo shortcut');
+  {
+  // player width
+  const g=await page.evaluate(()=>{const pl=document.getElementById('player').getBoundingClientRect();
+    const bar=document.getElementById('tlBar').getBoundingClientRect();
+    const over=[...document.getElementById('tlBar').children].some(c=>{
+      if(c.id==='player')return false; const a=c.getBoundingClientRect();
+      return a.right>pl.left+1&&a.left<pl.right-1&&a.bottom>pl.top+1&&a.top<pl.bottom-1;});
+    return {w:Math.round(pl.width),bar:Math.round(bar.width),h:Math.round(bar.height),over};});
+  ck('the player fills the slack in the bar ('+g.w+'px of '+g.bar+', '+Math.round(g.w/g.bar*100)+'%)', g.w>500);
+  ck('nothing overlaps it', !g.over);
+  ck('the bar is still a single row ('+g.h+'px)', g.h<70);
+
+  // cmd/ctrl + Z
+  const before=await stamps(page);
+  await page.evaluate(()=>{ document.querySelectorAll('#wordsArea .word')[0].click();
+    document.getElementById('restampMode').checked=true;
+    document.getElementById('restampMode').dispatchEvent(new Event('change',{bubbles:true}));
+    document.getElementById('player').currentTime=2.4; document.body.focus(); });
+  await sleep(250);
+  await page.keyboard.press('KeyM'); await sleep(250);
+  const stamped=await stamps(page);
+  ck('a stamp was made', stamped.words[0].s!==before.words[0].s);
+  await page.keyboard.down('Meta'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Meta');
+  await sleep(300);
+  const undoneMac=await stamps(page);
+  ck('⌘Z undoes it', Math.abs(undoneMac.words[0].s-before.words[0].s)<0.001);
+  await page.evaluate(()=>{ document.querySelectorAll('#wordsArea .word')[0].click();
+    document.getElementById('player').currentTime=2.4; document.body.focus(); });
+  await sleep(250);
+  await page.keyboard.press('KeyM'); await sleep(250);
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Control');
+  await sleep(300);
+  const undoneWin=await stamps(page);
+  ck('Ctrl+Z undoes it too', Math.abs(undoneWin.words[0].s-before.words[0].s)<0.001);
+
+  // and a timeline drag is undone the same way
+  await page.evaluate(()=>document.getElementById('timelinePanel').scrollIntoView({block:'center'}));
+  await sleep(400);
+  const box=await page.evaluate(()=>{const e=document.querySelectorAll('.tl-block')[1];
+    const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};});
+  await page.mouse.move(box.x,box.y); await page.mouse.down();
+  await page.mouse.move(box.x+70,box.y,{steps:8}); await page.mouse.up();
+  await sleep(600);
+  const dragged=await stamps(page);
+  ck('a timeline drag moved the line', dragged.words[2].s>before.words[2].s+0.05);
+  await page.evaluate(()=>document.body.focus());
+  await page.keyboard.down('Meta'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Meta');
+  await sleep(400);
+  const back=await stamps(page);
+  ck('⌘Z undoes a timeline drag', Math.abs(back.words[2].s-before.words[2].s)<0.001);
+
+  // ⌘Z inside a text box belongs to the text box: our handler must keep its
+  // hands off, leaving the stamps alone (native undo itself is the browser's)
+  const stampsBefore=await stamps(page);
+  await page.click('#lyrics');
+  await page.keyboard.down('Meta'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Meta');
+  await sleep(300);
+  const stampsAfter=await stamps(page);
+  ck('⌘Z while typing does not undo a stamp',
+     JSON.stringify(stampsBefore.words)===JSON.stringify(stampsAfter.words));
+
+  }
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   fs.rmSync(TMP,{recursive:true,force:true});
   console.log(`\n${pass} passed, ${fail} failed`);
