@@ -811,7 +811,7 @@
     <div class="modal-head">
       <b>🎬 Export video</b>
       <span id="vidResBadge">1080 × 1920</span>
-      <button id="videoClose">✖</button>
+      <button id="videoClose" title="Close the video panel">✖</button>
     </div>
     <div id="vidCols">
       <div id="vidSettingsCol">
@@ -859,7 +859,7 @@
         </select>
         <div class="btn-row">
           <label class="filelabel" for="vidBgFile" style="flex:1;">🖼 Image / video…</label>
-          <button id="vidBgRemove" style="display:none;">✖</button>
+          <button id="vidBgRemove" title="Remove the background" style="display:none;">✖</button>
         </div>
         <input type="file" id="vidBgFile" accept="image/*,video/*">
         <div class="hint">A background image or video replaces the flat colour and is scaled to fill the frame.</div>
@@ -1039,7 +1039,7 @@
           </select>
           <div class="btn-row" style="margin-top:8px;">
             <label class="filelabel" for="vidWmFile" style="flex:1;">🏷 Logo (PNG)…</label>
-            <button id="vidWmRemove" style="display:none;">✖</button>
+            <button id="vidWmRemove" title="Remove the logo" style="display:none;">✖</button>
           </div>
           <input type="file" id="vidWmFile" accept="image/*">
           <select id="vidWmMode" style="width:100%;margin-top:6px;">
@@ -1070,7 +1070,7 @@
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
-            <button id="vidCancelBtn" class="danger">✖</button>
+            <button id="vidCancelBtn" title="Stop and discard this export" class="danger">✖</button>
           </div>
           <div id="vidResult" style="display:none;margin-top:10px;"></div>
           <div class="hint" id="vidFooterNote" style="margin-top:6px;"></div>
@@ -1094,7 +1094,7 @@
   <div class="modal">
     <div class="modal-head">
       <b>💾 Save project</b>
-      <button id="saveClose">✖</button>
+      <button id="saveClose" title="Cancel">✖</button>
     </div>
     <div class="hint" style="margin-bottom:10px;">Tick what should travel inside the file. Anything
       you include is restored automatically when the project is opened on another computer.</div>
@@ -1122,20 +1122,20 @@
       <label>Start time (seconds)</label>
       <input type="text" id="editStart" inputmode="decimal" placeholder="0.000">
       <div class="ms-row">
-        <button data-t="start" data-d="-0.1">−100</button>
-        <button data-t="start" data-d="-0.05">−50</button>
-        <button data-t="start" data-d="0.05">+50</button>
-        <button data-t="start" data-d="0.1">+100</button>
+        <button data-t="start" data-d="-0.1" title="Start 100ms earlier">−100</button>
+        <button data-t="start" data-d="-0.05" title="Start 50ms earlier">−50</button>
+        <button data-t="start" data-d="0.05" title="Start 50ms later">+50</button>
+        <button data-t="start" data-d="0.1" title="Start 100ms later">+100</button>
       </div>
     </div>
     <div class="input-group" id="editEndGroup">
       <label>End time (seconds)</label>
       <input type="text" id="editEnd" inputmode="decimal" placeholder="0.000">
       <div class="ms-row">
-        <button data-t="end" data-d="-0.1">−100</button>
-        <button data-t="end" data-d="-0.05">−50</button>
-        <button data-t="end" data-d="0.05">+50</button>
-        <button data-t="end" data-d="0.1">+100</button>
+        <button data-t="end" data-d="-0.1" title="End 100ms earlier">−100</button>
+        <button data-t="end" data-d="-0.05" title="End 50ms earlier">−50</button>
+        <button data-t="end" data-d="0.05" title="End 50ms later">+50</button>
+        <button data-t="end" data-d="0.1" title="End 100ms later">+100</button>
       </div>
     </div>
     <button id="editPreview" style="width:100%;margin-bottom:8px;">▶ Preview time (auto-stop)</button>
@@ -1156,7 +1156,7 @@
   <div class="modal">
     <div class="modal-head">
       <b>⌨ Keyboard shortcuts</b>
-      <button id="shortcutsClose">✖</button>
+      <button id="shortcutsClose" title="Close">✖</button>
     </div>
     <table class="sc-table">
       <tr class="sc-group"><td colspan="2">Stamping</td></tr>
@@ -1195,7 +1195,7 @@
   <div class="modal">
     <div class="modal-head">
       <b>❓ How to use</b>
-      <button id="helpClose">✖</button>
+      <button id="helpClose" title="Close">✖</button>
     </div>
     <div id="helpBody">
       <p><b>Getting started</b></p>
@@ -1248,7 +1248,7 @@
   <div class="modal big">
     <div class="modal-head">
       <b>📝 Lyrics — one subtitle line per text line</b>
-      <button id="lyricsFullClose">✖</button>
+      <button id="lyricsFullClose" title="Close the full-screen editor">✖</button>
     </div>
     <div id="bigCols">
       <div class="bigcol">
@@ -1271,7 +1271,7 @@
   <div class="modal">
     <div class="modal-head">
       <b id="dataTitle">💾 Data box</b>
-      <button id="dataClose">✖</button>
+      <button id="dataClose" title="Close">✖</button>
     </div>
     <textarea id="dataText"></textarea>
     <div class="btn-row" id="dataBtns"></div>
@@ -1285,7 +1285,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (() => {
