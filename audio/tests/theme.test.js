@@ -103,6 +103,15 @@ const canvasLum = (page, id) => page.evaluate(i => {
   return n ? sum / n : -1;
 }, id);
 
+
+// the timeline is open by default, so ensure rather than toggle
+const ensureTimeline = async page => {
+  const open = await page.evaluate(() =>
+    document.getElementById('timelinePanel').classList.contains('show'));
+  if (!open) await page.evaluate(() => document.getElementById('timelineBtn').click());
+  await new Promise(r => setTimeout(r, 900));
+};
+
 (async () => {
   const browser = await puppeteer.launch({
     executablePath: CHROME, headless: 'new',
@@ -187,7 +196,7 @@ const canvasLum = (page, id) => page.evaluate(i => {
   await setTheme(page, 'light');
 
   console.log('\ntimeline follows the theme');
-  await page.click('#timelineBtn'); await sleep(1400);
+  await ensureTimeline(page);
   const rulerLight = await canvasLum(page, 'tlRuler');
   const waveLight = await canvasLum(page, 'tlWave');
   await setTheme(page, 'dark'); await sleep(600);

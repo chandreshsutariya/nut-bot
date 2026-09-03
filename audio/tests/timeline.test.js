@@ -33,6 +33,15 @@ async function dragBy(page, pick, dx){
   await page.mouse.move(box.x+dx,box.y,{steps:8}); await page.mouse.up();
   await sleep(600);
 }
+
+// the timeline is open by default, so ensure rather than toggle
+const ensureTimeline = async page => {
+  const open = await page.evaluate(() =>
+    document.getElementById('timelinePanel').classList.contains('show'));
+  if (!open) await page.evaluate(() => document.getElementById('timelineBtn').click());
+  await new Promise(r => setTimeout(r, 900));
+};
+
 (async()=>{
   const b=await puppeteer.launch({executablePath:CHROME,
     headless:'new',args:['--autoplay-policy=no-user-gesture-required'],defaultViewport:{width:1400,height:900}});
@@ -48,7 +57,7 @@ async function dragBy(page, pick, dx){
   await (await page.$('#audioFile')).uploadFile(WAV);
   await sleep(700);
 
-  await page.click('#timelineBtn'); await sleep(1200);
+  await ensureTimeline(page);
   ck('the timeline opens', await page.evaluate(()=>document.getElementById('timelinePanel').classList.contains('show')));
   const bs=await blocks(page);
   ck('one block per stamped line ('+bs.length+')', bs.length===3);
@@ -73,7 +82,12 @@ async function dragBy(page, pick, dx){
   const after=await stamps(page);
   const startAfter=after.words.filter(w=>w.l===1).map(w=>w.s);
   const moved=startAfter[0]-startBefore[0];
-  ck('dragging a block moves the line ('+startBefore[0]+'s -> '+startAfter[0]+'s)', moved>0.2);
+  // 80px at the current scale is the movement we should see, whatever the zoom
+  const pps = await scale(page);
+  const want = 80 / pps;
+  ck('dragging a block moves the line by the distance dragged ('+startBefore[0]+'s -> '+
+     startAfter[0].toFixed(3)+'s, expected ~'+want.toFixed(3)+'s)',
+     Math.abs(moved - want) < Math.max(0.05, want * 0.25));
   ck('the whole line moves together, keeping word spacing',
      Math.abs((startAfter[1]-startAfter[0])-(startBefore[1]-startBefore[0]))<0.02);
   ck('an explicit end was written for it', after.ends && after.ends['1']!=null);

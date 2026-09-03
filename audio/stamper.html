@@ -86,6 +86,7 @@
   #sidebar {
     width: 330px;
     min-width: 330px;
+    transition: margin-left .18s ease;
     height: 100vh;
     overflow-y: auto;
     background: var(--panel);
@@ -229,6 +230,9 @@
     flex: 1; height: 100vh; overflow-y: auto;
     padding: 0 48px 50vh 48px;
   }
+  /* collapsed: slide the panel out of the way and give its width to the words */
+  body.side-hidden #sidebar { margin-left: -330px; }
+  #sideBtn { flex: none; }
 
   /* audio bar pinned above the words; the player stretches wide for easy scrubbing */
   #audioBar {
@@ -478,11 +482,25 @@
   }
 
   /* ---- 🎞 timeline ---- */
+  /* The timeline is the transport, so it is docked along the bottom of the
+     window rather than sitting in the scrolling page. */
   #timelinePanel {
-    display: none; border: 1px solid var(--border); border-radius: 12px;
-    background: var(--panel); margin-bottom: 14px; overflow: hidden;
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    border-top: 1px solid var(--border); background: var(--panel);
+    box-shadow: 0 -6px 24px var(--shadow);
   }
   #timelinePanel.show { display: block; }
+  #timelinePanel #tlBar { border-bottom: none; border-top: 1px solid var(--border); }
+  #tlSpeed { display: flex; gap: 4px; }
+  #timelinePanel #player { height: 30px; max-width: 260px; }
+  /* The docked panel is fixed, so the scrolling columns are shortened to end
+     above it — padding alone would leave their last controls underneath it,
+     visible but unclickable. --tl-h is measured from the panel itself, since
+     its height changes with the word row and the hint. */
+  body.tl-docked #main, body.tl-docked #sidebar {
+    height: calc(100vh - var(--tl-h, 240px));
+  }
+  body.tl-docked #main { padding-bottom: 40vh; }
   #tlBar {
     display: flex; align-items: center; gap: 8px; padding: 8px 10px;
     border-bottom: 1px solid var(--border); flex-wrap: wrap;
@@ -660,11 +678,6 @@
         <button id="fwd5">5 sec ⟳</button>
       </div>
       <div class="btn-row">
-        <button id="spdDown" title="Shortcut: -">➖ 0.1×</button>
-        <button id="spdReset" title="Shortcut: 0">⚡ 1.0×</button>
-        <button id="spdUp" title="Shortcut: =">➕ 0.1×</button>
-      </div>
-      <div class="btn-row">
         <button id="previewBtn">📺 Full preview</button>
         <button id="videoBtn">🎬 Export video</button>
       </div>
@@ -729,9 +742,9 @@
 
 <div id="main">
   <div id="audioBar">
+    <button id="sideBtn" title="Hide or show the settings panel">☰</button>
     <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-    <audio id="player" controls></audio>
     <div class="time-box">
       <span id="clock">00:00.000</span>
       <span id="trackName">No track loaded</span>
@@ -744,6 +757,12 @@
       <button id="tlPlay" class="primary" title="Play / pause">▶</button>
       <button id="tlFwd5" title="Forward 5 seconds">⏩</button>
       <span id="tlClock">0:00.0 <span>/ 0:00.0</span></span>
+      <span id="tlSpeed">
+        <button id="spdDown" title="Slower (shortcut: −)">➖</button>
+        <button id="spdReset" title="Back to normal speed (shortcut: 0)">⚡ 1.0×</button>
+        <button id="spdUp" title="Faster (shortcut: =)">➕</button>
+      </span>
+      <audio id="player" controls></audio>
       <span id="tlSpacer"></span>
       <button id="tlZoomOut" title="Zoom out">🔍−</button>
       <button id="tlZoomIn" title="Zoom in">🔍+</button>
@@ -754,6 +773,7 @@
       <label class="hint" id="tlAutoRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
         <input type="checkbox" id="tlAutoWords"> only when zoomed in
       </label>
+      <button id="tlHelpBtn" title="How the timeline works">?</button>
       <button id="tlClose" title="Hide the timeline">✖</button>
     </div>
     <div id="tlScroll">
@@ -764,10 +784,11 @@
         <div id="tlPlayhead"></div>
       </div>
     </div>
-    <div class="hint" id="tlHint">Drag a line block to move the whole line (its words come along),
-      or drag its edges to change where it starts and ends. The row underneath holds one block per
-      word — drag one of those to nudge a single word. Click the ruler to jump. Everything you change
-      here is the same timing the words above and the exported SRT use.</div>
+    <div class="hint" id="tlHint" style="display:none;">Drag a line block to move the whole line
+      (its words come along), or drag its edges to change where it starts and ends. The row
+      underneath holds one block per word — drag one of those to nudge a single word. Click the
+      ruler to jump. Everything you change here is the same timing the words above and the
+      exported SRT use.</div>
   </div>
   <div id="placeholder">
     <p style="font-size:22px;margin-bottom:14px;">👋 Welcome</p>
@@ -1292,7 +1313,8 @@
   function saveTlPrefs() {
     try {
       localStorage.setItem(TL_KEY, JSON.stringify({
-        words: $('tlWords').checked, auto: $('tlAutoWords').checked
+        words: $('tlWords').checked, auto: $('tlAutoWords').checked,
+        open: tlOpen, side: !document.body.classList.contains('side-hidden')
       }));
     } catch (e) {}
   }
@@ -1301,6 +1323,9 @@
       const d = JSON.parse(localStorage.getItem(TL_KEY) || '{}');
       if (d.words != null) $('tlWords').checked = !!d.words;
       if (d.auto != null) $('tlAutoWords').checked = !!d.auto;
+      if (d.side === false) document.body.classList.add('side-hidden');
+      // the timeline is open unless it was deliberately closed
+      tlWantOpen = d.open !== false;
     } catch (e) {}
   }
 
@@ -2242,6 +2267,7 @@
   // against the waveform, editing exactly the same starts and ends the words
   // above and the exported SRT use.
   let tlOpen = false, tlPxPerSec = 60, tlPeaks = null, tlPeakRate = 0, tlPeaksFor = '';
+  let tlWantOpen = true;             // the timeline shows by default
   let tlDrag = null;
 
   const tlDur = () => (isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
@@ -2455,10 +2481,17 @@
       el.classList.toggle('sung', +el.dataset.word === st.word));
   }
 
+  // keep the page's bottom padding matched to the panel's real height
+  function tlSyncHeight() {
+    const h = tlOpen ? Math.ceil($('timelinePanel').getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty('--tl-h', h + 'px');
+  }
+
   function tlRedraw() {
     if (!tlOpen) return;
     tlDrawRuler();
     tlDrawWave();
+    tlSyncHeight();
   }
 
   function tlLayout() {
@@ -2492,17 +2525,21 @@
 
   function openTimeline() {
     tlRefreshWordUI();
-    if (!player.src) { toast('Load an audio file first', true); return; }
+    document.body.classList.add('tl-docked');
     tlOpen = true;
     $('timelinePanel').classList.add('show');
     tlBuildPeaks();
-    if (!tlDur()) { tlLayout(); return; }
+    if (!tlDur()) { tlLayout(); tlSyncHeight(); return; }   // no audio: empty track
     tlFit();
+    tlSyncHeight();
   }
 
   function closeTimeline() {
     tlOpen = false;
     $('timelinePanel').classList.remove('show');
+    document.body.classList.remove('tl-docked');
+    tlSyncHeight();
+    saveTlPrefs();
   }
 
   // ---- dragging: move a line, or trim either end ----
@@ -4435,8 +4472,21 @@
   }
 
   // ---- timeline wiring ----
-  $('timelineBtn').addEventListener('click', () => tlOpen ? closeTimeline() : openTimeline());
+  $('timelineBtn').addEventListener('click', () => {
+    if (tlOpen) { tlWantOpen = false; closeTimeline(); }
+    else { tlWantOpen = true; openTimeline(); saveTlPrefs(); }
+  });
+  $('sideBtn').addEventListener('click', () => {
+    document.body.classList.toggle('side-hidden');
+    saveTlPrefs();
+    if (tlOpen) setTimeout(tlRedraw, 220);      // the track got wider or narrower
+  });
   $('tlClose').addEventListener('click', closeTimeline);
+  $('tlHelpBtn').addEventListener('click', () => {
+    const h = $('tlHint');
+    h.style.display = h.style.display === 'none' ? '' : 'none';
+    tlSyncHeight();
+  });
   $('tlPlay').addEventListener('click', togglePlay);
   $('tlBack5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
   $('tlFwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
@@ -4476,7 +4526,11 @@
     if (el) openEditModal(+el.dataset.line);
   });
   window.addEventListener('resize', () => { if (tlOpen) tlRedraw(); });
-  player.addEventListener('loadedmetadata', () => { if (tlOpen) tlFit(); tlBuildPeaks(); });
+  player.addEventListener('loadedmetadata', () => {
+    if (tlOpen) tlFit();
+    else if (tlWantOpen) openTimeline();        // show it as soon as there is audio
+    tlBuildPeaks();
+  });
 
   $('videoBtn').addEventListener('click', openVideoModal);
   $('videoClose').addEventListener('click', closeVideoModal);
@@ -5334,6 +5388,7 @@
 
   applyTheme();
   loadTlPrefs();
+  if (tlWantOpen) openTimeline();
   restoreLocal();
 })();
 </script>
