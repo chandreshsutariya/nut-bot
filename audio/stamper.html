@@ -32,6 +32,7 @@
     --num-bg: #2a3040; --num-fg: #aab4c8; --num-stamped-bg: #1e3a5f;
     /* the word canvas: three states you must read peripherally, while your
        eyes are on the music rather than the screen */
+    --text-2: #b9c2d6;         /* headings and labels: below --text, above --dim */
     --word-idle: #6d7897;      /* not yet stamped — present but receding */
     --line-hover: rgba(255,255,255,.025);
     --line-current: rgba(96,165,250,.07);
@@ -47,6 +48,14 @@
     --tl-wave-fill: rgba(96,165,250,.30);
   }
   :root {
+    --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+    /* Gujarati named FIRST for the lyrics: leaving it at the end of a Latin
+       stack means whichever face the system happens to substitute, which
+       varies by machine. These are the faces that set the script well. */
+    --font-gu: "Noto Sans Gujarati", "Mukta Vaani", "Gujarati Sangam MN",
+               "Shruti", "Nirmala UI", var(--font-ui);
+
     /* type: a fifth-based scale, so sizes relate instead of drifting */
     --t-micro: 10.5px;  /* badges, ruler figures */
     --t-label: 11px;    /* section labels, all-caps */
@@ -107,6 +116,7 @@
     --focus: #1d4ed8;
     --grip: #ffffff;
     --num-bg: #dde3ee; --num-fg: #4d5870; --num-stamped-bg: #d6e4fb;
+    --text-2: #39445c;
     --word-idle: #7d879e;
     --line-hover: rgba(19,25,35,.028);
     --line-current: rgba(29,78,216,.055);
@@ -124,7 +134,11 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Gujarati", "Noto Sans", sans-serif;
+    font-family: var(--font-ui);
+    font-size: var(--t-body);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     background: var(--bg);
     color: var(--text);
     display: flex;
@@ -163,8 +177,8 @@
   }
   #helpBody p { margin-bottom: 7px; }
   h2 {
-    font-size: var(--t-label); font-weight: 600; text-transform: uppercase;
-    letter-spacing: .09em; color: var(--dim); margin-bottom: var(--s2);
+    font-size: var(--t-small); font-weight: 650; text-transform: uppercase;
+    letter-spacing: .085em; color: var(--text-2); margin-bottom: var(--s2);
   }
   section { border-top: 1px solid var(--border); padding-top: var(--s4); }
 
@@ -216,6 +230,7 @@
   .filelabel:hover { border-color: var(--blue); color: var(--text); }
   .filelabel.loaded { color: var(--accent); border-style: solid; }
 
+  #lyrics, #lyricsEn, #lyricsBig, #lyricsEnBig { font-family: var(--font-gu); }
   textarea {
     width: 100%; min-height: 110px; resize: vertical;
     font: inherit; font-size: 14px;
@@ -452,7 +467,7 @@
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
   .line-en {
-    width: 100%; font-size: var(--t-body); color: var(--dim);
+    width: 100%; font-family: var(--font-gu); font-size: var(--t-body); color: var(--dim);
     line-height: var(--lh-body); margin-top: var(--s1);
   }
   .line-en.active { color: var(--text); }
@@ -687,6 +702,7 @@
 
   .word {
     position: relative;
+    font-family: var(--font-gu);
     font-size: var(--word-size);
     line-height: var(--lh-gujarati);
     padding: 2px 12px;
@@ -1743,7 +1759,9 @@
     if (words[cursor] && words[cursor].el) {
       words[cursor].el.classList.add('cursor');
       if (lineMode()) words[cursor].el.parentElement.classList.add('cursor-line');
-      words[cursor].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // instant: stamping fires faster than an animation can finish, and
+      // queued smooth scrolls leave the view trailing the cursor
+      words[cursor].el.scrollIntoView({ block: 'center', behavior: 'auto' });
     }
   }
 
