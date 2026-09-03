@@ -42,6 +42,8 @@
     --tl-ruler-bg: #0f1219; --tl-tick: #39415a; --tl-tick-faint: #242a38;
     --tl-label: #8b93a7; --tl-wave-bg: #121722; --tl-wave: #3f7dd6;
     --tl-wave-text: rgba(255, 255, 255, .75);
+    --tl-playhead-glow: rgba(232,236,244,.45);
+    --tl-wave-fill: rgba(96,165,250,.30);
   }
   :root {
     /* type: a fifth-based scale, so sizes relate instead of drifting */
@@ -114,6 +116,8 @@
     --tl-ruler-bg: #e9eef7; --tl-tick: #a9b5cc; --tl-tick-faint: #d5dcea;
     --tl-label: #55607a; --tl-wave-bg: #f1f4fa; --tl-wave: #2c68c4;
     --tl-wave-text: rgba(19, 25, 35, .72);
+    --tl-playhead-glow: rgba(20,26,40,.30);
+    --tl-wave-fill: rgba(44,104,196,.22);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -601,20 +605,38 @@
   #tlBlocks.words { height: 112px; }
   .tl-block {
     position: absolute; top: 6px; height: 62px; box-sizing: border-box;
-    background: #6d4bd6; border: 1px solid #9b7cf0; border-radius: 8px;
-    color: #fff; font-size: 12px; line-height: 1.25; overflow: hidden;
-    padding: 5px 9px; cursor: grab; user-select: none;
+    background: linear-gradient(180deg, #7d5ce0 0%, #6541c9 100%);
+    border: 1px solid #4f2fa8;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--e1);
+    border-radius: var(--r-sm);
+    color: #fff; font-size: var(--t-small); line-height: var(--lh-tight);
+    overflow: hidden; padding: 5px 9px; cursor: grab; user-select: none;
+    transition: filter .12s ease, box-shadow .12s ease;
   }
+  .tl-block:hover { filter: brightness(1.09); }
   /* the word row: one narrow block per stamped word, under its line */
   .tl-word {
     position: absolute; top: 74px; height: 30px; box-sizing: border-box;
-    background: #3f6fd8; border: 1px solid #7ea3ef; border-radius: 6px;
-    color: #fff; font-size: 11px; line-height: 28px; overflow: hidden;
+    background: linear-gradient(180deg, #4b7ce4 0%, #3560c4 100%);
+    border: 1px solid #2b4da8;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.20);
+    border-radius: var(--r-sm);
+    color: #fff; font-size: var(--t-micro); line-height: 28px; overflow: hidden;
     padding: 0 6px; cursor: grab; user-select: none; white-space: nowrap;
+    transition: filter .12s ease;
   }
-  .tl-word.sung { background: #1d8659; border-color: var(--accent); }
+  .tl-word:hover { filter: brightness(1.10); }
+  .tl-word.sung {
+    background: linear-gradient(180deg, #2aa473 0%, #17754e 100%);
+    border-color: #12613f;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(74,222,128,.30);
+  }
   .tl-word.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
-  .tl-block.sung { background: #2f9e6e; border-color: var(--accent); }
+  .tl-block.sung {
+    background: linear-gradient(180deg, #35b47c 0%, #1f8659 100%);
+    border-color: #176b47;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 0 0 1px rgba(74,222,128,.35), var(--e1);
+  }
   .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
   .tl-block .tl-txt {
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
@@ -628,13 +650,15 @@
   .tl-grip:hover { opacity: 1; }
   .tl-grip.l { left: 0; } .tl-grip.r { right: 0; }
   #tlPlayhead {
-    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text);
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: var(--tl-playhead);
+    box-shadow: 0 0 7px var(--tl-playhead-glow);
     pointer-events: none; z-index: 6;
   }
   #tlPlayhead::before {
     content: ''; position: absolute; top: 0; left: -6px;
     border-left: 7px solid transparent; border-right: 7px solid transparent;
-    border-top: 9px solid var(--text);
+    border-top: 9px solid var(--tl-playhead);
   }
   #tlHint { padding: 8px 10px; }
 
@@ -2524,6 +2548,9 @@
       return;
     }
     const mid = c.height / 2, amp = c.height / 2 - 3;
+    // a filled body with a brighter outline, the way an editor draws audio —
+    // a bare 1px stroke reads as a graph rather than a waveform
+    ctx.fillStyle = cssVar('--tl-wave-fill');
     ctx.strokeStyle = cssVar('--tl-wave');
     ctx.beginPath();
     for (let x = 0; x < w; x++) {
@@ -2537,6 +2564,10 @@
       ctx.lineTo(x + 0.5, mid - mn * amp);
     }
     ctx.stroke();
+    // a soft mirror under the stroke gives the waveform mass
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(0, mid - 1, w, 2);
+    ctx.globalAlpha = 1;
     if (audioName) {
       ctx.fillStyle = cssVar('--tl-wave-text');
       ctx.font = '12px system-ui, sans-serif';
