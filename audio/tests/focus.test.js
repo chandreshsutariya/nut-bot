@@ -23,7 +23,14 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb',words:[{t:'aaa',l:0,s:0.3},{t:'
       ['Shortcuts','shortcutsBtn','shortcutsModal','shortcutsBtn'],
       ['Video export','videoBtn','videoModal','videoBtn'],
       ['Full preview','previewBtn','previewOverlay','previewBtn']]) {
-    await page.evaluate(()=>document.getElementById('menuPanel').classList.remove('open'));
+    // open the ⋮ menu when the button lives inside it, as a user would
+    await page.evaluate(i => {
+      const btn = document.getElementById(i);
+      const panel = document.getElementById('menuPanel');
+      if (btn.closest('#menuPanel')) panel.classList.add('open');
+      else panel.classList.remove('open');
+    }, open);
+    await sleep(150);
     await page.evaluate(i=>document.getElementById(i).focus(), open);
     await page.evaluate(i=>document.getElementById(i).click(), open);
     await sleep(400);
