@@ -4951,12 +4951,22 @@
     const newWin = newLines.slice(pre, newLines.length - suf);
     const flatOld = oldWin.flat();
 
+    // Editing a word or splitting a line always leaves some line untouched
+    // above or below, and the stamps in the changed window carry over by
+    // position. Replacing the WHOLE text matches nothing — which is what
+    // pasting the next kirtan does — and carrying stamps over there would
+    // silently give the new song the old song's timings. Start it clean.
+    const wholeTextReplaced = pre === 0 && suf === 0 && oldLines.length > 0;
+    const hadStamps = words.some(w => w.start !== null);
+    const keepStamps = !(wholeTextReplaced && hadStamps);
+
     const fresh = [];
     for (let l = 0; l < pre; l++)
       oldLines[l].forEach(w => fresh.push({ text: w.text, line: l, start: w.start }));
     let k = 0;
     newWin.forEach((nl, i) => nl.forEach(t => {
-      fresh.push({ text: t, line: pre + i, start: k < flatOld.length ? flatOld[k].start : null });
+      fresh.push({ text: t, line: pre + i,
+                   start: (keepStamps && k < flatOld.length) ? flatOld[k].start : null });
       k++;
     }));
     for (let s = 0; s < suf; s++) {
@@ -4989,11 +4999,15 @@
 
     words = fresh;
     lineCount = newLines.length;
-    lineEnds = newEnds;
+    lineEnds = keepStamps ? newEnds : {};
+    if (!keepStamps) toast('New lyrics — starting with no stamps', true);
     undoStack = [];
     awaitingEnd = false; refreshStampBtn();
     activeIdx = -1;
-    cursor = Math.min(cursor, words.length);
+    // with the stamps gone the cursor belongs back at the first unstamped
+    // word, otherwise a fresh song starts mid-way through and says it is done
+    cursor = keepStamps ? Math.min(cursor, words.length)
+                        : Math.max(0, words.findIndex(w => w.start === null));
     render();
     updateStats();
     saveLocal();
