@@ -274,14 +274,27 @@
   }
   #dropOverlay .box span { font-size: 13.5px; font-weight: 400; color: var(--dim); }
 
+  /* the app is used in time with music: easing that starts fast and settles
+     reads as responsive, where a symmetric ease reads as sluggish */
+  :root { --ease: cubic-bezier(.22,.61,.36,1); --fast: .13s; --base: .2s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+
   #toast {
     position: fixed; left: 16px; bottom: 16px; z-index: 500;   /* above every dialog */
     background: var(--primary-bg); border: 1px solid var(--accent);
-    color: var(--primary-fg); padding: 10px 16px; border-radius: 10px;
-    font-size: 13px; opacity: 0; pointer-events: none;
-    transition: opacity .3s;
+    color: var(--primary-fg); padding: 10px 16px; border-radius: var(--r-md);
+    font-size: var(--t-body); opacity: 0; pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity var(--base) var(--ease), transform var(--base) var(--ease);
+    box-shadow: var(--e2);
   }
-  #toast.show { opacity: 1; }
+  #toast.show { opacity: 1; transform: translateY(0); }
   #toast.err { background: var(--danger-bg); border-color: var(--danger); color: var(--danger-bg-fg); }
 
   /* ---------- Main word area ---------- */
@@ -371,6 +384,14 @@
     display: none; justify-content: center; align-items: center; z-index: 100;
   }
   .overlay.show { display: flex; }
+  /* dialogs arrive rather than blink into place */
+  .overlay.show { animation: scrimIn .16s var(--ease); }
+  .overlay.show > .modal { animation: modalIn .19s var(--ease); }
+  @keyframes scrimIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes modalIn {
+    from { opacity: 0; transform: translateY(8px) scale(.985) }
+    to   { opacity: 1; transform: none }
+  }
   .modal {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg);
     padding: var(--s5); width: 92%; max-width: 430px;
