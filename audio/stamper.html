@@ -2009,6 +2009,7 @@
         try {
           const d = JSON.parse(tx.value);
           if (!d || !Array.isArray(d.words)) { toast('Not valid project data', true); return; }
+          if (!okToReplace('this project data')) return;
           loadProject(d);
           saveLocal();
           closeDataBox();
@@ -4690,6 +4691,16 @@
       toast('This project was saved without its ' + d.missing.join(', '), true);
   }
 
+  // Loading a project or an SRT throws away whatever is on screen. Ask first
+  // when that would cost real work — a kirtan can be an hour of stamping.
+  function okToReplace(what) {
+    const n = stampedWords().length;
+    if (!n) return true;
+    return confirm('Loading ' + what + ' will replace the ' + n +
+                   ' stamp' + (n === 1 ? '' : 's') + ' you have now.\n\n' +
+                   'Save the project first if you want to keep them. Continue?');
+  }
+
   // ---------- project save/load ----------
   function projectData() {
     return {
@@ -4986,10 +4997,13 @@
         const reader = new FileReader();
         reader.onload = () => {
           const txt = reader.result;
-          if (name.endsWith('.srt')) importSrt(txt);
-          else if (name.endsWith('.json')) {
-            try { loadProject(JSON.parse(txt)); }
-            catch (err) { toast('Could not parse ' + f.name, true); }
+          if (name.endsWith('.srt')) {
+            if (okToReplace(f.name)) importSrt(txt);
+          } else if (name.endsWith('.json')) {
+            try {
+              const d = JSON.parse(txt);
+              if (okToReplace(f.name)) loadProject(d);
+            } catch (err) { toast('Could not parse ' + f.name, true); }
           } else {   // .txt → lyrics
             $('lyrics').value = txt.trim();
             if ($('lyricsModal').classList.contains('show')) $('lyricsBig').value = txt.trim();
@@ -5289,10 +5303,13 @@
     const reader = new FileReader();
     reader.onload = () => {
       const txt = reader.result;
-      if (f.name.toLowerCase().endsWith('.srt')) importSrt(txt);
-      else {
-        try { loadProject(JSON.parse(txt)); }
-        catch (err) { toast('Could not parse that file', true); }
+      if (f.name.toLowerCase().endsWith('.srt')) {
+        if (okToReplace(f.name)) importSrt(txt);
+      } else {
+        try {
+          const d = JSON.parse(txt);
+          if (okToReplace(f.name)) loadProject(d);
+        } catch (err) { toast('Could not parse that file', true); }
       }
       saveLocal();
     };
