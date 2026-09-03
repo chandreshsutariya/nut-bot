@@ -42,7 +42,8 @@
     --tl-ruler-bg: #0f1219; --tl-tick: #39415a; --tl-tick-faint: #242a38;
     --tl-label: #8b93a7; --tl-wave-bg: #121722; --tl-wave: #3f7dd6;
     --tl-wave-text: rgba(255, 255, 255, .75);
-    --tl-playhead-glow: rgba(232,236,244,.45);
+    --tl-playhead: #ffb020;
+    --tl-playhead-glow: rgba(255,176,32,.45);
     --tl-wave-fill: rgba(96,165,250,.30);
   }
   :root {
@@ -106,7 +107,7 @@
     --focus: #1d4ed8;
     --grip: #ffffff;
     --num-bg: #dde3ee; --num-fg: #4d5870; --num-stamped-bg: #d6e4fb;
-    --word-idle: #97a1b8;
+    --word-idle: #7d879e;
     --line-hover: rgba(19,25,35,.028);
     --line-current: rgba(29,78,216,.055);
     --line-current-edge: rgba(29,78,216,.18);
@@ -116,7 +117,8 @@
     --tl-ruler-bg: #e9eef7; --tl-tick: #a9b5cc; --tl-tick-faint: #d5dcea;
     --tl-label: #55607a; --tl-wave-bg: #f1f4fa; --tl-wave: #2c68c4;
     --tl-wave-text: rgba(19, 25, 35, .72);
-    --tl-playhead-glow: rgba(20,26,40,.30);
+    --tl-playhead: #c2410c;
+    --tl-playhead-glow: rgba(194,65,12,.32);
     --tl-wave-fill: rgba(44,104,196,.22);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -711,7 +713,8 @@
   .word.cursor { border-color: var(--blue); color: var(--text); }
   .word.active {
     background: var(--accent); color: var(--on-accent) !important;
-    font-weight: 700;
+    /* weight deliberately unchanged: a heavier face is wider, and the line
+       must not reflow while someone is tapping in time */
   }
   .word.active .num { background: var(--on-accent); color: var(--accent); }
   .word:hover { background: var(--panel2); }
