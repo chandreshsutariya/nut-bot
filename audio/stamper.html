@@ -30,6 +30,12 @@
     --focus: #60a5fa;
     --grip: #ffffff;
     --num-bg: #2a3040; --num-fg: #aab4c8; --num-stamped-bg: #1e3a5f;
+    /* the word canvas: three states you must read peripherally, while your
+       eyes are on the music rather than the screen */
+    --word-idle: #6d7897;      /* not yet stamped — present but receding */
+    --line-hover: rgba(255,255,255,.025);
+    --line-current: rgba(96,165,250,.07);
+    --line-current-edge: rgba(96,165,250,.20);
     --cursor-line: rgba(96, 165, 250, .08);
     --dash: #3d4d73;
     --check-a: #15181f; --check-b: #1b1f28;
@@ -98,6 +104,10 @@
     --focus: #1d4ed8;
     --grip: #ffffff;
     --num-bg: #dde3ee; --num-fg: #4d5870; --num-stamped-bg: #d6e4fb;
+    --word-idle: #97a1b8;
+    --line-hover: rgba(19,25,35,.028);
+    --line-current: rgba(29,78,216,.055);
+    --line-current-edge: rgba(29,78,216,.18);
     --cursor-line: rgba(29, 78, 216, .07);
     --dash: #9aabc6;
     --check-a: #e7ebf3; --check-b: #f2f5fa;
@@ -299,18 +309,42 @@
   }
   .modal-hint { font-size: 11px; color: var(--dim); text-align: center; margin-top: 10px; line-height: 1.7; }
 
-  .line { display: flex; flex-wrap: wrap; gap: 14px 26px; margin-bottom: 34px; border-radius: 12px; }
-  .line.cursor-line { background: var(--cursor-line); outline: 1px dashed var(--dash); outline-offset: 6px; }
+  .line {
+    display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: var(--s2) var(--s5);
+    margin-bottom: var(--s2);
+    padding: var(--s3) var(--s4) var(--s4);
+    border-radius: var(--r-lg);
+    border: 1px solid transparent;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .line:hover { background: var(--line-hover); }
+  /* the line being worked on is stated by a solid rail and a tinted ground,
+     not by a dashed outline that shifts the layout */
+  .line.cursor-line {
+    background: var(--line-current); border-color: var(--line-current-edge);
+  }
 
   .line-head {
-    flex-basis: 100%; display: flex; align-items: center; gap: 6px;
-    border-left: 3px solid var(--blue); padding-left: 8px;
+    flex-basis: 100%; display: flex; align-items: center; gap: var(--s2);
+    margin-bottom: var(--s2); min-height: 24px;
   }
-  .line-head button { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  .line-head button {
+    padding: 3px 9px; font-size: var(--t-small); border-radius: var(--r-sm);
+    opacity: 0; transition: opacity .13s ease;
+  }
+  /* the controls appear when you go looking for them */
+  .line:hover .line-head button,
+  .line.cursor-line .line-head button,
+  .line-head button:focus-visible { opacity: 1; }
+  .line-head .stampline { opacity: 1; }   /* the state chip always shows */
   .line-head .delline { border-color: var(--danger-border); }
   .line-head .delline:hover { background: var(--danger-bg); border-color: var(--danger); }
+  /* the chip states whether the line is done; quiet when it is, since a page
+     of green ticks is just noise once you are past them */
   .line-head .stampline.stamped {
-    background: var(--primary-bg); border-color: var(--accent); color: var(--primary-fg);
+    background: transparent; border-color: transparent;
+    color: var(--accent); font-weight: 600; padding-left: 0;
   }
   .line-badge {
     margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -380,7 +414,10 @@
     line-height: 1.5; max-width: 90%; margin-top: 14px;
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
-  .line-en { width: 100%; font-size: 14px; color: var(--dim); }
+  .line-en {
+    width: 100%; font-size: var(--t-body); color: var(--dim);
+    line-height: var(--lh-body); margin-top: var(--s1);
+  }
   .line-en.active { color: var(--text); }
   .enw.active {
     color: var(--on-accent); background: var(--accent);
@@ -594,22 +631,26 @@
   .word {
     position: relative;
     font-size: var(--word-size);
-    line-height: 1.25;
-    padding: 6px 14px 4px;
-    border-radius: 12px;
+    line-height: var(--lh-gujarati);
+    padding: 2px 12px;
+    border-radius: var(--r-md);
     cursor: pointer;
-    color: var(--dim);
-    border: 2px solid transparent;
-    transition: background .1s, color .1s;
+    color: var(--word-idle);
+    border: 1px solid transparent;
+    /* colour only — never geometry, which would reflow the line under the
+       user's eye while they are tapping in time with the music */
+    transition: color .12s ease, background-color .12s ease;
     user-select: none;
   }
   .word .num {
-    position: absolute; top: -13px; left: 50%; transform: translateX(-50%);
-    font-size: 10px; font-weight: 600;
+    position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+    font-size: var(--t-micro); font-weight: 600; font-variant-numeric: tabular-nums;
     background: var(--num-bg); color: var(--num-fg);
-    border-radius: 6px; padding: 1px 6px;
+    border-radius: var(--r-sm); padding: 0 5px;
     pointer-events: none;
+    opacity: 0; transition: opacity .12s ease;
   }
+  .word:hover .num, .line.cursor-line .word .num, .word.cursor .num { opacity: 1; }
   .word.stamped { color: var(--text); }
   .word.stamped .num { background: var(--num-stamped-bg); color: var(--blue); }
   .word.cursor { border-color: var(--blue); color: var(--text); }
