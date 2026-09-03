@@ -1660,6 +1660,13 @@
     if (!words.length) { toast('Load words first', true); return; }
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (cursor >= words.length) { toast('All words stamped ✔'); return; }
+    // once the song has finished, currentTime sticks at the duration, so every
+    // further press would stamp the identical time — invisible until export
+    if (player.ended || (isFinite(player.duration) && player.duration > 0 &&
+        player.currentTime >= player.duration - 0.05)) {
+      toast('The song has finished — rewind to carry on stamping', true);
+      return;
+    }
     const t = player.currentTime;
     // start+end mode, second press: stamp this line's end, then move on
     if (awaitingEnd) {
