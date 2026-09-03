@@ -5461,6 +5461,10 @@
 
     // --- global ---
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    // A held key repeats about 30 times a second. Without this, leaning on
+    // Space stamps every remaining word in a second, and each one costs a
+    // separate undo; a held arrow seeks away in runaway 5-second jumps.
+    if (e.repeat) { e.preventDefault(); return; }
     // M stamps as well as Space — handy when a click has left the focus on a
     // button, or on keyboards where the space bar is awkward mid-kirtan
     if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
