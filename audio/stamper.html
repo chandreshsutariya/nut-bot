@@ -134,10 +134,10 @@
     overflow-y: auto;
     background: var(--panel);
     border-right: 1px solid var(--border);
-    padding: 16px;
+    padding: var(--s4) var(--s4) var(--s6);
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--s4);
   }
   h1 { font-size: var(--t-head); font-weight: 650; letter-spacing: -.2px; }
   #topRow { display: flex; justify-content: space-between; align-items: center; position: relative; }
@@ -179,8 +179,18 @@
     outline: 2px solid var(--focus); outline-offset: 2px;
   }
   button:active { transform: translateY(1px); }
-  button.primary { background: var(--primary-bg); border-color: var(--accent); color: var(--primary-fg); }
-  button.primary:hover { background: var(--primary-hover); }
+  button.primary {
+    background: var(--primary-bg); border-color: var(--primary-bg);
+    color: var(--primary-fg); font-weight: 600;
+    box-shadow: var(--e1);
+  }
+  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  /* tertiary: present, but never competing with the action above it */
+  button.quiet {
+    background: transparent; border-color: transparent; color: var(--dim);
+    font-weight: 500;
+  }
+  button.quiet:hover { background: var(--panel2); border-color: var(--border); color: var(--text); }
   button.danger { border-color: var(--danger-border); color: var(--danger-fg); }
   button.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
   button:disabled { opacity: .4; cursor: not-allowed; }
@@ -700,7 +710,7 @@
         <button id="exportZip" class="primary">📦 Export folder — SRTs + audio + project (.zip)</button>
         <div class="btn-row">
           <button id="saveProject">💾 Save project</button>
-          <label class="filelabel" for="loadProjectFile" style="flex:1;border-radius:22px;padding:9px 14px;">📁 Load project / SRT</label>
+          <label class="filelabel" for="loadProjectFile" style="flex:1;padding:9px 14px;">📁 Load project / SRT</label>
         </div>
         <input type="file" id="loadProjectFile" accept=".json,.srt">
         <div class="btn-row">
@@ -730,12 +740,12 @@
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
       <button id="loadWordsBtn" class="primary">Load words</button>
-      <button id="lyricsFullBtn" title="Edit the lyrics full screen">⛶ Full screen</button>
+      <button id="lyricsFullBtn" class="quiet" title="Edit the lyrics full screen">⛶ Full screen</button>
     </div>
     <details id="enDetails" style="margin-top:10px;">
       <summary class="hint" style="cursor:pointer;">🌐 English lyrics (optional)</summary>
       <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
-      <button id="lyricsEnFullBtn" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
+      <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
       <div class="hint">Shown under the matching Gujarati line in the line-by-line SRT and the
         full preview. Leave a line blank to skip it. Stamps (and AI auto-stamping) always
         come from the Gujarati lyrics.</div>
@@ -747,17 +757,17 @@
     <div class="btn-col">
       <div class="btn-row">
         <button id="playBtn" class="primary">Play / Pause (↵)</button>
-        <button id="restartBtn">Restart</button>
+        <button id="restartBtn" class="quiet">Restart</button>
       </div>
       <div class="btn-row">
-        <button id="back5">⟲ 5 sec</button>
-        <button id="fwd5">5 sec ⟳</button>
+        <button id="back5" class="quiet">⟲ 5 sec</button>
+        <button id="fwd5" class="quiet">5 sec ⟳</button>
       </div>
       <div class="btn-row">
         <button id="previewBtn">📺 Full preview</button>
         <button id="videoBtn">🎬 Export video</button>
       </div>
-      <button id="shortcutsBtn">⌨ Keyboard shortcuts (?)</button>
+      <button id="shortcutsBtn" class="quiet">⌨ Keyboard shortcuts (?)</button>
     </div>
   </section>
 
@@ -784,8 +794,8 @@
       </label>
       <button id="stampBtn">⏱ STAMP (Space / M)</button>
       <div class="btn-row">
-        <button id="undoBtn">↩ Undo (⌫)</button>
-        <button id="clearBtn">Clear all</button>
+        <button id="undoBtn" class="quiet">↩ Undo (⌘Z)</button>
+        <button id="clearBtn" class="danger">Clear all stamps</button>
       </div>
     </div>
     <div class="hint">
