@@ -313,6 +313,59 @@ const ensureTimeline = async page => {
 
   }
 
+  console.log('\nthe transport stays when the tracks fold away');
+  {
+    await ensureTimeline(page);
+    const vis=id=>page.evaluate(i=>{const e=document.getElementById(i);
+      if(!e) return false; const r=e.getBoundingClientRect(); return r.width>0&&r.height>0;},id);
+    const geom=()=>page.evaluate(()=>({
+      tlh:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tl-h'))||0,
+      panel:Math.round(document.getElementById('timelinePanel').getBoundingClientRect().height),
+      panelTop:Math.round(document.getElementById('timelinePanel').getBoundingClientRect().top),
+      mainBottom:Math.round(document.getElementById('main').getBoundingClientRect().bottom),
+      chev:document.getElementById('tlClose').textContent,
+      onBtn:document.getElementById('timelineBtn').classList.contains('on')}));
+    const openG=await geom();
+    await page.evaluate(()=>document.getElementById('tlClose').click()); await sleep(600);
+    const shutG=await geom();
+
+    ck('closing folds the tracks away ('+openG.panel+'px -> '+shutG.panel+'px)',
+       !(await vis('tlScroll')) && shutG.panel < openG.panel - 60);
+    ck('but the player, clock and speed stay on screen',
+       (await vis('tlPlay')) && (await vis('tlClock')) &&
+       (await vis('player')) && (await vis('tlSpeed')));
+    ck('the timeline-only controls go with the tracks',
+       !(await vis('tlFit')) && !(await vis('tlWordsRow')) && !(await vis('tlZoomIn')));
+    ck('the bar is still docked, and nothing hides under it ('+shutG.tlh+'px)',
+       shutG.tlh > 20 && shutG.mainBottom <= shutG.panelTop + 1);
+    ck('the toggle says which way it goes ('+JSON.stringify(shutG.chev)+')',
+       shutG.chev==='⌃' && openG.chev==='⌄' && openG.onBtn && !shutG.onBtn);
+
+    // and it actually plays from there
+    await page.evaluate(()=>{document.getElementById('player').currentTime=0;
+      document.getElementById('player').pause();});
+    await sleep(200);
+    await page.evaluate(()=>document.getElementById('tlPlay').click());
+    await sleep(700);
+    const rolling=await page.evaluate(()=>({t:document.getElementById('player').currentTime,
+      clock:document.getElementById('tlClock').textContent.trim(),
+      icon:document.getElementById('tlPlay').textContent}));
+    ck('▶ plays with the tracks folded ('+rolling.clock+')',
+       rolling.t>0.2 && rolling.icon==='⏸' && /^0:0/.test(rolling.clock));
+    await page.evaluate(()=>document.getElementById('player').pause());
+
+    // folded stays folded across a reload — and the bar is still there
+    await page.reload(); await sleep(1200);
+    const afterG=await geom();
+    ck('it stays folded after a reload', afterG.panel < openG.panel - 60 &&
+       (await vis('player')) && !(await vis('tlScroll')));
+    await page.evaluate(()=>document.getElementById('tlClose').click()); await sleep(800);
+    const backG=await geom();
+    ck('and the chevron brings the tracks back ('+backG.panel+'px)',
+       (await vis('tlScroll')) && backG.panel > shutG.panel + 60 &&
+       (await page.evaluate(()=>document.querySelectorAll('.tl-block').length))===3);
+  }
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   fs.rmSync(TMP,{recursive:true,force:true});
   console.log(`\n${pass} passed, ${fail} failed`);

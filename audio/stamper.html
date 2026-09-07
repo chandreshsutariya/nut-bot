@@ -199,6 +199,10 @@
     outline: 2px solid var(--focus); outline-offset: 2px;
   }
   button:active { transform: translateY(1px); }
+  /* a toggle that is currently on — engaged, not a call to action */
+  button.on {
+    background: var(--line-current); border-color: var(--accent); color: var(--text);
+  }
   button.primary {
     background: var(--primary-bg); border-color: var(--primary-bg);
     color: var(--primary-fg); font-weight: 600;
@@ -644,14 +648,19 @@
   }
 
   /* ---- 🎞 timeline ---- */
-  /* The timeline is the transport, so it is docked along the bottom of the
-     window rather than sitting in the scrolling page. */
+  /* The transport is docked at the bottom of the screen for good: you always
+     need to play the song, whether or not you are looking at the tracks.
+     Closing the timeline folds the tracks away and leaves the bar — the two
+     are one strip, not two things stacked. */
   #timelinePanel {
-    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     border-top: 1px solid var(--border); background: var(--panel);
     box-shadow: var(--e2);
   }
-  #timelinePanel.show { display: block; }
+  #timelinePanel:not(.show) #tlScroll,
+  #timelinePanel:not(.show) #tlHint { display: none; }
+  /* the controls that only mean something with tracks on screen */
+  #timelinePanel:not(.show) .tl-only { display: none !important; }
   #timelinePanel #tlBar { border-bottom: none; border-top: 1px solid var(--border); }
   #tlSpeed { display: flex; gap: 4px; }
   #timelinePanel #player { height: 30px; flex: 1 1 320px; min-width: 240px; }
@@ -935,7 +944,7 @@
       <span class="lab">stamped</span>
       <span class="bar"><i id="statBar"></i></span>
     </div>
-    <button id="timelineBtn" title="Show the timeline">🎞 Timeline</button>
+    <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 Timeline</button>
   </div>
   <div id="timelinePanel">
     <div id="tlBar">
@@ -950,18 +959,18 @@
       </span>
       <audio id="player" controls></audio>
       <span id="tlSpacer"></span>
-      <button id="tlZoomOut" title="Zoom out">🔍−</button>
-      <button id="tlZoomIn" title="Zoom in">🔍+</button>
-      <button id="tlFit" title="Fit the whole song">Fit</button>
-      <label class="hint" id="tlWordsRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
+      <button id="tlZoomOut" class="tl-only" title="Zoom out">🔍−</button>
+      <button id="tlZoomIn" class="tl-only" title="Zoom in">🔍+</button>
+      <button id="tlFit" class="tl-only" title="Fit the whole song">Fit</button>
+      <label class="hint tl-only" id="tlWordsRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
         <input type="checkbox" id="tlWords" checked> Words
       </label>
-      <label class="hint" id="tlAutoRow" title="Show the word row only once you zoom in far enough to read the words"
+      <label class="hint tl-only" id="tlAutoRow" title="Show the word row only once you zoom in far enough to read the words"
              style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
         <input type="checkbox" id="tlAutoWords"> auto
       </label>
-      <button id="tlHelpBtn" title="How the timeline works">?</button>
-      <button id="tlClose" title="Hide the timeline">✖</button>
+      <button id="tlHelpBtn" class="tl-only" title="How the timeline works">?</button>
+      <button id="tlClose" title="Hide the timeline tracks">⌄</button>
     </div>
     <div id="tlScroll">
       <div id="tlInner">
@@ -1425,8 +1434,10 @@
         pick <b>match my system</b> if you would rather it follow your computer. The exported video is
         unaffected either way — it always looks exactly as you designed it.</p>
       <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
-      <p>The <b>Timeline</b> button beside the clock opens a track view of the whole kirtan: every
-        line becomes a block above the waveform. <b>Drag a block</b> to move that line — its word
+      <p>The <b>player is always along the bottom</b> of the window — play, skip, speed and the
+        scrubber — so the song is never more than one click away. The <b>Timeline</b> button, or the
+        chevron at the right of that bar, unfolds a track view of the whole kirtan above it: every
+        line becomes a block above the waveform. Folding it away leaves the player where it was. <b>Drag a block</b> to move that line — its word
         stamps travel with it — or <b>drag its left or right edge</b> to change where the line starts
         and ends. In the word row underneath, dragging a word — or the <b>seam</b> between two of
         them — moves only where that word starts; the neighbours keep their own timings and simply
@@ -2523,13 +2534,15 @@
       }
     }
     if (previewing) drawPreviewOverlay();
+    // the bar is on screen even with the tracks folded away, so its readouts
+    // are not part of the tlOpen branch
+    $('tlClock').innerHTML = fmtTl(player.currentTime) +
+      ' <span>/ ' + fmtTl(tlDur()) + '</span>';
+    const tlIcon = player.paused ? '▶' : '⏸';
+    if ($('tlPlay').textContent !== tlIcon) $('tlPlay').textContent = tlIcon;
     if (tlOpen) {
       const x = player.currentTime * tlPxPerSec;
       $('tlPlayhead').style.left = x + 'px';
-      $('tlClock').innerHTML = fmtTl(player.currentTime) +
-        ' <span>/ ' + fmtTl(tlDur()) + '</span>';
-      const icon = player.paused ? '▶' : '⏸';
-      if ($('tlPlay').textContent !== icon) $('tlPlay').textContent = icon;
       // keep the playhead on screen while the song plays
       if (!player.paused && !tlDrag) {
         const sc = $('tlScroll'), vp = tlViewport();
@@ -2829,7 +2842,7 @@
 
   // keep the page's bottom padding matched to the panel's real height
   function tlSyncHeight() {
-    const h = tlOpen ? Math.ceil($('timelinePanel').getBoundingClientRect().height) : 0;
+    const h = Math.ceil($('timelinePanel').getBoundingClientRect().height);
     document.documentElement.style.setProperty('--tl-h', h + 'px');
   }
 
@@ -2869,11 +2882,23 @@
     $('tlAutoRow').style.display = $('tlWords').checked ? 'flex' : 'none';
   }
 
+  // the chevron folds the tracks down into the bar and back out again
+  function tlRefreshToggle() {
+    const b = $('tlClose');
+    b.textContent = tlOpen ? '⌄' : '⌃';
+    b.title = tlOpen ? 'Hide the timeline tracks' : 'Show the timeline tracks';
+    const t = $('timelineBtn');
+    t.classList.toggle('on', tlOpen);
+    t.setAttribute('aria-pressed', tlOpen ? 'true' : 'false');
+    t.title = tlOpen ? 'Hide the timeline tracks (the player stays)'
+                     : 'Show the timeline tracks';
+  }
+
   function openTimeline() {
     tlRefreshWordUI();
-    document.body.classList.add('tl-docked');
     tlOpen = true;
     $('timelinePanel').classList.add('show');
+    tlRefreshToggle();
     tlBuildPeaks();
     if (!tlDur()) { tlLayout(); tlSyncHeight(); return; }   // no audio: empty track
     tlFit();
@@ -2883,7 +2908,7 @@
   function closeTimeline() {
     tlOpen = false;
     $('timelinePanel').classList.remove('show');
-    document.body.classList.remove('tl-docked');
+    tlRefreshToggle();
     tlSyncHeight();
     saveTlPrefs();
   }
@@ -4849,16 +4874,17 @@
   }
 
   // ---- timeline wiring ----
-  $('timelineBtn').addEventListener('click', () => {
+  function toggleTimeline() {
     if (tlOpen) { tlWantOpen = false; closeTimeline(); }
     else { tlWantOpen = true; openTimeline(); saveTlPrefs(); }
-  });
+  }
+  $('timelineBtn').addEventListener('click', toggleTimeline);
   $('sideBtn').addEventListener('click', () => {
     document.body.classList.toggle('side-hidden');
     saveTlPrefs();
     if (tlOpen) setTimeout(tlRedraw, 220);      // the track got wider or narrower
   });
-  $('tlClose').addEventListener('click', closeTimeline);
+  $('tlClose').addEventListener('click', toggleTimeline);
   $('tlHelpBtn').addEventListener('click', () => {
     const h = $('tlHint');
     h.style.display = h.style.display === 'none' ? '' : 'none';
@@ -5825,6 +5851,9 @@
   watchDialogs();
   loadView();
   loadTlPrefs();
+  document.body.classList.add('tl-docked');
+  tlRefreshToggle();
+  tlSyncHeight();
   if (tlWantOpen) openTimeline();
   restoreLocal();
 })();
