@@ -177,6 +177,27 @@ const ensureTimeline = async page => {
     const c = await page.evaluate(s => window.__contrast(s), sel);
     ck(`${sel} contrast ${c} (needs ${min})`, c !== null && c >= min);
   }
+  // faded text is still text: the shortcut hint inside STAMP is 13.5px body
+  // copy at reduced opacity, which __contrast can't see through
+  for (const t of ['light', 'dark']) {
+    await setTheme(page, t); await sleep(250);
+    await page.evaluate(CONTRAST_FN);
+    const k = await page.evaluate(() => {
+      const btn = document.getElementById('stampBtn'), cs = getComputedStyle(btn);
+      const el = btn.querySelector('.k');
+      if (!el) return null;
+      const a = parseFloat(getComputedStyle(el).opacity);
+      const n = c => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+      const f = n(cs.color), b = n(cs.backgroundColor);
+      const mix = 'rgb(' + f.map((v, i) => Math.round(v * a + b[i] * (1 - a))).join(',') + ')';
+      const L1 = Math.max(window.__lum(mix), window.__lum(cs.backgroundColor));
+      const L2 = Math.min(window.__lum(mix), window.__lum(cs.backgroundColor));
+      return +((L1 + 0.05) / (L2 + 0.05)).toFixed(2);
+    });
+    ck(`${t}: the STAMP key hint reads at its own opacity (${k})`, k !== null && k >= 4.5);
+  }
+  await setTheme(page, 'light'); await sleep(250);
+  await page.evaluate(CONTRAST_FN);
 
   console.log('\nnative widgets and control edges');
   for (const t of ['dark', 'light']) {

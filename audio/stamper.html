@@ -259,13 +259,20 @@
     font-size: 15px; font-weight: 700; color: var(--accent);
   }
 
+  /* The app's one main action, so it lives in the bar rather than the panel:
+     it has to be there while you are watching the words, and it used to
+     disappear entirely when the settings panel was collapsed. */
   #stampBtn {
-    font-size: var(--t-lead); font-weight: 650; letter-spacing: .01em;
-    padding: 15px; border-radius: var(--r-md);
+    font-weight: 650; letter-spacing: .01em;
+    padding: 8px 16px;
     background: var(--primary-bg); border: 1px solid var(--accent); color: var(--primary-fg);
     box-shadow: var(--e1);
   }
-  #stampBtn:hover { background: var(--primary-hover); }
+  #stampBtn:hover { background: var(--primary-hover); border-color: var(--accent); }
+  /* the shortcut hint reads as secondary, but it is still 13.5px body text —
+     .74 measured 3.93:1 in light mode, under the 4.5:1 it needs */
+  #stampBtn .k { opacity: .86; font-weight: 500; margin-left: 3px; }
+  #autoStampBtn[disabled] { opacity: .55; cursor: progress; }
 
   /* Progress belongs where you look while working. As three cards at the
      bottom of the sidebar it was off screen most of the session, and the
@@ -377,6 +384,10 @@
     accent-color: var(--text-2); cursor: ns-resize;
   }
   #sizeSlider:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-pill); }
+
+  @media (max-width: 1320px) { #stampBtn .k, #hdrStats .lab { display: none; } }
+  @media (max-width: 1140px) { #hdrStats .bar { display: none; } }
+  @media (max-width: 1040px) { #audioBar .filelabel { max-width: 150px; } }
 
   #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
   kbd {
@@ -799,7 +810,7 @@
     body.has-words #main { padding-right: 18px; }
     #audioBar { padding: 12px 0 10px; }
     button, .filelabel, select { padding: 7px 10px; font-size: 12.5px; }
-    #stampBtn { padding: 12px; font-size: 16px; }
+    #stampBtn { padding: 9px 14px; }
     .line-head button { padding: 3px 7px; font-size: 11px; }
     .btn-row { flex-wrap: wrap; }
   }
@@ -905,14 +916,14 @@
         <input type="checkbox" id="restampMode"> Re-stamp mode — highlight stays put;
         only <b>Space</b> moves to the next word/line
       </label>
-      <button id="stampBtn">⏱ STAMP (Space / M)</button>
       <div class="btn-row">
         <button id="undoBtn" class="quiet">↩ Undo (⌘Z)</button>
         <button id="clearBtn" class="danger">Clear all stamps</button>
       </div>
     </div>
     <div class="hint">
-      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung; <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
+      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung — or the <b>⏱ STAMP</b> button in
+      the top bar, which stays put even with this panel collapsed. <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
       <b>Click any word</b> to put the cursor there without disturbing the song
       (<b>⇧←</b> / <b>⇧→</b> do the same from the keyboard); <b>double-click</b> to play from it.
       Full guide: <b>⋮ → ❓ Help</b>.
@@ -922,13 +933,13 @@
   <section id="autoSection" style="display:none;">
     <h2>Auto stamping (AI)</h2>
     <div class="btn-col">
-      <button id="autoStampBtn" class="primary">🤖 Auto stamp from lyrics</button>
       <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
         <input type="checkbox" id="autoVocals" checked> Separate vocals first (better for songs, slower)
       </label>
     </div>
     <div class="hint" id="autoStatus"></div>
-    <div class="hint">Uses the loaded audio + the lyrics box. Takes a few minutes.</div>
+    <div class="hint">Start it with <b>🤖 Auto stamp</b> in the top bar. It uses the loaded audio
+      and the lyrics box, and takes a few minutes.</div>
   </section>
 
 </div>
@@ -938,6 +949,9 @@
     <button id="sideBtn" title="Hide or show the settings panel">☰</button>
     <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
+    <button id="stampBtn" title="Stamp the word or line being sung right now — shortcut: Space or M">⏱ STAMP <span class="k">Space / M</span></button>
+    <button id="autoStampBtn" style="display:none;"
+            title="Let the server align the lyrics to the audio by itself">🤖 Auto stamp</button>
     <span id="clock">00:00.000</span>
     <div id="hdrStats" title="Words stamped, out of the words loaded">
       <span class="n"><b id="statStamped">0</b> / <b id="statWords">0</b></span>
@@ -1410,7 +1424,7 @@
       <p><b>Getting started</b></p>
       <p>1. <b>Load your MP3</b> with the button at the top — or <b>drag &amp; drop</b> files anywhere on the page (audio, lyrics .txt, project .json, .srt).</p>
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
-      <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
+      <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> — or the <b>⏱ STAMP</b> button in the top bar — exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
       <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
       <p>5. 🎬 <b>Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
@@ -1689,7 +1703,8 @@
   let awaitingEnd = false;
 
   function refreshStampBtn() {
-    $('stampBtn').textContent = awaitingEnd ? '⏹ STAMP END (Space / M)' : '⏱ STAMP (Space / M)';
+    $('stampBtn').innerHTML = (awaitingEnd ? '⏹ STAMP END' : '⏱ STAMP') +
+      ' <span class="k">Space / M</span>';
   }
 
   function lineStartIdx(i) {
@@ -2385,7 +2400,10 @@
   function initAutoStamp() {
     if (!location.protocol.startsWith('http')) return; // needs the server
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
-      if (d && d.ok) $('autoSection').style.display = '';
+      if (d && d.ok) {
+        $('autoSection').style.display = '';
+        $('autoStampBtn').style.display = '';
+      }
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
         $('logoutBtn').textContent = '🚪 Logout — ' + d.user;

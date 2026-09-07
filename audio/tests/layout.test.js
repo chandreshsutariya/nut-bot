@@ -7,6 +7,7 @@
  * checks measure real rectangles at both a desktop and a phone width.
  */
 const puppeteer = require('puppeteer-core');
+const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -143,6 +144,61 @@ const railHits = page => page.evaluate(ids => {
     bar: document.getElementById('statBar').style.width }));
   ck('clearing a line moves the progress bar (' + half.s + '/6, ' + half.bar + ')',
      half.s === '3' && half.bar === '50%');
+
+  console.log('\nthe stamping actions live in the bar');
+  const inBar = id => page.evaluate(i =>
+    !!document.getElementById('audioBar').contains(document.getElementById(i)), id);
+  ck('⏱ STAMP is in the top bar', await inBar('stampBtn'));
+  ck('🤖 Auto stamp is too', await inBar('autoStampBtn'));
+  ck('auto stamp is hidden without a server',
+     await page.evaluate(() => getComputedStyle(document.getElementById('autoStampBtn')).display === 'none'));
+
+  // the whole point of moving it: it used to vanish with the panel
+  await page.evaluate(() => document.getElementById('sideBtn').click());
+  await sleep(500);
+  const collapsed = await page.evaluate(() => {
+    const r = document.getElementById('stampBtn').getBoundingClientRect();
+    return { vis: r.width > 0 && r.height > 0, left: Math.round(r.left),
+             side: Math.round(document.getElementById('sidebar').getBoundingClientRect().right) };
+  });
+  ck('it is still there with the settings panel collapsed', collapsed.vis && collapsed.left > collapsed.side);
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.05;
+    document.querySelectorAll('#wordsArea .delline')[1].click(); });
+  await sleep(400);
+  const wasStamped = await page.evaluate(() =>
+    document.querySelectorAll('#wordsArea .word.stamped').length);
+  await page.evaluate(() => document.getElementById('stampBtn').click());
+  await sleep(300);
+  const nowStamped = await page.evaluate(() =>
+    document.querySelectorAll('#wordsArea .word.stamped').length);
+  ck('and clicking it still stamps (' + wasStamped + ' -> ' + nowStamped + ')', nowStamped === wasStamped + 1);
+  await page.evaluate(() => document.getElementById('sideBtn').click());
+  await sleep(400);
+
+  // served by stamper_server.py, the auto-stamp button appears with its section
+  console.log('\nwith a server answering /api/health');
+  const html = fs.readFileSync(path.resolve(__dirname, '..', 'stamper.html'), 'utf8');
+  const srv = http.createServer((rq, rs) => {
+    if (rq.url.startsWith('/api/health')) {
+      rs.writeHead(200, { 'Content-Type': 'application/json' });
+      rs.end(JSON.stringify({ ok: true, user: 'someone@example.com' }));
+    } else {
+      rs.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      rs.end(html);
+    }
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  await page.goto('http://127.0.0.1:' + srv.address().port + '/');
+  await sleep(900);
+  const served = await page.evaluate(() => ({
+    btn: getComputedStyle(document.getElementById('autoStampBtn')).display !== 'none',
+    section: getComputedStyle(document.getElementById('autoSection')).display !== 'none',
+    logout: getComputedStyle(document.getElementById('logoutBtn')).display !== 'none',
+    inBar: document.getElementById('audioBar').contains(document.getElementById('autoStampBtn')) }));
+  ck('the auto stamp button appears in the bar', served.btn && served.inBar);
+  ck('...alongside its settings in the panel', served.section);
+  ck('...and the logout button, since the server named a user', served.logout);
+  srv.close();
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
