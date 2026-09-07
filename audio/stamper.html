@@ -250,16 +250,9 @@
 
   audio { width: 100%; height: 36px; }
 
-  .time-box {
-    display: flex; justify-content: space-between; align-items: center; margin-top: 6px;
-  }
   #clock {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 15px; font-weight: 700; color: var(--accent);
-  }
-  #trackName {
-    font-size: 11.5px; color: var(--dim); max-width: 55%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   #stampBtn {
@@ -270,13 +263,30 @@
   }
   #stampBtn:hover { background: var(--primary-hover); }
 
-  .stats { display: flex; gap: 8px; }
-  .stat {
-    flex: 1; background: var(--panel2); border: 1px solid var(--border);
-    border-radius: 10px; padding: 8px 10px;
+  /* Progress belongs where you look while working. As three cards at the
+     bottom of the sidebar it was off screen most of the session, and the
+     audio duration was already on the transport. */
+  #hdrStats {
+    display: flex; align-items: center; gap: var(--s2);
+    margin-left: auto; padding: 5px 10px;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: var(--r-sm); white-space: nowrap;
   }
-  .stat b { font-size: 20px; display: block; }
-  .stat span { font-size: 10.5px; color: var(--dim); }
+  #hdrStats .n { font-size: var(--t-small); font-variant-numeric: tabular-nums; color: var(--text-2); }
+  #hdrStats b { font-weight: 650; color: var(--text); }
+  #hdrStats .lab {
+    font-size: var(--t-micro); color: var(--dim);
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  #hdrStats .bar {
+    width: 52px; height: 4px; border-radius: var(--r-pill);
+    background: var(--border-strong); overflow: hidden;
+  }
+  #hdrStats .bar i {
+    display: block; height: 100%; width: 0;
+    background: var(--accent); border-radius: inherit;
+    transition: width var(--base) var(--ease);
+  }
 
   #dropOverlay {
     position: fixed; inset: 0; z-index: 90; display: none;
@@ -332,10 +342,38 @@
     border-bottom: 1px solid var(--border);
     margin-bottom: 28px;
   }
-  #audioBar .filelabel { flex-shrink: 0; padding: 8px 14px; }
+  #audioBar .filelabel {
+    padding: 8px 14px; min-width: 0; max-width: 320px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   #audioBar audio { flex-basis: 100%; order: 3; }
-  #audioBar .time-box { flex-shrink: 0; margin-top: 0; margin-left: auto; gap: 12px; }
-  #audioBar #trackName { max-width: 340px; }
+  /* Lyric size is the setting you reach for constantly while stamping — in
+     the ⋮ menu it cost three clicks every time. A 34px strip of the right
+     edge holds it permanently, and only appears once there are words. */
+  #sizeRail {
+    position: fixed; right: 0; top: 0; bottom: var(--tl-h, 0px);
+    z-index: 9; width: 34px; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--s3); padding: var(--s4) 0;
+    background: var(--panel); border-left: 1px solid var(--border);
+  }
+  body.has-words #sizeRail { display: flex; }
+  body.has-words #main { padding-right: 82px; }
+  #sizeRail .cap { color: var(--dim); font-weight: 650; line-height: 1; user-select: none; }
+  #sizeVal {
+    font-size: var(--t-micro); color: var(--dim); font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+  #sizeSlider {
+    flex: 1; min-height: 80px; width: 20px; margin: 0; padding: 0;
+    writing-mode: vertical-lr; direction: rtl;    /* biggest at the top */
+    -webkit-appearance: slider-vertical;          /* older WebKit */
+    /* deliberately not the app green: green means "stamped" everywhere else,
+       and the rail is a preference, not progress */
+    accent-color: var(--text-2); cursor: ns-resize;
+  }
+  #sizeSlider:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-pill); }
+
   #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
   kbd {
     background: var(--panel2); border: 1px solid var(--border);
@@ -746,6 +784,7 @@
     body { flex-direction: column; overflow: auto; }
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
     #main { height: auto; padding: 0 18px 40vh; }
+    body.has-words #main { padding-right: 52px; }
     #audioBar { padding: 12px 0 10px; }
     button, .filelabel, select { padding: 7px 10px; font-size: 12.5px; }
     #stampBtn { padding: 12px; font-size: 16px; }
@@ -791,9 +830,7 @@
         <option value="dark">Theme: dark</option>
         <option value="auto">Theme: match my system</option>
       </select>
-      <h2 style="margin-top:14px;">Word display size</h2>
-      <input type="range" id="sizeSlider" min="16" max="64" value="28">
-      <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer;">
+      <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:14px;cursor:pointer;">
         <input type="checkbox" id="showTimes"> Always show stamped times under words
       </label>
     </div>
@@ -880,14 +917,6 @@
     <div class="hint">Uses the loaded audio + the lyrics box. Takes a few minutes.</div>
   </section>
 
-  <section>
-    <div class="stats">
-      <div class="stat"><b id="statWords">0</b><span>Displayed tokens</span></div>
-      <div class="stat"><b id="statStamped">0</b><span>Stamped</span></div>
-      <div class="stat"><b id="statDur">0:00</b><span>Audio duration</span></div>
-    </div>
-  </section>
-
 </div>
 
 <div id="main">
@@ -895,9 +924,11 @@
     <button id="sideBtn" title="Hide or show the settings panel">☰</button>
     <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-    <div class="time-box">
-      <span id="clock">00:00.000</span>
-      <span id="trackName">No track loaded</span>
+    <span id="clock">00:00.000</span>
+    <div id="hdrStats" title="Words stamped, out of the words loaded">
+      <span class="n"><b id="statStamped">0</b> / <b id="statWords">0</b></span>
+      <span class="lab">stamped</span>
+      <span class="bar"><i id="statBar"></i></span>
     </div>
     <button id="timelineBtn" title="Show the timeline">🎞 Timeline</button>
   </div>
@@ -947,6 +978,14 @@
     <p>New here? Open <b>⋮ → ❓ Help</b> for the full guide, or press <kbd>?</kbd> for keyboard shortcuts.</p>
   </div>
   <div id="wordsArea"></div>
+</div>
+
+<div id="sizeRail">
+  <span class="cap" style="font-size:15px;">A</span>
+  <input type="range" id="sizeSlider" min="16" max="64" value="30" step="1"
+         orient="vertical" aria-label="Word display size" title="Word display size — drag, or double-click to reset">
+  <span class="cap" style="font-size:9px;">A</span>
+  <span id="sizeVal">30</span>
 </div>
 
 <div class="overlay" id="previewOverlay">
@@ -1532,6 +1571,21 @@
   }
 
   const TL_KEY = 'word-stamper-timeline';
+  const VIEW_KEY = 'word-stamper-view';
+  function saveView() {
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify({
+        size: +$('sizeSlider').value, times: $('showTimes').checked
+      }));
+    } catch (e) {}
+  }
+  function loadView() {
+    let d = {};
+    try { d = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); } catch (e) {}
+    if (d.times) { $('showTimes').checked = true; document.body.classList.add('show-times'); }
+    setWordSize(d.size || WORD_SIZE_DEFAULT, false);
+  }
+
   function saveTlPrefs() {
     try {
       localStorage.setItem(TL_KEY, JSON.stringify({
@@ -1701,6 +1755,7 @@
       w.el = el;
       updateWordEl(i);
     });
+    document.body.classList.toggle('has-words', words.length > 0);
     updateCursor(cursor);
     updateStats();
     updateEnLines();
@@ -1767,8 +1822,10 @@
 
   function updateStats() {
     if (tlOpen) tlLayout();          // keep the timeline honest after any edit
+    const done = words.filter(w => w.start !== null).length;
     $('statWords').textContent = words.length;
-    $('statStamped').textContent = words.filter(w => w.start !== null).length;
+    $('statStamped').textContent = done;
+    $('statBar').style.width = (words.length ? done / words.length * 100 : 0) + '%';
   }
 
   // ---------- loading words ----------
@@ -2371,8 +2428,7 @@
     const lbl = $('audioLabel');
     lbl.textContent = '📂 Load audio (mp3 / wav / m4a)';
     lbl.classList.remove('loaded');
-    $('trackName').textContent = 'No track loaded';
-    $('statDur').textContent = '0:00';
+    lbl.title = '';
     idbDeleteAudio();
     try { localStorage.removeItem(LS_KEY); } catch (e) {}
     render();
@@ -5053,7 +5109,7 @@
     const lbl = $('audioLabel');
     lbl.textContent = '🎵 ' + name;
     lbl.classList.add('loaded');
-    $('trackName').textContent = '🎵 ' + name;
+    lbl.title = name;
   }
 
   const LS_KEY = 'word-stamper-autosave';
@@ -5294,10 +5350,6 @@
     saveLocal();
   });
 
-  player.addEventListener('loadedmetadata', () => {
-    $('statDur').textContent = fmtClock(player.duration);
-  });
-
   // after any seek (restart, 5-sec skips, clicking a stamped word),
   // drop the stale highlight so tick() re-applies it at the new position
   player.addEventListener('seeked', () => {
@@ -5384,10 +5436,25 @@
   $('offset').addEventListener('change', saveLocal);
 
   $('themeSel').addEventListener('change', e => setTheme(e.target.value));
-  $('sizeSlider').addEventListener('input', e =>
-    document.documentElement.style.setProperty('--word-size', e.target.value + 'px'));
-  $('showTimes').addEventListener('change', e =>
-    document.body.classList.toggle('show-times', e.target.checked));
+  const WORD_SIZE_DEFAULT = 30;
+  function setWordSize(px, save) {
+    px = Math.max(16, Math.min(64, Math.round(px) || WORD_SIZE_DEFAULT));
+    document.documentElement.style.setProperty('--word-size', px + 'px');
+    $('sizeSlider').value = px;
+    $('sizeVal').textContent = px;
+    if (save) saveView();
+    if (tlOpen) tlSyncHeight();
+  }
+  $('sizeSlider').addEventListener('input', e => setWordSize(+e.target.value, true));
+  // a double-click anywhere on the rail puts the size back where it started
+  $('sizeRail').addEventListener('dblclick', () => {
+    setWordSize(WORD_SIZE_DEFAULT, true);
+    toast('Word size reset to ' + WORD_SIZE_DEFAULT + 'px');
+  });
+  $('showTimes').addEventListener('change', e => {
+    document.body.classList.toggle('show-times', e.target.checked);
+    saveView();
+  });
 
   $('exportWordSrt').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
@@ -5662,6 +5729,7 @@
 
   applyTheme();
   watchDialogs();
+  loadView();
   loadTlPrefs();
   if (tlWantOpen) openTimeline();
   restoreLocal();
