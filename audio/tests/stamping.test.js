@@ -70,6 +70,45 @@ const setLyrics=(page,v)=>page.evaluate(t=>{const e=document.getElementById('lyr
   const msg=await page.evaluate(()=>document.getElementById('toast').textContent);
   ck('and it says why (toast: '+JSON.stringify(msg)+')', /finished/.test(msg));
 
+  console.log('\nthe cursor moves independently of the audio');
+  await load();
+  await (await page.$('#audioFile')).uploadFile(WAV); await sleep(900);
+  const at=()=>page.evaluate(()=>({
+    cursor:[...document.querySelectorAll('#wordsArea .word')].findIndex(e=>e.classList.contains('cursor')),
+    t:+document.getElementById('player').currentTime.toFixed(2),
+    playing:!document.getElementById('player').paused}));
+  await page.evaluate(()=>{document.getElementById('player').currentTime=0.9;}); await sleep(300);
+  const t0=await at();
+  await page.evaluate(()=>document.querySelectorAll('#wordsArea .word')[3].click()); await sleep(300);
+  const t1=await at();
+  ck('clicking a stamped word moves the cursor', t1.cursor===3);
+  ck('...and leaves the audio exactly where it was ('+t0.t+'s -> '+t1.t+'s)',
+     Math.abs(t1.t-t0.t)<0.05 && !t1.playing);
+
+  // ⇧arrows walk the cursor without touching playback either
+  await page.evaluate(()=>document.body.focus());
+  await page.keyboard.down('Shift'); await page.keyboard.press('ArrowLeft'); await page.keyboard.up('Shift');
+  await sleep(200);
+  const t2=await at();
+  ck('⇧← steps the cursor back a word', t2.cursor===2 && Math.abs(t2.t-t1.t)<0.05);
+  await page.keyboard.down('Shift'); await page.keyboard.press('ArrowUp'); await page.keyboard.up('Shift');
+  await sleep(200);
+  const t3=await at();
+  ck('⇧↑ steps it to the line above', t3.cursor===0 && Math.abs(t3.t-t1.t)<0.05);
+  // plain arrows still belong to the audio
+  await page.keyboard.press('ArrowRight'); await sleep(250);
+  const t4=await at();
+  ck('a plain → still seeks', t4.t>t3.t+1 && t4.cursor===0);
+
+  // double-click is how you play from a word now
+  await page.evaluate(()=>{document.getElementById('player').currentTime=0;}); await sleep(200);
+  await page.evaluate(()=>{const e=document.querySelectorAll('#wordsArea .word')[3];
+    e.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));});
+  await sleep(400);
+  const t5=await at();
+  ck('double-clicking a word plays from it ('+t5.t+'s)', t5.t>1.2 && t5.playing);
+  await page.evaluate(()=>document.getElementById('player').pause());
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(()=>{}),sleep(5000)]);

@@ -901,6 +901,8 @@
     </div>
     <div class="hint">
       Hit <b>Space</b> (or <b>M</b>) when the word / line is sung; <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
+      <b>Click any word</b> to put the cursor there without disturbing the song
+      (<b>⇧←</b> / <b>⇧→</b> do the same from the keyboard); <b>double-click</b> to play from it.
       Full guide: <b>⋮ → ❓ Help</b>.
     </div>
   </section>
@@ -1354,6 +1356,10 @@
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp the next word / line</td></tr>
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
+      <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
+      <tr><td><kbd>⇧↑</kbd> <kbd>⇧↓</kbd></td><td>Move the cursor a line up / down</td></tr>
+      <tr><td>Click a word</td><td>Put the cursor there — playback is left alone</td></tr>
+      <tr><td>Double-click a word</td><td>Play the song from that word</td></tr>
       <tr class="sc-group"><td colspan="2">Playing</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seek −5s / +5s</td></tr>
@@ -1404,7 +1410,7 @@
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
-      <p>Click any word to jump the cursor there; if it's stamped, clicking also plays from its time. Each line's <b>🗑</b> button deletes that line's stamps.</p>
+      <p>Click any word to put the cursor there. The song is left exactly where it is, so you can reposition the cursor mid-verse without losing your place; <kbd>⇧←</kbd> / <kbd>⇧→</kbd> step it a word at a time and <kbd>⇧↑</kbd> / <kbd>⇧↓</kbd> a line at a time. <b>Double-click</b> a stamped word to play the song from it. Each line's <b>🗑</b> button deletes that line's stamps.</p>
       <p style="margin-top:10px;"><b>Editing</b></p>
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
@@ -1822,6 +1828,26 @@
       // instant: stamping fires faster than an animation can finish, and
       // queued smooth scrolls leave the view trailing the cursor
       words[cursor].el.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+  }
+
+  // Move the stamping cursor without touching the audio.
+  function moveCursorTo(i) {
+    awaitingEnd = false;             // jumping around cancels a pending end stamp
+    refreshStampBtn();
+    updateCursor(i);
+  }
+
+  // step the cursor: ⇧← ⇧→ by a word, ⇧↑ ⇧↓ by a line (a whole line in line mode)
+  function stepCursor(step, byLine) {
+    if (!words.length) return;
+    const at = Math.min(cursor, words.length - 1);
+    if (byLine || lineMode()) {
+      const ln = Math.max(0, Math.min(lineCount - 1, words[at].line + step));
+      const f = lineFirstIdx(ln);
+      if (f >= 0) moveCursorTo(f);
+    } else {
+      moveCursorTo(Math.max(0, Math.min(words.length - 1, at + step)));
     }
   }
 
@@ -5679,19 +5705,27 @@
     e.target.value = '';
   });
 
-  // click word: move cursor there; if stamped, also seek audio and play from it
+  // Click puts the cursor on a word and does nothing else — the song keeps
+  // playing from wherever it is. Clicking used to also jump playback to that
+  // word, which meant the cursor could not be repositioned while listening:
+  // every attempt to fix one late stamp threw the audio somewhere else.
   wordsArea.addEventListener('click', e => {
     const el = e.target.closest('.word');
     if (!el) return;
     let i = +el.dataset.i;
     if (lineMode()) i = lineStartIdx(i);
-    awaitingEnd = false;             // jumping around cancels a pending end stamp
-    refreshStampBtn();
-    updateCursor(i);
-    if (words[i].start !== null && player.src) {
-      player.currentTime = Math.max(0, words[i].start + offsetVal());
-      player.play();
-    }
+    moveCursorTo(i);
+  });
+
+  // double-click still plays from the word — the old click, kept for when
+  // that is what you actually want
+  wordsArea.addEventListener('dblclick', e => {
+    const el = e.target.closest('.word');
+    if (!el) return;
+    const i = +el.dataset.i;
+    if (words[i].start === null || !player.src) return;
+    player.currentTime = Math.max(0, words[i].start + offsetVal());
+    player.play();
   });
 
   // keyboard
@@ -5771,6 +5805,10 @@
     else if (e.code === 'Space' || e.code === 'KeyM') { e.preventDefault(); stamp(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
     else if (e.code === 'Enter') { e.preventDefault(); togglePlay(); }
+    else if (e.shiftKey && e.code === 'ArrowLeft') { e.preventDefault(); stepCursor(-1, false); }
+    else if (e.shiftKey && e.code === 'ArrowRight') { e.preventDefault(); stepCursor(1, false); }
+    else if (e.shiftKey && e.code === 'ArrowUp') { e.preventDefault(); stepCursor(-1, true); }
+    else if (e.shiftKey && e.code === 'ArrowDown') { e.preventDefault(); stepCursor(1, true); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); player.currentTime += 5; }
     else if (e.code === 'KeyE') { e.preventDefault(); editCursorLine(); }
