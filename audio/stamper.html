@@ -968,7 +968,9 @@
     </div>
     <div class="hint" id="tlHint" style="display:none;">Drag a line block to move the whole line
       (its words come along), or drag its edges to change where it starts and ends. The row
-      underneath holds one block per word — drag one of those to nudge a single word. Click the
+      underneath holds one block per word. Dragging a word — or the seam between two words —
+      moves only where that word starts; the words either side keep their own timings and just
+      grow or shrink to meet it. A word can't be dragged past its neighbours. Click the
       ruler to jump. Everything you change here is the same timing the words above and the
       exported SRT use.</div>
   </div>
@@ -1417,7 +1419,10 @@
       <p>The <b>Timeline</b> button beside the clock opens a track view of the whole kirtan: every
         line becomes a block above the waveform. <b>Drag a block</b> to move that line — its word
         stamps travel with it — or <b>drag its left or right edge</b> to change where the line starts
-        and ends. Click the ruler or the waveform to jump there, zoom with the buttons or
+        and ends. In the word row underneath, dragging a word — or the <b>seam</b> between two of
+        them — moves only where that word starts; the neighbours keep their own timings and simply
+        grow or shrink to meet it, and a word can't be dragged past the ones either side of it.
+        Click the ruler or the waveform to jump there, zoom with the buttons or
         <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + scroll, and press <b>Fit</b> to see the whole song. Double-click
         a block to open the usual line editor. Everything you change is the same timing the words
         above and the exported SRT use, and <kbd>⌫</kbd> undoes it.</p>
@@ -2730,22 +2735,39 @@
       host.appendChild(el);
     }
     if (withWords) {
-      for (const w of tlWordList()) {
+      const wl = tlWordList();
+      wl.forEach((w, k) => {
         const el = document.createElement('div');
         el.className = 'tl-word';
         el.dataset.word = w.i;
         el.style.left = (w.start * tlPxPerSec) + 'px';
-        el.style.width = Math.max(10, (w.end - w.start) * tlPxPerSec) + 'px';
+        const wide = Math.max(10, (w.end - w.start) * tlPxPerSec);
+        el.style.width = wide + 'px';
         el.title = w.text + '\n' + w.start.toFixed(2) + 's';
         el.textContent = w.text;
         const g = document.createElement('div');
         g.className = 'tl-grip l';
         g.dataset.edge = 'l';
         el.appendChild(g);
+        // A word's right edge is the seam it shares with the next word, so it
+        // is the same handle as that word's left edge — offered on both sides
+        // when there is room for it not to swallow the left grip.
+        if (wide >= 26 && tlSeamAfter(wl, k)) {
+          const gr = document.createElement('div');
+          gr.className = 'tl-grip r';
+          gr.dataset.edge = 'r';
+          el.appendChild(gr);
+        }
         host.appendChild(el);
-      }
+      });
     }
     tlMarkSung();
+  }
+
+  // true when word k's end is exactly the next word's start — a real seam,
+  // not a gap or a line boundary
+  function tlSeamAfter(list, k) {
+    return k + 1 < list.length && Math.abs(list[k + 1].start - list[k].end) < 1e-6;
   }
 
   // one block per stamped word, running to whatever comes next
@@ -2841,13 +2863,40 @@
   function tlPointerDown(e) {
     const wordEl = e.target.closest('.tl-word');
     if (wordEl) {
-      const i = +wordEl.dataset.word;
-      if (words[i] && words[i].start !== null) {
-        e.preventDefault();
-        tlDrag = { el: wordEl, word: i, x0: e.clientX, start: words[i].start, moved: false };
-        wordEl.classList.add('drag');
-        wordEl.setPointerCapture(e.pointerId);
+      const list = tlWordList();
+      let k = list.findIndex(x => x.i === +wordEl.dataset.word);
+      if (k < 0) return;
+      // the right grip is the seam with the NEXT word, and a seam belongs to
+      // the word on its right — that is whose start actually moves
+      if (e.target.dataset.edge === 'r') {
+        if (!tlSeamAfter(list, k)) return;
+        k++;
       }
+      const cur = list[k], prev = list[k - 1];
+      const el = $('tlBlocks').querySelector('.tl-word[data-word="' + cur.i + '"]');
+      if (!el) return;
+      // a stamp may not cross its neighbours: dragging one past another used
+      // to silently reorder the song
+      let hi = Infinity;
+      if (k + 1 < list.length) hi = list[k + 1].start - 0.02;
+      const le = lineEndTime(words[cur.i].line);
+      if (le != null) hi = Math.min(hi, le - 0.02);
+      const lo = prev ? prev.start + 0.02 : 0;
+      e.preventDefault();
+      tlDrag = {
+        el, word: cur.i, x0: e.clientX, start: cur.start, end: cur.end, moved: false,
+        lo, hi: Math.max(lo, hi),
+        // when something really does follow, the block's right edge stays put
+        // and only the seam moves; a word with open space after it slides whole
+        pinRight: isFinite(hi),
+        // the previous block's right edge IS this seam — it has to follow, or
+        // the drag looks like it tears a gap open
+        prevEl: prev && Math.abs(prev.end - cur.start) < 1e-6
+          ? $('tlBlocks').querySelector('.tl-word[data-word="' + prev.i + '"]') : null,
+        prevStart: prev ? prev.start : 0
+      };
+      el.classList.add('drag');
+      el.setPointerCapture(e.pointerId);
       return;
     }
     const el = e.target.closest('.tl-block');
@@ -2868,9 +2917,13 @@
     if (!tlDrag) return;
     const dt = (e.clientX - tlDrag.x0) / tlPxPerSec;
     if (Math.abs(e.clientX - tlDrag.x0) > 2) tlDrag.moved = true;
-    if (tlDrag.word !== undefined) {          // a single word moves on its own
-      const s = Math.max(0, tlDrag.start + dt);
+    if (tlDrag.word !== undefined) {          // a word's start, i.e. one seam
+      const s = Math.max(tlDrag.lo, Math.min(tlDrag.hi, tlDrag.start + dt));
       tlDrag.el.style.left = (s * tlPxPerSec) + 'px';
+      if (tlDrag.pinRight)
+        tlDrag.el.style.width = Math.max(2, (tlDrag.end - s) * tlPxPerSec) + 'px';
+      if (tlDrag.prevEl)
+        tlDrag.prevEl.style.width = Math.max(2, (s - tlDrag.prevStart) * tlPxPerSec) + 'px';
       tlDrag.now = { s };
       return;
     }

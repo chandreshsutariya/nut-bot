@@ -247,6 +247,70 @@ const ensureTimeline = async page => {
   ck('⌘Z while typing does not undo a stamp',
      JSON.stringify(stampsBefore.words)===JSON.stringify(stampsAfter.words));
 
+  // --- the seam between two words ---
+  // Dragging a word used to translate the whole block: it slid over its
+  // neighbour and a gap opened behind it, then everything snapped somewhere
+  // else on release. Only the shared edge should move.
+  {
+    // an earlier check left the word row switched off, and auto on
+    await page.evaluate(()=>{
+      const a=document.getElementById('tlAutoWords'); a.checked=false;
+      a.dispatchEvent(new Event('change',{bubbles:true}));
+      const w=document.getElementById('tlWords'); w.checked=true;
+      w.dispatchEvent(new Event('change',{bubbles:true}));
+      document.getElementById('tlFit').click();
+    });
+    await sleep(500);
+    await page.evaluate(()=>document.getElementById('timelinePanel').scrollIntoView({block:'center'}));
+    await sleep(400);
+    const geom=()=>page.evaluate(()=>[...document.querySelectorAll('.tl-word')].map(e=>({
+      i:+e.dataset.word, left:parseFloat(e.style.left), width:parseFloat(e.style.width)})));
+    const g0=await geom();
+    const grip=await page.evaluate(()=>{const e=document.querySelectorAll('.tl-word')[3];
+      const r=e.getBoundingClientRect(); return {x:r.x+3,y:r.y+r.height/2};});
+    await page.mouse.move(grip.x,grip.y); await page.mouse.down();
+    await page.mouse.move(grip.x+40,grip.y,{steps:8});
+    const mid=await geom();                        // read it mid-drag
+    await page.mouse.up(); await sleep(500);
+
+    const rightEdge=b=>b.left+b.width;
+    ck('the dragged word keeps its right edge while its start moves',
+       mid[3].left>g0[3].left+20 && Math.abs(rightEdge(mid[3])-rightEdge(g0[3]))<2);
+    ck('the word before it grows to meet the seam — no gap opens',
+       Math.abs(rightEdge(mid[2])-mid[3].left)<2 && mid[2].width>g0[2].width+20);
+    ck('no other block moved during the drag',
+       Math.abs(mid[1].left-g0[1].left)<0.5 && Math.abs(mid[4].left-g0[4].left)<0.5);
+
+    // and a word can no longer be dragged through its neighbour
+    const st=await stamps(page);
+    ck('the seam drag wrote the new start', st.words[3].s>0 && st.words[3].s<st.words[4].s);
+    const far=await page.evaluate(()=>{const e=document.querySelectorAll('.tl-word')[3];
+      const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};});
+    await page.mouse.move(far.x,far.y); await page.mouse.down();
+    await page.mouse.move(far.x+900,far.y,{steps:10}); await page.mouse.up(); await sleep(500);
+    const past=await stamps(page);
+    ck('a word cannot be dragged past the next one',
+       past.words[3].s<past.words[4].s && past.words[3].s>past.words[2].s);
+    await page.evaluate(()=>document.getElementById('undoBtn').click()); await sleep(300);
+    await page.evaluate(()=>document.getElementById('undoBtn').click()); await sleep(300);
+  }
+
+  // the seam is grabbable from the left word's right edge too, and moves the
+  // same stamp — the one belonging to the word on the right
+  {
+    const has=await page.evaluate(()=>!!document.querySelectorAll('.tl-word')[2].querySelector('.tl-grip.r'));
+    ck('a word with a neighbour has a right grip', has);
+    const before=await stamps(page);
+    const grip=await page.evaluate(()=>{const e=document.querySelectorAll('.tl-word')[2];
+      const r=e.getBoundingClientRect(); return {x:r.right-3,y:r.y+r.height/2};});
+    await page.mouse.move(grip.x,grip.y); await page.mouse.down();
+    await page.mouse.move(grip.x+30,grip.y,{steps:6}); await page.mouse.up(); await sleep(500);
+    const after=await stamps(page);
+    ck('dragging a word\'s right edge moves the NEXT word\'s start',
+       after.words[3].s>before.words[3].s+0.02 && Math.abs(after.words[2].s-before.words[2].s)<0.001);
+    await page.evaluate(()=>document.getElementById('undoBtn').click()); await sleep(300);
+  }
+
   }
 
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
