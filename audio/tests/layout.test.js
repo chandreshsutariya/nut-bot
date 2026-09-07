@@ -1,0 +1,153 @@
+/*
+ * Chrome layout: the size rail, the header readout, and the file name.
+ *   cd audio/tests && node layout.test.js
+ *
+ * The rail is fixed to the right edge of the viewport, so it is the kind of
+ * thing that silently covers a button at some other window size — these
+ * checks measure real rectangles at both a desktop and a phone width.
+ */
+const puppeteer = require('puppeteer-core');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const HTML = 'file://' + path.resolve(__dirname, '..', 'stamper.html');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'stamper-lay-'));
+const WAV = path.join(TMP, 'tone.wav');
+(function () {
+  const sr = 8000, n = sr * 3, d = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), i * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(sr, 24);
+  h.writeUInt32LE(sr * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(d.length, 40);
+  fs.writeFileSync(WAV, Buffer.concat([h, d]));
+})();
+
+let pass = 0, fail = 0;
+const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const L = ['aaa bbb ccc', 'ddd eee fff'];
+const P = { app: 'word-stamper', v: 1, lyrics: L.join('\n'),
+  words: L.flatMap((t, l) => t.split(' ').map((w, k) => ({ t: w, l, s: 0.2 + l * 0.9 + k * 0.25 }))) };
+
+// which of these controls the rail is sitting on top of
+const RAIL_CLEAR = ['menuBtn', 'lyrics', 'loadWordsBtn', 'sideBtn', 'timelineBtn',
+                    'hdrStats', 'playBtn', 'videoBtn', 'stampBtn', 'clock'];
+const railHits = page => page.evaluate(ids => {
+  const rail = document.getElementById('sizeRail').getBoundingClientRect();
+  const hit = [];
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (!el || !el.getClientRects().length) continue;
+    const r = el.getBoundingClientRect();
+    if (r.right > rail.left + 1 && r.left < rail.right - 1 &&
+        r.bottom > rail.top + 1 && r.top < rail.bottom - 1) hit.push(id);
+  }
+  return { hit, w: Math.round(rail.width), shown: getComputedStyle(
+    document.getElementById('sizeRail')).display !== 'none' };
+}, RAIL_CLEAR);
+
+(async () => {
+  const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
+    args: ['--autoplay-policy=no-user-gesture-required'],
+    defaultViewport: { width: 1400, height: 900 } });
+  const page = await b.newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => d.accept());
+  await page.goto(HTML);
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => new Promise(r => {
+    const q = indexedDB.deleteDatabase('stamper-db'); q.onsuccess = q.onerror = q.onblocked = () => r();
+  }));
+  await page.goto(HTML);
+
+  console.log('\nthe size rail');
+  const empty = await page.evaluate(() =>
+    getComputedStyle(document.getElementById('sizeRail')).display);
+  ck('hidden with no words loaded', empty === 'none');
+
+  await page.click('#menuBtn'); await page.click('#pasteDataBtn');
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, P);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(400);
+  await (await page.$('#audioFile')).uploadFile(WAV);
+  await sleep(900);
+
+  let r = await railHits(page);
+  ck('appears once there are words, and is thin (' + r.w + 'px)', r.shown && r.w <= 40);
+  ck('covers nothing at 1400px' + (r.hit.length ? ': ' + r.hit.join(',') : ''), r.hit.length === 0);
+
+  // it drives the lyric size, and remembers it
+  await page.evaluate(() => { const s = document.getElementById('sizeSlider');
+    s.value = 46; s.dispatchEvent(new Event('input', { bubbles: true })); });
+  await sleep(250);
+  const sized = await page.evaluate(() => ({
+    varv: getComputedStyle(document.documentElement).getPropertyValue('--word-size').trim(),
+    px: Math.round(parseFloat(getComputedStyle(document.querySelector('.word .txt')).fontSize)),
+    label: document.getElementById('sizeVal').textContent }));
+  ck('dragging it resizes the lyrics (' + sized.varv + ', drawn at ' + sized.px + 'px)',
+     sized.varv === '46px' && sized.px >= 44 && sized.label === '46');
+  await page.reload(); await sleep(900);
+  const kept = await page.evaluate(() => ({
+    varv: getComputedStyle(document.documentElement).getPropertyValue('--word-size').trim(),
+    val: document.getElementById('sizeSlider').value }));
+  ck('the size survives a reload (' + kept.varv + ')', kept.varv === '46px' && kept.val === '46');
+  await page.evaluate(() => document.getElementById('sizeRail')
+    .dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await sleep(250);
+  const reset = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--word-size').trim());
+  ck('double-clicking the rail resets it (' + reset + ')', reset === '30px');
+
+  console.log('\nat a phone width');
+  await page.setViewport({ width: 414, height: 820, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+  await sleep(600);
+  r = await railHits(page);
+  ck('still there, still thin (' + r.w + 'px)', r.shown && r.w <= 40);
+  ck('covers nothing at 414px' + (r.hit.length ? ': ' + r.hit.join(',') : ''), r.hit.length === 0);
+  await page.setViewport({ width: 1400, height: 900 });
+  await sleep(500);
+
+  console.log('\nthe header');
+  const hdr = await page.evaluate(() => {
+    const bar = document.getElementById('audioBar');
+    const txt = bar.innerText;
+    const n = (txt.match(/tone\.wav/g) || []).length;
+    const s = document.getElementById('hdrStats').getBoundingClientRect();
+    const t = document.getElementById('timelineBtn').getBoundingClientRect();
+    return { n, statsRight: Math.round(s.right), tlLeft: Math.round(t.left),
+             barRight: Math.round(bar.getBoundingClientRect().right),
+             stamped: document.getElementById('statStamped').textContent,
+             total: document.getElementById('statWords').textContent,
+             bar: document.getElementById('statBar').style.width };
+  });
+  ck('the file name appears once, not twice (' + hdr.n + ')', hdr.n === 1);
+  ck('the counts sit at the right, before Timeline', hdr.statsRight <= hdr.tlLeft + 1 &&
+     hdr.statsRight > hdr.barRight - 400);
+  ck('and read stamped-out-of-total (' + hdr.stamped + '/' + hdr.total + ', bar ' + hdr.bar + ')',
+     hdr.stamped === '6' && hdr.total === '6' && hdr.bar === '100%');
+  ck('audio duration is gone from the sidebar',
+     await page.evaluate(() => !document.getElementById('statDur')));
+
+  // the bar tracks a change
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .delline')[0].click());
+  await sleep(400);
+  const half = await page.evaluate(() => ({ s: document.getElementById('statStamped').textContent,
+    bar: document.getElementById('statBar').style.width }));
+  ck('clearing a line moves the progress bar (' + half.s + '/6, ' + half.bar + ')',
+     half.s === '3' && half.bar === '50%');
+
+  ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
+  console.log(`\n${pass} passed, ${fail} failed\n`);
+  await Promise.race([b.close().catch(() => {}), sleep(5000)]);
+  try { const pr = b.process(); if (pr) pr.kill('SIGKILL'); } catch (e) {}
+  fs.rmSync(TMP, { recursive: true, force: true });
+  process.exit(fail ? 1 : 0);
+})();

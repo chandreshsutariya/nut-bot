@@ -784,7 +784,10 @@
     body { flex-direction: column; overflow: auto; }
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
     #main { height: auto; padding: 0 18px 40vh; }
-    body.has-words #main { padding-right: 52px; }
+    /* stacked, the sidebar is full width too, so the rail would sit on top of
+       the ⋮ button and the lyrics box — the whole page steps aside for it */
+    body.has-words { padding-right: 34px; }
+    body.has-words #main { padding-right: 18px; }
     #audioBar { padding: 12px 0 10px; }
     button, .filelabel, select { padding: 7px 10px; font-size: 12.5px; }
     #stampBtn { padding: 12px; font-size: 16px; }
