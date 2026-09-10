@@ -276,6 +276,10 @@
   /* the shortcut hint reads as secondary, but it is still 13.5px body text —
      .74 measured 3.93:1 in light mode, under the 4.5:1 it needs */
   #stampBtn .k { opacity: .86; font-weight: 500; margin-left: 3px; }
+  #timesBtn {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--t-small); letter-spacing: -.01em;
+  }
   #autoStampBtn[disabled] { opacity: .55; cursor: progress; }
 
   /* Progress belongs where you look while working. As three cards at the
@@ -374,7 +378,6 @@
   }
   body.has-words #sizeRail { display: flex; }
   body.has-words #main { padding-right: 82px; }
-  #sizeRail button { width: 26px; padding: 5px 0; font-size: 13px; line-height: 1; }
   #sizeRail .cap { color: var(--dim); font-weight: 650; line-height: 1; user-select: none; }
   #sizeVal {
     font-size: var(--t-micro); color: var(--dim); font-variant-numeric: tabular-nums;
@@ -390,7 +393,9 @@
   }
   #sizeSlider:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-pill); }
 
-  @media (max-width: 1320px) { #stampBtn .k, #hdrStats .lab { display: none; } }
+  @media (max-width: 1320px) {
+    #stampBtn .k, #hdrStats .lab, #timelineBtn .k { display: none; }
+  }
   @media (max-width: 1140px) { #hdrStats .bar { display: none; } }
   @media (max-width: 1040px) { #audioBar .filelabel { max-width: 150px; } }
 
@@ -957,7 +962,9 @@
       <span class="lab">stamped</span>
       <span class="bar"><i id="statBar"></i></span>
     </div>
-    <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 Timeline</button>
+    <button id="timesBtn" aria-pressed="false"
+            title="Show every stamped word's time under it (shortcut: T)">0.00s</button>
+    <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 <span class="k">Timeline</span></button>
   </div>
   <div id="timelinePanel">
     <div id="tlBar">
@@ -1010,8 +1017,6 @@
 </div>
 
 <div id="sizeRail">
-  <button id="timesBtn" aria-pressed="false"
-          title="Show every stamped word's time under it (T)">⏱</button>
   <span class="cap" style="font-size:15px;">A</span>
   <input type="range" id="sizeSlider" min="16" max="64" value="30" step="1"
          orient="vertical" aria-label="Word display size" title="Word display size — drag, or double-click to reset">
@@ -1383,7 +1388,7 @@
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp the next word / line</td></tr>
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
-      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (⏱ on the right rail)</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b>0.00s</b> in the top bar)</td></tr>
       <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
       <tr><td><kbd>⇧↑</kbd> <kbd>⇧↓</kbd></td><td>Move the cursor a line up / down</td></tr>
       <tr><td>Click a word</td><td>Put the cursor there — playback is left alone</td></tr>

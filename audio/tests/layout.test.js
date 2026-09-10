@@ -233,9 +233,15 @@ const railHits = page => page.evaluate(ids => {
   await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
     .find(x => x.textContent.includes('Load now')).click());
   await sleep(500);
-  const onRail = await page.evaluate(() =>
-    document.getElementById('sizeRail').contains(document.getElementById('timesBtn')));
-  ck('the ⏱ toggle is on the right rail', onRail);
+  const placed = await page.evaluate(() => {
+    const bar = document.getElementById('audioBar');
+    const t = document.getElementById('timesBtn'), tl = document.getElementById('timelineBtn');
+    return { inBar: bar.contains(t),
+             beside: Math.abs(t.getBoundingClientRect().right - tl.getBoundingClientRect().left) < 30,
+             notRail: !document.getElementById('sizeRail').contains(t) };
+  });
+  ck('the times toggle sits in the bar beside 🎞 Timeline',
+     placed.inBar && placed.beside && placed.notRail);
   const timeState = () => page.evaluate(() => ({
     body: document.body.classList.contains('show-times'),
     on: document.getElementById('timesBtn').classList.contains('on'),
