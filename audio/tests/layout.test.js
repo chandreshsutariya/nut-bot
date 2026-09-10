@@ -32,7 +32,11 @@ const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const L = ['aaa bbb ccc', 'ddd eee fff'];
+// English lines included: the folder export only writes the per-language SRTs
+// when there are some, and that is what proves the English one still ships
+// after its own button was removed
 const P = { app: 'word-stamper', v: 1, lyrics: L.join('\n'),
+  english: ['one two three', 'four five six'].join('\n'),
   words: L.flatMap((t, l) => t.split(' ').map((w, k) => ({ t: w, l, s: 0.2 + l * 0.9 + k * 0.25 }))) };
 
 // which of these controls the rail is sitting on top of
@@ -199,6 +203,81 @@ const railHits = page => page.evaluate(ids => {
   ck('...alongside its settings in the panel', served.section);
   ck('...and the logout button, since the server named a user', served.logout);
   srv.close();
+
+  console.log('\nthe ⋮ menu');
+  await page.goto(HTML); await sleep(600);
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await sleep(400);
+  const menu = await page.evaluate(() => {
+    const p = document.getElementById('menuPanel'), pr = p.getBoundingClientRect();
+    const pad = parseFloat(getComputedStyle(p).paddingRight);
+    const out = [...p.querySelectorAll('button, .filelabel, select')]
+      .filter(e => e.getBoundingClientRect().width > 0)
+      .filter(e => e.getBoundingClientRect().right > pr.right - pad + 1)
+      .map(e => e.id || e.textContent.trim().slice(0, 20));
+    return { out, scroll: p.scrollWidth, client: p.clientWidth,
+             en: !!document.getElementById('exportSrtEn'),
+             gj: !!document.getElementById('exportSrtGj'),
+             times: !!document.getElementById('showTimes') };
+  });
+  ck('nothing runs off the panel\'s right edge' + (menu.out.length ? ': ' + menu.out.join(',') : ''),
+     menu.out.length === 0 && menu.scroll <= menu.client);
+  ck('the English-only SRT button is gone', !menu.en && menu.gj);
+  ck('and the stamped-times tick box left with it', !menu.times);
+  await page.keyboard.press('Escape'); await sleep(300);
+
+  console.log('\nstamped times');
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, P);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(500);
+  const onRail = await page.evaluate(() =>
+    document.getElementById('sizeRail').contains(document.getElementById('timesBtn')));
+  ck('the ⏱ toggle is on the right rail', onRail);
+  const timeState = () => page.evaluate(() => ({
+    body: document.body.classList.contains('show-times'),
+    on: document.getElementById('timesBtn').classList.contains('on'),
+    aria: document.getElementById('timesBtn').getAttribute('aria-pressed'),
+    op: getComputedStyle(document.querySelector('.word.stamped .time')).opacity,
+    txt: document.querySelector('.word.stamped .time').textContent }));
+  const off = await timeState();
+  ck('times are hidden to start with (' + off.op + ')', !off.body && off.op === '0' && off.aria === 'false');
+  await page.evaluate(() => document.getElementById('timesBtn').click());
+  await sleep(350);
+  const on = await timeState();
+  ck('the button shows every stamped time (' + on.txt + ')',
+     on.body && on.on && on.aria === 'true' && on.op === '1' && /^\d+\.\d+s$/.test(on.txt));
+  await page.evaluate(() => document.body.focus());
+  await page.keyboard.press('KeyT'); await sleep(300);
+  ck('T turns them off again', !(await timeState()).body);
+  await page.keyboard.press('KeyT'); await sleep(300);
+  await page.reload(); await sleep(1000);
+  ck('the choice survives a reload', (await timeState()).body);
+
+  console.log('\nthe folder export still carries an English SRT');
+  {
+    const DL = fs.mkdtempSync(path.join(os.tmpdir(), 'stamper-dl-'));
+    const cdp = await page.target().createCDPSession();
+    await cdp.send('Browser.setDownloadBehavior',
+      { behavior: 'allow', downloadPath: DL, eventsEnabled: true });
+    await page.evaluate(() => document.getElementById('menuBtn').click());
+    await page.evaluate(() => document.getElementById('exportZip').click());
+    let zip = null;
+    for (let i = 0; i < 40 && !zip; i++) {
+      await sleep(250);
+      const f = fs.readdirSync(DL).filter(x => x.endsWith('.zip'));
+      if (f.length) { const st = fs.statSync(path.join(DL, f[0]));
+        if (st.size > 200) zip = fs.readFileSync(path.join(DL, f[0])); }
+    }
+    const has = n => zip && zip.includes(Buffer.from(n));
+    ck('the .zip downloads (' + (zip ? zip.length + ' bytes' : 'never arrived') + ')', !!zip);
+    ck('it holds the line, Gujarati and English SRTs',
+       has('_lines.srt') && has('_gujarati.srt') && has('_english.srt'));
+    ck('and the project file', has('_project.json'));
+    fs.rmSync(DL, { recursive: true, force: true });
+  }
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);

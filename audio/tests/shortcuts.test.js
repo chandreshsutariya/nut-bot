@@ -45,7 +45,7 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',
   const listed=await page.evaluate(()=>{
     const t=document.querySelector('#shortcutsModal .sc-table');
     return [...t.querySelectorAll('kbd')].map(k=>k.textContent.trim());});
-  const known=new Set(['Space','M','⌘Z','Ctrl+Z','⌫','E','↵ Enter','↵','←','→','−','=','0','?','Esc','I','O','⇧←','⇧→','⇧↑','⇧↓','↑','↓']);
+  const known=new Set(['Space','M','⌘Z','Ctrl+Z','⌫','E','T','↵ Enter','↵','←','→','−','=','0','?','Esc','I','O','⇧←','⇧→','⇧↑','⇧↓','↑','↓']);
   const unknown=listed.filter(k=>!known.has(k));
   ck('the table lists only real keys'+(unknown.length?': '+unknown.join(','):''), unknown.length===0);
 
