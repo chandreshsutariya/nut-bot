@@ -276,9 +276,12 @@
   /* the shortcut hint reads as secondary, but it is still 13.5px body text —
      .74 measured 3.93:1 in light mode, under the 4.5:1 it needs */
   #stampBtn .k { opacity: .86; font-weight: 500; margin-left: 3px; }
-  #timesBtn {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: var(--t-small); letter-spacing: -.01em;
+  /* the button keeps a name at every width — it just shortens, because an
+     icon alone here would be a second ⏱ two buttons along from STAMP */
+  #timesBtn .short { display: none; }
+  @media (max-width: 1180px) {
+    #timesBtn .full { display: none; }
+    #timesBtn .short { display: inline; }
   }
   #autoStampBtn[disabled] { opacity: .55; cursor: progress; }
 
@@ -397,7 +400,12 @@
     #stampBtn .k, #hdrStats .lab, #timelineBtn .k { display: none; }
   }
   @media (max-width: 1140px) { #hdrStats .bar { display: none; } }
-  @media (max-width: 1040px) { #audioBar .filelabel { max-width: 150px; } }
+  @media (max-width: 1040px) {
+    #audioBar .filelabel { max-width: 150px; }
+    /* last to go, and the only readout you can get back by collapsing the
+       settings panel: keeping the bar one row is worth more here */
+    #hdrStats { display: none; }
+  }
 
   #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
   kbd {
@@ -963,7 +971,7 @@
       <span class="bar"><i id="statBar"></i></span>
     </div>
     <button id="timesBtn" aria-pressed="false"
-            title="Show every stamped word's time under it (shortcut: T)">0.00s</button>
+            title="Show every stamped word's time under it (shortcut: T)"><span class="full">⏱ Word times</span><span class="short">⏱ Times</span></button>
     <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 <span class="k">Timeline</span></button>
   </div>
   <div id="timelinePanel">
@@ -1388,7 +1396,7 @@
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp the next word / line</td></tr>
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
-      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b>0.00s</b> in the top bar)</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b>⏱ Word times</b> in the top bar)</td></tr>
       <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
       <tr><td><kbd>⇧↑</kbd> <kbd>⇧↓</kbd></td><td>Move the cursor a line up / down</td></tr>
       <tr><td>Click a word</td><td>Put the cursor there — playback is left alone</td></tr>

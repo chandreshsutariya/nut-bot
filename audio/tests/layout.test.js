@@ -242,6 +242,10 @@ const railHits = page => page.evaluate(ids => {
   });
   ck('the times toggle sits in the bar beside 🎞 Timeline',
      placed.inBar && placed.beside && placed.notRail);
+  // an icon on its own would be a second ⏱, two buttons along from STAMP
+  const named = await page.evaluate(() =>
+    document.getElementById('timesBtn').innerText.replace(/\s+/g, ' ').trim());
+  ck('and it is named, not just an icon (' + JSON.stringify(named) + ')', /times/i.test(named));
   const timeState = () => page.evaluate(() => ({
     body: document.body.classList.contains('show-times'),
     on: document.getElementById('timesBtn').classList.contains('on'),
