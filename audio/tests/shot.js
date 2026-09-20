@@ -10,10 +10,11 @@ const fs = require('fs');
 const os = require('os');
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const HTML = 'file://' + path.resolve(__dirname, '..', 'stamper.html');
+// PAGE=word-stamper.html to shoot the shared build instead
+const HTML = 'file://' + path.resolve(__dirname, '..', process.env.PAGE || 'stamper.html');
 const TAG = process.argv[2] || 'now';
-const OUT = process.argv[3] || process.env.CLAUDE_JOB_DIR
-  ? path.join(process.env.CLAUDE_JOB_DIR || '.', 'tmp') : __dirname;
+const OUT = process.argv[3] ||
+  (process.env.CLAUDE_JOB_DIR ? path.join(process.env.CLAUDE_JOB_DIR, 'tmp') : os.tmpdir());
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'stamper-shot-'));
 const WAV = path.join(TMP, 'tone.wav');

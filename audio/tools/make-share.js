@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+/*
+ * Builds word-stamper.html — the shareable copy of stamper.html with AI auto
+ * stamping taken out.
+ *
+ *   node tools/make-share.js            write it
+ *   node tools/make-share.js --check    fail if the file on disk is stale
+ *
+ * The output is a single self-contained file that runs from a double-click,
+ * with no server and no dependencies. It is GENERATED, so edit stamper.html
+ * and run this again — never edit word-stamper.html by hand.
+ *
+ * Two mechanisms, both of which fail loudly rather than quietly produce a
+ * wrong file:
+ *   CUTS   whole regions between /* #auto *​/ … /* #auto-end *​/ markers
+ *          (or the <!-- --> form). Anything added inside a marked region
+ *          later is dropped automatically.
+ *   SWAPS  sentences that merely MENTION auto stamping. Each must match
+ *          exactly once, so a reworded line breaks the build instead of
+ *          leaving a dangling reference to a feature that isn't there.
+ */
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'stamper.html');
+const OUT = path.join(ROOT, 'word-stamper.html');
+
+// prose that names the feature without being part of it
+const SWAPS = [
+  ['Stamps (and AI auto-stamping) always\n        come from the Gujarati lyrics.',
+   'Stamps always come from the Gujarati lyrics.'],
+
+  ['Use it to overwrite AI stamps while the song plays.',
+   'Use it to overwrite stamps you have already made, while the song plays.'],
+
+  ["// same delta, so the AI's word-by-word timing follows the correction",
+   '// same delta, so the word-by-word timing follows the correction'],
+
+  ['// (re)stamping a line\'s start: stale explicit ends (e.g. from an AI\n    // auto-stamp) can now overlap — clamp earlier ends to t, drop an own',
+   '// (re)stamping a line\'s start: a stale explicit end can now overlap —\n    // clamp earlier ends to t, drop an own'],
+
+  ['// "/" (or "|") splits the line there — the AI stamps every word, so each new\n  // line starts at its first word\'s own stamp.',
+   '// "/" (or "|") splits the line there — every word carries its own stamp,\n  // so each new line starts at its first word\'s.'],
+];
+
+function build(src) {
+  // drop each marked region, markers included
+  const cut = /^[ \t]*(?:\/\* #auto \*\/|<!-- #auto -->)[\s\S]*?(?:\/\* #auto-end \*\/|<!-- #auto-end -->)[ \t]*\n/gm;
+  const before = (src.match(/#auto-end/g) || []).length;
+  if (!before) throw new Error('no #auto markers in stamper.html — has the source changed?');
+  let out = src.replace(cut, '');
+  const left = (out.match(/#auto\b/g) || []).length;
+  if (left) throw new Error(left + ' #auto marker(s) left unmatched — check the pairs');
+
+  for (const [from, to] of SWAPS) {
+    const n = out.split(from).length - 1;
+    if (n !== 1) throw new Error(`SWAP matched ${n} times, expected 1:\n  ${from.slice(0, 70)}…`);
+    out = out.replace(from, to);
+  }
+
+  // anything still naming the feature is a reference to something that is no
+  // longer in the file
+  const stray = out.match(/autoStamp|autoSection|autoVocals|autoStatus|auto[- ]stamp|Auto stamp/gi);
+  if (stray) throw new Error('auto stamping still referenced: ' + [...new Set(stray)].join(', '));
+
+  let rev = 'unknown';
+  try {
+    rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch (e) {}
+
+  return out.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!--\n' +
+    '  Word Stamper — time Gujarati kirtan lyrics against an MP3 and export SRT\n' +
+    '  subtitles or a lyrics video. One file: save it anywhere and open it in a\n' +
+    '  browser. Nothing is uploaded; the audio and your work stay on this machine.\n\n' +
+    '  Generated from stamper.html (' + rev + ') by tools/make-share.js — do not edit\n' +
+    '  this file by hand, the next build overwrites it.\n-->');
+}
+
+const out = build(fs.readFileSync(SRC, 'utf8'));
+
+if (process.argv.includes('--check')) {
+  const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  // the provenance line carries the commit, which moves on its own
+  const strip = t => t.replace(/  Generated from stamper\.html \([^)]*\)/, '');
+  if (strip(have) !== strip(out)) {
+    console.error('word-stamper.html is out of date — run: node tools/make-share.js');
+    process.exit(1);
+  }
+  console.log('word-stamper.html is up to date');
+} else {
+  fs.writeFileSync(OUT, out);
+  const kb = n => (n / 1024).toFixed(0) + ' KB';
+  console.log('wrote ' + path.relative(ROOT, OUT) + ' — ' + kb(out.length) +
+              ' (from ' + kb(fs.statSync(SRC).size) + ')');
+}

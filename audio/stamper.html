@@ -283,7 +283,9 @@
     #timesBtn .full { display: none; }
     #timesBtn .short { display: inline; }
   }
+  /* #auto */
   #autoStampBtn[disabled] { opacity: .55; cursor: progress; }
+  /* #auto-end */
 
   /* Progress belongs where you look while working. As three cards at the
      bottom of the sidebar it was off screen most of the session, and the
@@ -942,6 +944,7 @@
     </div>
   </section>
 
+  <!-- #auto -->
   <section id="autoSection" style="display:none;">
     <h2>Auto stamping (AI)</h2>
     <div class="btn-col">
@@ -953,6 +956,7 @@
     <div class="hint">Start it with <b>🤖 Auto stamp</b> in the top bar. It uses the loaded audio
       and the lyrics box, and takes a few minutes.</div>
   </section>
+  <!-- #auto-end -->
 
 </div>
 
@@ -962,8 +966,10 @@
     <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
     <button id="stampBtn" title="Stamp the word or line being sung right now — shortcut: Space or M">⏱ STAMP <span class="k">Space / M</span></button>
+    <!-- #auto -->
     <button id="autoStampBtn" style="display:none;"
             title="Let the server align the lyrics to the audio by itself">🤖 Auto stamp</button>
+    <!-- #auto-end -->
     <span id="clock">00:00.000</span>
     <div id="hdrStats" title="Words stamped, out of the words loaded">
       <span class="n"><b id="statStamped">0</b> / <b id="statWords">0</b></span>
@@ -1481,7 +1487,9 @@
         readable.</p>
       <p style="margin-top:10px;"><b>Checking your work</b></p>
       <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
+      <!-- #auto -->
       <p style="margin-top:10px;"><b>Auto stamping (AI)</b> uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
+      <!-- #auto-end -->
       <p style="margin-top:10px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
     </div>
   </div>
@@ -2412,14 +2420,16 @@
     else openWordEdit(i);
   }
 
-  // ---------- auto stamping via stamper_server.py ----------
-  function initAutoStamp() {
+  // ---------- served by stamper_server.py ----------
+  function initServer() {
     if (!location.protocol.startsWith('http')) return; // needs the server
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
+      /* #auto */
       if (d && d.ok) {
         $('autoSection').style.display = '';
         $('autoStampBtn').style.display = '';
       }
+      /* #auto-end */
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
         $('logoutBtn').textContent = '🚪 Logout — ' + d.user;
@@ -2427,6 +2437,7 @@
     }).catch(() => {});
   }
 
+  /* #auto */
   async function autoStamp() {
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     if (!$('lyrics').value.trim()) { toast('Paste lyrics first', true); return; }
@@ -2472,6 +2483,7 @@
       btn.disabled = false;
     }
   }
+  /* #auto-end */
 
   // ---------- fine speed control ----------
   let currentSpeed = 1.0;
@@ -5520,8 +5532,10 @@
   $('previewPlay').addEventListener('click', togglePlay);
   $('shortcutsBtn').addEventListener('click', openShortcuts);
   $('shortcutsClose').addEventListener('click', closeShortcuts);
+  /* #auto */
   $('autoStampBtn').addEventListener('click', autoStamp);
-  initAutoStamp();
+  /* #auto-end */
+  initServer();
   $('lyricsFullBtn').addEventListener('click', () => openLyricsFull(false));
   $('lyricsEnFullBtn').addEventListener('click', () => openLyricsFull(true));
   $('lyricsFullClose').addEventListener('click', closeLyricsFull);
