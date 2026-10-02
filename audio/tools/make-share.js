@@ -29,9 +29,6 @@ const OUT = path.join(ROOT, 'word-stamper.html');
 
 // prose that names the feature without being part of it
 const SWAPS = [
-  ['Stamps (and AI auto-stamping) always\n        come from the Gujarati lyrics.',
-   'Stamps always come from the Gujarati lyrics.'],
-
   ['Use it to overwrite AI stamps while the song plays.',
    'Use it to overwrite stamps you have already made, while the song plays.'],
 
