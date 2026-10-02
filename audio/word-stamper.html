@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (792e585) by tools/make-share.js — do not edit
+  Generated from stamper.html (e1e2ffb) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -904,6 +904,7 @@
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
         <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
         <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
+        <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together">⬇ Lyrics .json — kirtan format</button>
         <button id="exportZip" class="primary">📦 Export folder — SRTs + audio + project (.zip)</button>
         <div class="btn-row">
           <button id="saveProject">💾 Save project</button>
@@ -917,7 +918,9 @@
         <button id="copySrtBtn">📋 Copy SRT — line by line</button>
         <button id="resetBtn" class="danger">♻ Reset project</button>
       </div>
-      <div class="hint">"Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
+      <div class="hint">"Lyrics .json" is the kirtan interchange format — one object per line
+        with its Gujarati, transliteration, word timings and display groups — and it loads back
+        through "Load project / SRT". "Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
       <h2 style="margin-top:14px;">Appearance</h2>
       <select id="themeSel" style="width:100%;">
         <option value="light" selected>Theme: light</option>
@@ -2609,7 +2612,7 @@
       btn.addEventListener('click', () => {
         try {
           const d = JSON.parse(tx.value);
-          if (!d || !Array.isArray(d.words)) { toast('Not valid project data', true); return; }
+          if (!looksLikeProject(d)) { toast('Not valid project data', true); return; }
           if (!okToReplace('this project data')) return;
           loadProject(d);
           saveLocal();
@@ -3496,6 +3499,98 @@
       out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + body + '\n\n';
     }
     return out;
+  }
+
+  // ---------- the kirtan-lyrics interchange format ----------
+  // One object per LINE rather than per word, with the Gujarati, the
+  // transliteration and the display groups together — the shape the kirtan
+  // lyric files use, so a song can move between this and anything else that
+  // reads them.
+  function buildKirtanJson() {
+    const off = $('applyOffsetExport').checked ? offsetVal() : 0;
+    const { units } = vidUnitInfo();
+    const round = v => (v === null || v === undefined ? null : +(v + off).toFixed(3));
+    const lines = [];
+    for (let ln = 0; ln < lineCount; ln++) {
+      const gw = words.filter(w => w.line === ln);
+      if (!gw.length) continue;
+      const ew = enLineWords(ln);
+      const sameCount = ew.length === gw.length;
+      lines.push({
+        id: ln + 1,
+        start: round(lineStartTime(ln)),
+        end: round(lineEndTime(ln)),
+        gujarati: gw.map(w => w.text).join(' '),
+        transliteration: ew.map(e => e.text).join(' '),
+        meaning: '',
+        // words[].tr stays one-to-one, as the format expects. Where the two
+        // languages have different counts it carries the English words sung
+        // while that Gujarati word is on screen, so the field still means
+        // something; `english` below is the exact version.
+        words: gw.map((w, k) => ({
+          gu: w.text,
+          tr: sameCount ? (ew[k] ? ew[k].text : '')
+            : ew.filter(e => e.start !== null && w.start !== null &&
+                             e.start >= w.start - 1e-6 &&
+                             (k + 1 >= gw.length || gw[k + 1].start === null ||
+                              e.start < gw[k + 1].start))
+                .map(e => e.text).join(' '),
+          start: round(w.start)
+        })),
+        // the English as its own words, with the times they are actually sung
+        english: ew.map(e => ({ t: e.text, start: round(e.start), pinned: !e.auto }))
+      });
+    }
+    return {
+      format: 'kirtan-lyrics',
+      version: 2,
+      title: baseName(),
+      timingUnit: 'seconds',
+      lines,
+      displayGroups: units.map(u => u.map(l => l + 1))
+    };
+  }
+
+  // either shape loadProject accepts: a native project, or a kirtan-lyrics file
+  const looksLikeProject = d => !!d && (Array.isArray(d.words) || !!fromKirtanJson(d));
+
+  // ...and back. Returns a word-stamper project, or null if it isn't one.
+  function fromKirtanJson(d) {
+    if (!d || d.format !== 'kirtan-lyrics' || !Array.isArray(d.lines)) return null;
+    const lyrics = [], english = [], ws = [], ends = {}, pins = [];
+    d.lines.forEach((L, ln) => {
+      const gw = Array.isArray(L.words) && L.words.length
+        ? L.words
+        : String(L.gujarati || '').split(/\s+/).filter(Boolean).map(t => ({ gu: t, start: null }));
+      lyrics.push(gw.map(w => w.gu).join(' '));
+      gw.forEach(w => ws.push({ t: w.gu, l: ln, s: (w.start == null ? null : w.start) }));
+      if (L.end != null) ends[ln] = L.end;
+      // the exact English if the file carries it, else the one-to-one tr
+      const ew = Array.isArray(L.english) && L.english.length
+        ? L.english.map(e => ({ t: e.t, s: e.start, pinned: !!e.pinned }))
+        : gw.filter(w => w.tr).flatMap(w => String(w.tr).split(/\s+/).filter(Boolean)
+            .map(t => ({ t, s: null, pinned: false })));
+      english.push(ew.map(e => e.t).join(' '));
+      ew.forEach(e => pins.push({ line: ln, t: e.t, s: e.s, pinned: e.pinned }));
+    });
+    // enPins are indexed into the flat enWords list, so number them the same way
+    const enPins = [];
+    let j = 0;
+    for (const e of pins) {
+      if (e.pinned && e.s != null) enPins.push({ i: j, l: e.line, t: e.t, s: e.s });
+      j++;
+    }
+    const joins = [];
+    if (Array.isArray(d.displayGroups))
+      for (const g of d.displayGroups)
+        for (let k = 0; k + 1 < g.length; k++) joins.push(g[k] - 1);
+    return {
+      app: 'word-stamper', v: 1,
+      lyrics: lyrics.join('\n'),
+      english: english.join('\n'),
+      offset: 0, mode: 'word',
+      ends, joins, enPins, words: ws
+    };
   }
 
   // ---------- minimal ZIP writer (stored/uncompressed entries) ----------
@@ -5537,6 +5632,8 @@
   }
 
   function loadProject(d, fromAutosave) {
+    const k = fromKirtanJson(d);
+    if (k) d = k;                     // a kirtan-lyrics file, converted on the way in
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
     // An ABSENT key is not an empty one. A project built from the Gujarati
@@ -6056,6 +6153,11 @@
     download(buildLineSrt('gj'), baseName() + '_gujarati.srt');
     toast('Gujarati-only SRT exported');
   });
+  $('exportKirtan').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    download(JSON.stringify(buildKirtanJson(), null, 2), baseName() + '.json', 'application/json');
+    toast('Lyrics .json exported — kirtan format');
+  });
   $('exportZip').addEventListener('click', async () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
     const enc = new TextEncoder();
@@ -6068,6 +6170,8 @@
       files.push({ name: folder + '/' + folder + '_gujarati.srt', data: enc.encode(buildLineSrt('gj')) });
       files.push({ name: folder + '/' + folder + '_english.srt', data: enc.encode(buildLineSrt('en')) });
     }
+    files.push({ name: folder + '/' + folder + '_lyrics.json',
+                 data: enc.encode(JSON.stringify(buildKirtanJson(), null, 2)) });
     const proj = projectData();
     if (audioBlob) {
       files.push({ name: folder + '/' + (audioName || folder + '.mp3'),
