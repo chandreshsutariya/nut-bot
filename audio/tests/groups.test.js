@@ -1,0 +1,177 @@
+/*
+ * Line grouping: lines that are read together must arrive together.
+ *   cd audio/tests && node groups.test.js
+ *
+ * A couplet is sung as a unit, so the video must never split one across the
+ * reading anchor — this checks the editor, the stored project, the preview
+ * and the pixels the exporter actually draws.
+ */
+const puppeteer = require('puppeteer-core');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const HTML = 'file://' + path.resolve(__dirname, '..', 'stamper.html');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'stamper-gr-'));
+const WAV = path.join(TMP, 'tone.wav');
+(function () {
+  const sr = 8000, n = sr * 10, d = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), i * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(sr, 24);
+  h.writeUInt32LE(sr * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(d.length, 40);
+  fs.writeFileSync(WAV, Buffer.concat([h, d]));
+})();
+
+let pass = 0, fail = 0;
+const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const L = ['પહેલી લીટી', 'બીજી લીટી', 'ત્રીજી લીટી', 'ચોથી લીટી'];
+const EN = ['first line', 'second line', 'third line', 'fourth line'];
+const P = { app: 'word-stamper', v: 1, lyrics: L.join('\n'), english: EN.join('\n'),
+  words: L.flatMap((t, l) => t.split(' ').map((w, k) => ({ t: w, l, s: 1 + l * 2 + k * 0.8 }))) };
+
+const saved = page => page.evaluate(() =>
+  JSON.parse(localStorage.getItem('word-stamper-autosave') || '{}'));
+
+(async () => {
+  const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
+    args: ['--autoplay-policy=no-user-gesture-required'],
+    defaultViewport: { width: 1400, height: 900 } });
+  const page = await b.newPage();
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => d.accept());
+  await page.goto(HTML);
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => new Promise(r => {
+    const q = indexedDB.deleteDatabase('stamper-db'); q.onsuccess = q.onerror = q.onblocked = () => r();
+  }));
+  await page.goto(HTML);
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, P);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(500);
+  await (await page.$('#audioFile')).uploadFile(WAV);
+  await sleep(1300);
+
+  console.log('\njoining lines in the editor');
+  const chains = () => page.evaluate(() =>
+    [...document.querySelectorAll('#wordsArea .joinline')].map(b => ({
+      line: +b.dataset.line, on: b.classList.contains('on'),
+      shown: getComputedStyle(b).display !== 'none' })));
+  let ch = await chains();
+  ck('every line has a chain button (' + ch.length + ')', ch.length === 4);
+  ck('the last line has nothing to join to, so it has none', !ch[3].shown && ch[0].shown);
+  ck('nothing is joined to start with', ch.every(x => !x.on));
+
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[0].click());
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[2].click());
+  await sleep(500);
+  ck('clicking one joins that line to the next', (await chains())[0].on);
+  const brackets = await page.evaluate(() =>
+    [...document.querySelectorAll('#wordsArea .line')].map(e => ({
+      g: e.classList.contains('grouped'),
+      top: e.classList.contains('group-top'), end: e.classList.contains('group-end') })));
+  ck('both lines of a group get the bracket, marked at each end',
+     brackets[0].g && brackets[0].top && !brackets[0].end &&
+     brackets[1].g && !brackets[1].top && brackets[1].end);
+
+  console.log('\nit is stored, and comes back');
+  let d = await saved(page);
+  ck('the joins are in the project (' + JSON.stringify(d.joins) + ')',
+     Array.isArray(d.joins) && d.joins.join(',') === '0,2');
+  await page.reload(); await sleep(1400);
+  ck('and survive a reload', (await chains())[0].on && (await chains())[2].on);
+
+  // the shape the kirtan-lyrics files use
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value =
+    JSON.stringify({ ...p, displayGroups: [[1, 2, 3], [4]] }); }, P);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(600);
+  ch = await chains();
+  ck('displayGroups from a kirtan-lyrics file are understood',
+     ch[0].on && ch[1].on && !ch[2].on);
+
+  console.log('\nthe preview shows the group together');
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.2; });
+  await sleep(300);
+  await page.evaluate(() => document.getElementById('previewBtn').click());
+  await sleep(700);
+  const pv = await page.evaluate(() => ({
+    gj: document.getElementById('previewText').innerText,
+    en: document.getElementById('previewTextEn').innerText }));
+  ck('all three joined lines are on screen at once (' + JSON.stringify(pv.gj) + ')',
+     /પહેલી/.test(pv.gj) && /બીજી/.test(pv.gj) && /ત્રીજી/.test(pv.gj) && !/ચોથી/.test(pv.gj));
+  ck('and their English with them', /first/.test(pv.en) && /third/.test(pv.en));
+  await page.keyboard.press('Escape'); await sleep(400);
+
+  console.log('\nand the exporter draws it that way');
+  // count the rows of text the renderer lays out, by reading the canvas
+  const rowsAt = t => page.evaluate(async tt => {
+    const c = document.getElementById('videoCanvas');
+    document.getElementById('player').currentTime = tt;
+    await new Promise(r => setTimeout(r, 450));
+    const ctx = c.getContext('2d');
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    // which pixel rows carry any bright text at all
+    const rows = [];
+    for (let y = 0; y < c.height; y += 2) {
+      let hit = 0;
+      for (let x = 0; x < c.width; x += 4) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] > 330) { hit++; if (hit > 2) break; }
+      }
+      rows.push(hit > 2);
+    }
+    // count the bands of consecutive text rows
+    let bands = 0, inBand = false;
+    for (const r of rows) { if (r && !inBand) bands++; inBand = r; }
+    return bands;
+  }, t);
+  await page.evaluate(() => document.getElementById('videoBtn').click());
+  await sleep(1200);
+  await page.evaluate(() => {
+    const s = document.getElementById('vidMotion');
+    if (s) { s.value = 'cut'; s.dispatchEvent(new Event('change', { bubbles: true })); }
+    const o = document.getElementById('vidOthers');
+    if (o && o.checked) { o.checked = false; o.dispatchEvent(new Event('change', { bubbles: true })); }
+    const e = document.getElementById('vidEnglish');
+    if (e && e.checked) { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await sleep(600);
+  const grouped = await rowsAt(1.2);
+  ck('a group of three draws as three bands of text (' + grouped + ')', grouped >= 3);
+  // now break the group and the same moment must draw one
+  await page.evaluate(() => document.getElementById('videoClose').click());
+  await sleep(500);
+  await page.evaluate(() => {
+    document.querySelectorAll('#wordsArea .joinline').forEach((b, i) => {
+      if (b.classList.contains('on')) b.click();
+    });
+  });
+  await sleep(500);
+  ck('the chains are all off again', (await chains()).every(x => !x.on));
+  await page.evaluate(() => document.getElementById('videoBtn').click());
+  await sleep(1200);
+  const alone = await rowsAt(1.2);
+  ck('ungrouped, the same moment draws one (' + alone + ')', alone < grouped);
+  await page.evaluate(() => document.getElementById('videoClose').click());
+  await sleep(400);
+
+  ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
+  console.log(`\n${pass} passed, ${fail} failed\n`);
+  await Promise.race([b.close().catch(() => {}), sleep(5000)]);
+  try { const pr = b.process(); if (pr) pr.kill('SIGKILL'); } catch (e) {}
+  fs.rmSync(TMP, { recursive: true, force: true });
+  process.exit(fail ? 1 : 0);
+})();

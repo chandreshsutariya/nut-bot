@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (72062e4) by tools/make-share.js — do not edit
+  Generated from stamper.html (792e585) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -555,6 +555,14 @@
     line-height: var(--lh-body); margin-top: var(--s1);
   }
   .line-en.active { color: var(--text); }
+  /* lines read together: one bracket down the side of the group */
+  .line.grouped {
+    border-left: 3px solid var(--blue); border-radius: 0 var(--r-md) var(--r-md) 0;
+    margin-left: -3px; padding-left: calc(var(--s4) - 3px);
+  }
+  .line.grouped:not(.group-top) { border-top-left-radius: 0; margin-top: calc(var(--s2) * -1); }
+  .line.grouped:not(.group-end) { border-bottom-left-radius: 0; }
+  .line-head .joinline.on { color: var(--blue); border-color: var(--blue); }
   .enw { position: relative; }
   .enw.active {
     color: var(--on-accent); background: var(--accent);
@@ -1591,6 +1599,11 @@
   let audioBlob = null;        // the loaded audio file, kept for save-with-audio
   let undoStack = [];          // [{idx, prevStart, line?, prevEnd?}]
   let lineEnds = {};           // explicit per-line end times (line -> seconds); unset = derived
+  // Display groups. lineJoin[l] means line l is read together with the line
+  // after it; a run of joins is one group. Couplets are sung as a unit, so
+  // they have to arrive on screen as one — a group never splits across the
+  // reading anchor, and it holds while any of its lines is being sung.
+  let lineJoin = {};
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
@@ -1824,6 +1837,26 @@
     return null;
   }
 
+  // The display units: each is one or more consecutive lines read together.
+  // Cached because the video asks for it on every frame.
+  let vidUnitCache = null;
+  function vidUnitsDirty() { vidUnitCache = null; }
+  function vidUnitInfo() {
+    if (vidUnitCache) return vidUnitCache;
+    const has = new Set();
+    for (const w of words) has.add(w.line);
+    const units = [], ofLine = {};
+    let cur = null;
+    for (let l = 0; l < lineCount; l++) {
+      if (!has.has(l)) continue;
+      if (cur) cur.push(l); else units.push(cur = [l]);
+      ofLine[l] = units.length - 1;
+      if (!lineJoin[l]) cur = null;
+    }
+    return (vidUnitCache = { units, ofLine });
+  }
+  const vidUnitOf = l => { const u = vidUnitInfo().ofLine[l]; return u === undefined ? -1 : u; };
+
   // ---------- rendering ----------
   function render() {
     if (tlOpen) setTimeout(tlLayout, 0);
@@ -1842,10 +1875,12 @@
           '<button class="stampline" data-line="' + ln + '">⏱ Stamp</button>' +
           '<button class="editline">✏ Edit</button>' +
           '<button class="delline" title="Delete this line\'s stamps">🗑</button>' +
+          '<button class="joinline" data-line="' + ln + '"></button>' +
           '<span class="line-badge" data-line="' + ln + '"></span>';
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
         head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
         head.querySelector('.delline').addEventListener('click', () => deleteLineStamps(ln));
+        head.querySelector('.joinline').addEventListener('click', () => toggleJoin(ln));
         lineEl.appendChild(head);
         wordsArea.appendChild(lineEl);
       }
@@ -1861,6 +1896,8 @@
       updateWordEl(i);
     });
     document.body.classList.toggle('has-words', words.length > 0);
+    vidUnitsDirty();
+    refreshJoins();
     updateCursor(cursor);
     updateStats();
     updateEnLines();
@@ -2008,6 +2045,41 @@
     for (let l = 0; l < lineCount; l++) updateLineUI(l);
   }
 
+  // join this line to the next, or let them go
+  function toggleJoin(ln) {
+    if (ln >= lineCount - 1) { toast('The last line has nothing to join to', true); return; }
+    if (lineJoin[ln]) delete lineJoin[ln]; else lineJoin[ln] = true;
+    vidUnitsDirty();
+    refreshJoins();
+    saveLocal();
+    toast(lineJoin[ln]
+      ? 'Lines ' + (ln + 1) + ' and ' + (ln + 2) + ' are shown together'
+      : 'Line ' + (ln + 1) + ' is on its own again');
+  }
+
+  // paint the chain buttons and the bracket down the side of a group
+  function refreshJoins() {
+    const info = vidUnitInfo();
+    const unitOf = info.ofLine;
+    wordsArea.querySelectorAll('.joinline').forEach(b => {
+      const ln = +b.dataset.line;
+      const on = !!lineJoin[ln];
+      const last = ln >= lineCount - 1;
+      b.textContent = on ? '⛓' : '⛓';
+      b.classList.toggle('on', on);
+      b.style.display = last ? 'none' : '';
+      b.title = on ? 'Shown with line ' + (ln + 2) + ' — click to separate them'
+                   : 'Show this line together with line ' + (ln + 2);
+    });
+    wordsArea.querySelectorAll('#wordsArea .line').forEach((el, i) => {
+      const u = unitOf[i];
+      const size = u === undefined ? 1 : info.units[u].length;
+      el.classList.toggle('grouped', size > 1);
+      el.classList.toggle('group-top', size > 1 && info.units[u][0] === i);
+      el.classList.toggle('group-end', size > 1 && info.units[u][size - 1] === i);
+    });
+  }
+
   function updateLineUI(line) {
     const btn = wordsArea.querySelector('.stampline[data-line="' + line + '"]');
     const badge = wordsArea.querySelector('.line-badge[data-line="' + line + '"]');
@@ -2074,6 +2146,8 @@
     lineCount = 0;
     undoStack = [];
     lineEnds = {};
+    lineJoin = {};
+    vidUnitsDirty();
     awaitingEnd = false;
     refreshStampBtn();
     text.split(/\n+/).forEach(line => {
@@ -2747,10 +2821,14 @@
   function drawPreviewOverlay() {
     // read the position the same way the exported video does, so the preview
     // matches it — and so it still shows the line while paused or scrubbing
-    const st = vidActiveAt(player.currentTime - offsetVal());
+    const now = player.currentTime - offsetVal();
+    const st = vidActiveAt(now);
     const ln = st.line;
     const active = lineMode() ? -1 : st.word;   // line modes light the whole line
-    const sig = ln + '|' + active + '|' + (lineMode() ? 'L' : 'W');
+    // grouped lines are read together, so the preview shows the whole group
+    const ui = ln < 0 ? -1 : vidUnitOf(ln);
+    const grp = ui < 0 ? [] : vidUnitInfo().units[ui];
+    const sig = ui + '|' + active + '|' + (lineMode() ? 'L' : 'W');
     if (sig === previewSig) return;             // nothing changed since last frame
     previewSig = sig;
 
@@ -2759,21 +2837,26 @@
     en.innerHTML = '';
     if (ln < 0) { gj.textContent = '🎵'; return; }
 
-    const first = lineFirstIdx(ln);
-    const lineWords = [];
-    for (let i = 0; i < words.length; i++) if (words[i].line === ln) lineWords.push(i);
     const lit = i => lineMode() || i === active;
-    lineWords.forEach((i, k) => {
-      const sp = document.createElement('span');
-      sp.className = 'pw' + (lit(i) ? ' on' : '');
-      sp.textContent = words[i].text;
-      gj.appendChild(sp);
-      if (k < lineWords.length - 1) gj.appendChild(document.createTextNode(' '));
+    grp.forEach((l, gi) => {
+      if (gi) gj.appendChild(document.createElement('br'));
+      const lineWords = [];
+      for (let i = 0; i < words.length; i++) if (words[i].line === l) lineWords.push(i);
+      lineWords.forEach((i, k) => {
+        const sp = document.createElement('span');
+        sp.className = 'pw' + (lit(i) ? ' on' : '');
+        sp.textContent = words[i].text;
+        gj.appendChild(sp);
+        if (k < lineWords.length - 1) gj.appendChild(document.createTextNode(' '));
+      });
     });
-    // each English word on its own stamp
-    const enList = enLineWords(ln);
-    const activeK = enActiveK(ln, player.currentTime - offsetVal());
-    enList.forEach((w, k) => {
+    // each English word on its own stamp, across the whole group
+    const enList = [];
+    grp.forEach((l, gi) => enLineWords(l).forEach((w, k) => enList.push({ w, br: gi && !k })));
+    let activeK = -1;
+    enList.forEach((x, k) => { if (x.w.start !== null && x.w.start <= now) activeK = k; });
+    enList.forEach(({ w, br }, k) => {
+      if (br) en.appendChild(document.createElement('br'));
       const sp = document.createElement('span');
       sp.className = 'pw' + ((lineMode() || k === activeK) ? ' on' : '');
       sp.textContent = w.text;
@@ -3904,7 +3987,9 @@
     let row = [], w = 0;
     for (const tk of tokens) {
       const tw = ctx.measureText(tk.text + ' ').width;
-      if (row.length && w + tw > maxW) { rows.push(row); row = []; w = 0; }
+      // tk.br starts a new row whatever the width: it is where one line of a
+      // group ends and the next begins, and a couplet must read as two lines
+      if (row.length && (tk.br || w + tw > maxW)) { rows.push(row); row = []; w = 0; }
       row.push(tk);
       w += tw;
     }
@@ -3913,11 +3998,19 @@
   }
 
   // draw one lyric line (wrapped) + its English transliteration underneath.
-  // activeWord highlights that word; isCurrent lights the whole line in line mode
-  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride, t) {
+  // `unit` is the lines read together — usually one, two for a couplet. Their
+  // words are laid out as a single block with a forced break between them, so
+  // a group wraps, scrolls, highlights and spaces as one thing.
+  // activeWord highlights that word; isCurrent lights the whole unit in line mode
+  function drawVidLine(c, ctx, unit, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride, t) {
+    const lines = Array.isArray(unit) ? unit : [unit];
+    const ln = lines[0];
     const gw = [];
-    for (let i = 0; i < words.length; i++)
-      if (words[i].line === ln) gw.push({ text: words[i].text, i });
+    for (const l of lines) {
+      let first = true;
+      for (let i = 0; i < words.length; i++)
+        if (words[i].line === l) { gw.push({ text: words[i].text, i, br: first }); first = false; }
+    }
     if (!gw.length) return null;
     const sc = vidScale(c);
     // a line that is not the one being sung can carry its own look
@@ -3955,7 +4048,11 @@
                  : (($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont());
     let enRows = [];
     if ($('vidEnglish').checked) {
-      const toks = enLineWords(ln).map((e, k) => ({ text: e.text, k }));
+      const toks = [];
+      for (const l of lines) {
+        let first = true;
+        for (const e of enLineWords(l)) { toks.push({ text: e.text, k: toks.length, br: first, e }); first = false; }
+      }
       if (toks.length) {
         ctx.font = enFace;
         enRows = vidWrap(ctx, toks, maxW);
@@ -4025,8 +4122,13 @@
         enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
         enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
         top, enRows.length * enRowH);
-      // the English word on its own stamp, not the Gujarati one's index
-      const enActive = lineLit ? -1 : enActiveK(ln, t);
+      // the English word on its own stamp, not the Gujarati one's index —
+      // found across the whole unit, so a group highlights straight through
+      let enActive = -1;
+      if (!lineLit) {
+        for (const row of enRows) for (const tk of row)
+          if (tk.e && tk.e.start !== null && tk.e.start <= t) enActive = tk.k;
+      }
       ctx.font = enFace;
       const enSpaceW = ctx.measureText(' ').width;
       for (const row of enRows) {
@@ -4108,11 +4210,13 @@
   // swapping lines, so nobody ever loses their place mid-kirtan.
   // Returns a fractional line index: 3.4 = 40% of the way from line 3 to 4.
   function vidScrollAt(t) {
+    const { units } = vidUnitInfo();
     const anchors = [];
-    for (let l = 0; l < lineCount; l++) {
-      const s = lineStartTime(l);
-      if (s !== null) anchors.push({ l, t: s });
-    }
+    units.forEach((u, ui) => {
+      let s = null;
+      for (const l of u) { const ls = lineStartTime(l); if (ls !== null && (s === null || ls < s)) s = ls; }
+      if (s !== null) anchors.push({ l: ui, t: s });
+    });
     if (!anchors.length) return 0;
     if (t <= anchors[0].t) {
       // lead-in: drift the first line into place over the last two seconds
@@ -4126,9 +4230,10 @@
         return anchors[i].l + (anchors[i + 1].l - anchors[i].l) * ((t - anchors[i].t) / span);
       }
     }
-    // past the final stamp: keep creeping to the end of the last line
+    // past the final stamp: keep creeping to the end of the last unit
     const last = anchors[anchors.length - 1];
-    const e = lineEndTime(last.l);
+    const lastU = units[last.l] || [];
+    const e = lineEndTime(lastU[lastU.length - 1]);
     if (e !== null && e > last.t) return last.l + Math.min(1, (t - last.t) / (e - last.t));
     return last.l;
   }
@@ -4169,7 +4274,8 @@
     // with no line in focus there is nothing to draw — without this the stepped
     // modes wrap back to line 0 once the last line's end stamp has passed
     const anchored = scrollMode ? (vidScroll !== null && vidScroll >= -1.5) : vidFocus >= 0;
-    if (anchored && lineCount > 0 && lyr > 0) {
+    const { units: vidU } = vidUnitInfo();
+    if (anchored && vidU.length > 0 && lyr > 0) {
       const S = vidPitch || baseFontPx * 2.6;
       let scrollPos, above, below, shift;
       if (scrollMode) {
@@ -4191,9 +4297,9 @@
         below = showOthers ? 2 : 1.3;
       }
       const cand = [];
-      for (let ln = Math.max(0, Math.floor(scrollPos - above - 0.5));
-           ln <= Math.min(lineCount - 1, Math.ceil(scrollPos + below + 0.5)); ln++)
-        if (lineFirstIdx(ln) >= 0) cand.push(ln);
+      for (let ui = Math.max(0, Math.floor(scrollPos - above - 0.5));
+           ui <= Math.min(vidU.length - 1, Math.ceil(scrollPos + below + 0.5)); ui++)
+        cand.push(ui);
       // the reading line is painted last so it always sits on top
       cand.sort((a, b) => Math.abs(b - scrollPos + shift) - Math.abs(a - scrollPos + shift));
       let focusInfo = null;
@@ -4202,7 +4308,7 @@
         // it, rather than moving it anywhere
         const fading = motion === 'fade' && ln === vidPrevFocus && ln !== vidFocus && roll < 1;
         const d = fading ? 0 : ln - scrollPos + shift;   // 0 = the reading anchor
-        const active = ln === st.line;
+        const active = st.line >= 0 && vidU[ln].indexOf(st.line) >= 0;
         let a, sizeMul;
         if (scrollMode) {
           // every line on the page must be READABLE — devotees sing from the
@@ -4228,7 +4334,7 @@
         }
         if (a <= 0.01) continue;
         const other = !active && (scrollMode || ln !== vidFocus);
-        const info = drawVidLine(c, ctx, ln, active ? st.word : -1, a * lyr, d * S,
+        const info = drawVidLine(c, ctx, vidU[ln], active ? st.word : -1, a * lyr, d * S,
           active, sizeMul, other ? $('vidNextColor').value : null, t);
         if (info && (scrollMode ? active : ln === vidFocus)) focusInfo = info;
         if (info && !focusInfo && scrollMode && Math.abs(d) < 0.5) focusInfo = info;
@@ -4650,7 +4756,7 @@
     vidDt = dtMs;
     // focus: the line being sung, or — in a gap / before the start — the
     // upcoming one, shown dim so viewers can read ahead like a songbook
-    const focus = st.line >= 0 ? st.line : vidUpcoming(t);
+    const focus = st.line >= 0 ? vidUnitOf(st.line) : vidUnitOf(vidUpcoming(t));
     if (focus !== vidFocus) {
       // a seek jumps many lines at once: land there instead of scrolling
       // the whole way through the song
@@ -4658,9 +4764,9 @@
       vidPrevFocus = far ? focus : vidFocus;
       vidFocus = focus;
       vidTransT = nowMs;
-      vidLit = st.line === focus && focus >= 0;
+      vidLit = st.line >= 0 && vidUnitOf(st.line) === focus && focus >= 0;
       vidLitT = nowMs;
-    } else if (((st.line === vidFocus) && vidFocus >= 0) !== vidLit) {
+    } else if (((st.line >= 0 && vidUnitOf(st.line) === vidFocus) && vidFocus >= 0) !== vidLit) {
       vidLit = !vidLit;
       vidLitT = nowMs;
     }
@@ -5420,6 +5526,7 @@
       offset: offsetVal(),
       mode: $('stampMode').value,
       ends: lineEnds,
+      joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       video: vidSettings(),
       words: words.map(w => ({ t: w.text, l: w.line, s: w.start })),
       // only the English stamps someone placed by hand are worth storing — the
@@ -5451,6 +5558,13 @@
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
+    lineJoin = {};
+    if (Array.isArray(d.joins)) for (const l of d.joins) lineJoin[l] = true;
+    // displayGroups, the shape the kirtan-lyrics files use: 1-based line ids
+    else if (Array.isArray(d.displayGroups))
+      for (const g of d.displayGroups)
+        for (let k = 0; k + 1 < g.length; k++) lineJoin[g[k] - 1] = true;
+    vidUnitsDirty();
     restoreProjectAssets(d);
     applyVidSettings(d.video);
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
@@ -5661,6 +5775,17 @@
     words = fresh;
     lineCount = newLines.length;
     lineEnds = keepStamps ? newEnds : {};
+    const newJoin = {};
+    if (keepStamps) {
+      for (const l in lineJoin) {
+        if (!lineJoin[l]) continue;
+        const li = +l;
+        if (li < pre) newJoin[li] = true;
+        else if (li >= oldLines.length - suf) newJoin[li + shift] = true;
+      }
+    }
+    lineJoin = newJoin;
+    vidUnitsDirty();
     if (!keepStamps) toast('New lyrics — starting with no stamps', true);
     undoStack = [];
     awaitingEnd = false; refreshStampBtn();
