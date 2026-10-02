@@ -5688,7 +5688,9 @@
       lyrics: $('lyrics').value,
       english: $('lyricsEn').value,
       offset: offsetVal(),
+      offsetInExport: $('applyOffsetExport').checked,
       mode: $('stampMode').value,
+      restamp: $('restampMode').checked,
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       video: vidSettings(),
@@ -5721,6 +5723,8 @@
     $('stampMode').value =
       (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') ? d.mode : 'word';
     $('vidMode').value = $('stampMode').value;
+    if ('offsetInExport' in d) $('applyOffsetExport').checked = !!d.offsetInExport;
+    if ('restamp' in d) $('restampMode').checked = !!d.restamp;
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};

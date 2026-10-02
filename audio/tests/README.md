@@ -26,6 +26,11 @@ Exit code is non-zero if anything fails, so it drops straight into CI.
 | `stamping` | no inherited timings, no key-repeat runaway, nothing past the end |
 | `layout` | the size rail, the top bar, and the folder export's real .zip |
 | `share` | `word-stamper.html` is in step with its source and still works |
+| `english` | the English track: its own words, its own stamps, pinned by hand |
+| `groups` | lines read together arrive together — down to the export's pixels |
+| `kirtan` | the kirtan-lyrics interchange format, against the real file |
+| `lyrics` | the two columns of the full-screen editor stay level |
+| `settings` | every control in the page survives being shared |
 
 `shot.js` is not a test — it screenshots the app in both themes for design
 work. `PAGE=word-stamper.html node shot.js mytag /some/dir` shoots the shared

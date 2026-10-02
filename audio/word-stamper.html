@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (e1e2ffb) by tools/make-share.js — do not edit
+  Generated from stamper.html (f07df69) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -5619,7 +5619,9 @@
       lyrics: $('lyrics').value,
       english: $('lyricsEn').value,
       offset: offsetVal(),
+      offsetInExport: $('applyOffsetExport').checked,
       mode: $('stampMode').value,
+      restamp: $('restampMode').checked,
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       video: vidSettings(),
@@ -5652,6 +5654,8 @@
     $('stampMode').value =
       (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') ? d.mode : 'word';
     $('vidMode').value = $('stampMode').value;
+    if ('offsetInExport' in d) $('applyOffsetExport').checked = !!d.offsetInExport;
+    if ('restamp' in d) $('restampMode').checked = !!d.restamp;
     awaitingEnd = false;
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
