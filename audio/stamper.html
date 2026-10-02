@@ -519,7 +519,13 @@
   #lyricsBig, #lyricsEnBig {
     flex: 1; min-height: 0; resize: none;
     font-size: 19px; line-height: 1.9; padding: 14px;
+    /* Line N must be row N in both columns, or scrolling them together is a
+       lie: a wrapped line takes two rows on one side and one on the other,
+       and the pairing drifts further apart the longer the kirtan is. */
+    white-space: pre; overflow-wrap: normal; overflow-x: auto;
   }
+  .bigcol .hint b { font-weight: 600; color: var(--text-2); }
+  .bigcol .hint b.mismatch { color: var(--danger); }
   @media (max-width: 760px) { #bigCols { flex-direction: column; } }
 
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
@@ -1503,11 +1509,13 @@
     </div>
     <div id="bigCols">
       <div class="bigcol">
-        <label class="hint">Gujarati — the stamps come from these lines</label>
+        <label class="hint">Gujarati — the stamps come from these lines
+          <b id="lyricsBigN"></b></label>
         <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
       </div>
       <div class="bigcol">
-        <label class="hint">🌐 English (optional) — one line per Gujarati line</label>
+        <label class="hint">🌐 English (optional) — one line per Gujarati line
+          <b id="lyricsEnBigN"></b></label>
         <textarea id="lyricsEnBig" placeholder="Line 1 pairs with Gujarati line 1…&#10;Leave a line blank to skip it."></textarea>
       </div>
     </div>
@@ -2394,11 +2402,36 @@
   function closeDataBox() { $('dataModal').classList.remove('show'); }
 
   // ---------- fullscreen lyrics editor ----------
+  // The two columns are read across, line by line, so they scroll as one.
+  // A guard stops the echo: setting B's scrollTop fires B's own handler, which
+  // would set A's back, and both judder.
+  let lyricsSyncing = false;
+  function syncLyricsScroll(from, to) {
+    if (lyricsSyncing) return;
+    lyricsSyncing = true;
+    $(to).scrollTop = $(from).scrollTop;
+    requestAnimationFrame(() => { lyricsSyncing = false; });
+  }
+
+  // The lines pair up by position, so a different count on each side means
+  // every line after the first difference carries the wrong English. Nothing
+  // said so before — you found out in the exported SRT.
+  function refreshLyricsCounts() {
+    const n = v => v.split('\n').filter(l => l.trim()).length;
+    const g = n($('lyricsBig').value), e = n($('lyricsEnBig').value);
+    $('lyricsBigN').textContent = g ? '\u00b7 ' + g + ' lines' : '';
+    const eb = $('lyricsEnBigN');
+    eb.textContent = e ? '\u00b7 ' + e + ' lines' + (e !== g ? ' \u26a0 ' + g + ' Gujarati' : '') : '';
+    eb.classList.toggle('mismatch', e > 0 && e !== g);
+  }
+
   function openLyricsFull(focusEn) {
     $('lyricsBig').value = $('lyrics').value;
     $('lyricsEnBig').value = $('lyricsEn').value;
+    refreshLyricsCounts();
     $('lyricsModal').classList.add('show');
     $(focusEn ? 'lyricsEnBig' : 'lyricsBig').focus();
+    $('lyricsBig').scrollTop = $('lyricsEnBig').scrollTop = 0;   // level to start
   }
   function closeLyricsFull() {
     $('lyrics').value = $('lyricsBig').value;     // keep the sidebar boxes in sync
@@ -5388,6 +5421,7 @@
   });
   $('lyricsBig').addEventListener('input', () => {
     $('lyrics').value = $('lyricsBig').value;   // realtime mirror to the sidebar
+    refreshLyricsCounts();
     clearTimeout(lyricsTimer);
     lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
   });
@@ -5398,9 +5432,14 @@
   });
   $('lyricsEnBig').addEventListener('input', () => {
     $('lyricsEn').value = $('lyricsEnBig').value;   // realtime mirror
+    refreshLyricsCounts();
     clearTimeout(enTimer);
     enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
   });
+  // the two columns move together, however you move either one — wheel, drag,
+  // arrow keys or a caret running off the bottom while you type
+  $('lyricsBig').addEventListener('scroll', () => syncLyricsScroll('lyricsBig', 'lyricsEnBig'));
+  $('lyricsEnBig').addEventListener('scroll', () => syncLyricsScroll('lyricsEnBig', 'lyricsBig'));
 
   // ---------- ⋮ menu (export & settings) ----------
   $('menuBtn').addEventListener('click', e => {
