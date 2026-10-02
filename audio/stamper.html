@@ -5190,8 +5190,17 @@
   function loadProject(d, fromAutosave) {
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
-    $('lyricsEn').value = d.english || '';
-    $('enDetails').open = !!d.english;
+    // An ABSENT key is not an empty one. Auto stamping hands back a project
+    // built from the Gujarati alone — it has no "english" at all — and
+    // treating that as "" threw away a translation the aligner never saw and
+    // could not give back. A file saved here always carries the key, even
+    // empty, so clearing still clears.
+    if ('english' in d) {
+      $('lyricsEn').value = d.english || '';
+      $('enDetails').open = !!d.english;
+    } else if ($('lyricsEn').value.trim()) {
+      $('enDetails').open = true;
+    }
     $('offset').value = Math.round((d.offset || 0) * 1000);
     // word by word is the default; only an explicit saved mode overrides it
     $('stampMode').value =

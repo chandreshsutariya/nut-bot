@@ -43,6 +43,9 @@ const SWAPS = [
 
   ['// "/" (or "|") splits the line there — the AI stamps every word, so each new\n  // line starts at its first word\'s own stamp.',
    '// "/" (or "|") splits the line there — every word carries its own stamp,\n  // so each new line starts at its first word\'s.'],
+
+  ['// An ABSENT key is not an empty one. Auto stamping hands back a project\n    // built from the Gujarati alone — it has no "english" at all — and\n    // treating that as "" threw away a translation the aligner never saw and\n    // could not give back. A file saved here always carries the key, even\n    // empty, so clearing still clears.',
+   '// An ABSENT key is not an empty one. A project built from the Gujarati\n    // alone carries no "english" at all, and treating that as "" threw away a\n    // translation whoever wrote that file never saw and could not give back.\n    // A file saved here always carries the key, even empty, so clearing\n    // still clears.'],
 ];
 
 function build(src) {

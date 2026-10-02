@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (8eaa4b3) by tools/make-share.js — do not edit
+  Generated from stamper.html (747df4d) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -5121,8 +5121,17 @@
   function loadProject(d, fromAutosave) {
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
     $('lyrics').value = d.lyrics || '';
-    $('lyricsEn').value = d.english || '';
-    $('enDetails').open = !!d.english;
+    // An ABSENT key is not an empty one. A project built from the Gujarati
+    // alone carries no "english" at all, and treating that as "" threw away a
+    // translation whoever wrote that file never saw and could not give back.
+    // A file saved here always carries the key, even empty, so clearing
+    // still clears.
+    if ('english' in d) {
+      $('lyricsEn').value = d.english || '';
+      $('enDetails').open = !!d.english;
+    } else if ($('lyricsEn').value.trim()) {
+      $('enDetails').open = true;
+    }
     $('offset').value = Math.round((d.offset || 0) * 1000);
     // word by word is the default; only an explicit saved mode overrides it
     $('stampMode').value =

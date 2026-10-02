@@ -56,6 +56,32 @@ async function paste(page,proj){
   await sleep(600);
   ck('an SRT over existing stamps asks too', !!asked);
   ck('cancelling leaves the stamps alone', (await words(page)).join(',')==='zzz,yyy');
+  // Auto stamping hands back a project built from the Gujarati alone, with no
+  // "english" key in it at all. That used to wipe the translation — work the
+  // aligner never saw and cannot give back.
+  console.log('\na project that carries no English at all');
+  answer=true;
+  await paste(page,{...A, english:'one two\nthree four'});
+  await sleep(400);
+  const typed=()=>page.evaluate(()=>document.getElementById('lyricsEn').value);
+  ck('the English loads with the project', (await typed())==='one two\nthree four');
+  // the shape align_lyrics.py returns: lyrics + words + ends, no english
+  await paste(page,{app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',mode:'line',offset:0,
+    ends:{'0':1.1},words:[{t:'aaa',l:0,s:0.4},{t:'bbb',l:0,s:0.7},
+                          {t:'ccc',l:1,s:1.3},{t:'ddd',l:1,s:1.6}]});
+  await sleep(400);
+  ck('an auto-stamped project keeps the English already typed',
+     (await typed())==='one two\nthree four');
+  ck('and it really did restamp (0.4s, not 0.3s)',
+     await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('word-stamper-autosave')||'{}');
+       return d.words[0].s===0.4;}));
+  ck('the English box is still open, so the text is visible',
+     await page.evaluate(()=>document.getElementById('enDetails').open));
+  // but a project that says english:'' still clears it — that is a real value
+  await paste(page,{...A, english:''});
+  await sleep(400);
+  ck('a project saved with an empty English box still clears it', (await typed())==='');
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(()=>{}),sleep(5000)]);
