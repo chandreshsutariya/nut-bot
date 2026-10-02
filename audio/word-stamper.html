@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (747df4d) by tools/make-share.js — do not edit
+  Generated from stamper.html (e35b2af) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -555,10 +555,20 @@
     line-height: var(--lh-body); margin-top: var(--s1);
   }
   .line-en.active { color: var(--text); }
+  .enw { position: relative; }
   .enw.active {
     color: var(--on-accent); background: var(--accent);
     border-radius: 5px; padding: 1px 5px; font-weight: 700;
   }
+  /* a stamp someone placed, rather than one derived from the Gujarati above */
+  .enw.pinned { box-shadow: inset 0 -2px 0 var(--blue); }
+  .enw .time {
+    position: absolute; bottom: -13px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; color: var(--dim); white-space: nowrap;
+    opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  .enw:hover .time, body.show-times .enw .time { opacity: 1; }
+  body.show-times .line-en { margin-bottom: 13px; }
   #previewClose {
     position: absolute; top: 20px; right: 20px;
     background: #57272b; border-color: #f87171; color: #ffe2e2;
@@ -1537,6 +1547,13 @@
   // ---------- state ----------
   // words: flat array of {text, line, start} ; start === null when unstamped
   let words = [];
+  // The English track. Its words are their own tokens with their own stamps,
+  // not a second label on each Gujarati word: one Gujarati word is often two
+  // English ones — તેમાંથી is "tema thi" — and pairing by position captions
+  // the wrong word from the first mismatch to the end of the line, with no way
+  // to correct a single one. `auto` means the stamp is derived from the
+  // Gujarati underneath and follows it; false means someone placed it.
+  let enWords = [];            // { text, line, start, auto }
   let lineCount = 0;
   let cursor = 0;              // index of next word to stamp
   let activeIdx = -1;          // currently highlighted word during playback
@@ -1817,24 +1834,133 @@
     updateEnLines();
   }
 
-  // dim 🌐 line under each Gujarati line; each English word is its own span so
-  // it can highlight in sync with its Gujarati word (word k ↔ word k)
+  // ---------- the English track ----------
+
+  // the enWords of one line, in order
+  function enLineWords(ln) {
+    const out = [];
+    for (const e of enWords) if (e.line === ln) out.push(e);
+    return out;
+  }
+
+  // The Gujarati starts of a line, with gaps filled from the nearest stamped
+  // word before them: in line mode only the first word carries a time, and an
+  // English word must still land somewhere sensible.
+  function guLineStarts(ln) {
+    const raw = [];
+    for (const w of words) if (w.line === ln) raw.push(w.start);
+    let last = null;
+    const out = raw.map(s => (s !== null ? (last = s) : last));
+    // nothing before the first stamp either — carry the first one backwards
+    const first = out.find(s => s !== null);
+    return first == null ? out : out.map(s => (s === null ? first : s));
+  }
+
+  // Where an automatic English stamp goes. Counts equal: exactly its Gujarati
+  // word's time, which is what this has always done. Counts differ: spread
+  // across the same span in proportion, so "tema thi" under તેમાંથી starts at
+  // the Gujarati word and part-way to the next one.
+  function enAutoStart(gu, lineEnd, k, n) {
+    const m = gu.length;
+    if (!m || gu[0] === null) return null;
+    if (n === m) return gu[k];
+    const pos = k * m / n;
+    const i = Math.min(m - 1, Math.floor(pos)), f = pos - i;
+    const a = gu[i];
+    if (a === null) return null;
+    let b = (i + 1 < m) ? gu[i + 1] : lineEnd;
+    if (b == null || b <= a) return a;
+    return +(a + (b - a) * f).toFixed(3);
+  }
+
+  // Recompute every automatic English stamp. Called wherever the Gujarati
+  // timings move, so the English keeps following them for free; words someone
+  // placed by hand are left exactly where they were put.
+  function refreshEnAuto() {
+    if (!enWords.length) return;
+    const seen = new Set(enWords.map(e => e.line));
+    for (const ln of seen) {
+      const list = enLineWords(ln);
+      const gu = guLineStarts(ln);
+      const end = lineEndTime(ln);
+      list.forEach((e, k) => {
+        if (e.auto) e.start = enAutoStart(gu, end, k, list.length);
+      });
+    }
+  }
+
+  // Rebuild the track from the English box. A hand-placed stamp stays with its
+  // word as long as that word is still in the same position — editing line 9
+  // must not disturb the English of line 30.
+  function rebuildEnWords() {
+    const byLine = [];
+    for (const e of enWords) (byLine[e.line] = byLine[e.line] || []).push(e);
+    const out = [];
+    enLines().forEach((text, ln) => {
+      const old = byLine[ln] || [];
+      text.split(/\s+/).filter(Boolean).forEach((t, k) => {
+        const o = old[k];
+        const keep = !!o && o.auto === false && o.text === t;
+        out.push({ text: t, line: ln, start: keep ? o.start : null, auto: !keep });
+      });
+    });
+    enWords = out;
+    refreshEnAuto();
+  }
+
+  // Write the current English times back onto the row. refreshEnAuto moves the
+  // numbers; without this they only changed in memory. Kept apart from
+  // updateEnLines, which rebuilds the whole row — a stamp only moves times.
+  function refreshEnDom() {
+    const rows = document.querySelectorAll('#wordsArea .line-en');
+    if (!rows.length) return;
+    for (const row of rows) {
+      const list = enLineWords(+row.dataset.line);
+      row.querySelectorAll('.enw').forEach((sp, k) => {
+        const e = list[k];
+        if (!e) return;
+        const want = e.start === null ? '' : e.start.toFixed(2) + 's';
+        const tm = sp.querySelector('.time');
+        if (tm && tm.textContent !== want) tm.textContent = want;
+        sp.classList.toggle('pinned', !e.auto);
+      });
+    }
+  }
+
+  // which English word of a line is being sung at t, or -1
+  function enActiveK(ln, t) {
+    const list = enLineWords(ln);
+    let k = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].start !== null && list[i].start <= t) k = i;
+      else if (list[i].start !== null) break;
+    }
+    return k;
+  }
+
+  // dim 🌐 line under each Gujarati line, one span per English word so each
+  // can light on its own stamp
   function updateEnLines() {
-    const en = enLines();
+    rebuildEnWords();
     document.querySelectorAll('.line-en').forEach(el => el.remove());
     document.querySelectorAll('#wordsArea .line').forEach((el, i) => {
-      if (!en[i]) return;
+      const list = enLineWords(i);
+      if (!list.length) return;
       const d = document.createElement('div');
       d.className = 'line-en';
       d.dataset.line = i;
       d.append('🌐 ');
-      en[i].split(/\s+/).filter(Boolean).forEach((p, k) => {
-        const s = document.createElement('span');
-        s.className = 'enw';
-        s.dataset.line = i;
-        s.dataset.k = k;
-        s.textContent = p;
-        d.appendChild(s);
+      list.forEach((e, k) => {
+        const sp = document.createElement('span');
+        sp.className = 'enw' + (e.auto ? '' : ' pinned');
+        sp.dataset.line = i;
+        sp.dataset.k = k;
+        sp.textContent = e.text;
+        const tm = document.createElement('span');
+        tm.className = 'time';
+        tm.textContent = e.start === null ? '' : e.start.toFixed(2) + 's';
+        sp.appendChild(tm);
+        d.appendChild(sp);
         d.append(' ');
       });
       el.appendChild(d);
@@ -1897,6 +2023,8 @@
   }
 
   function updateStats() {
+    refreshEnAuto();                 // English that follows the Gujarati, follows it here
+    refreshEnDom();
     if (tlOpen) tlLayout();          // keep the timeline honest after any edit
     const done = words.filter(w => w.start !== null).length;
     $('statWords').textContent = words.length;
@@ -2534,9 +2662,11 @@
             if (enEl) enEl.classList.add('active');
           } else {
             words[activeIdx].el.classList.add('active');
-            // the English transcription word rides along with its Gujarati word
-            const k = activeIdx - lineFirstIdx(l);
-            const enw = wordsArea.querySelector('.enw[data-line="' + l + '"][data-k="' + k + '"]');
+            // the English word lights on its OWN stamp, which is not always
+            // the Gujarati word above it
+            const k = enActiveK(l, t);
+            const enw = k < 0 ? null
+              : wordsArea.querySelector('.enw[data-line="' + l + '"][data-k="' + k + '"]');
             if (enw) enw.classList.add('active');
           }
           words[activeIdx].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2595,15 +2725,15 @@
       gj.appendChild(sp);
       if (k < lineWords.length - 1) gj.appendChild(document.createTextNode(' '));
     });
-    // the English word at the same position shares its Gujarati word's stamp
-    const enWords = (enLines()[ln] || '').split(/\s+/).filter(Boolean);
-    const activeK = active >= 0 && first >= 0 ? active - first : -1;
-    enWords.forEach((w, k) => {
+    // each English word on its own stamp
+    const enList = enLineWords(ln);
+    const activeK = enActiveK(ln, player.currentTime - offsetVal());
+    enList.forEach((w, k) => {
       const sp = document.createElement('span');
       sp.className = 'pw' + ((lineMode() || k === activeK) ? ' on' : '');
-      sp.textContent = w;
+      sp.textContent = w.text;
       en.appendChild(sp);
-      if (k < enWords.length - 1) en.appendChild(document.createTextNode(' '));
+      if (k < enList.length - 1) en.appendChild(document.createTextNode(' '));
     });
   }
 
@@ -3054,18 +3184,34 @@
     const sw = stampedWords();
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) ? player.duration : Infinity;
-    const en = enLines().map(l => l.split(/\s+/).filter(Boolean));
+    // English on its own: its own words, its own stamps, its own cue
+    // boundaries. It used to borrow the Gujarati word's times, which put the
+    // cue in the wrong place the moment the two counts differed.
+    if (kind === 'en') {
+      const ew = enWords.filter(e => e.start !== null)
+                        .slice().sort((a, b) => a.start - b.start);
+      let out = '', n = 1;
+      for (let k = 0; k < ew.length; k++) {
+        const start = ew[k].start + off;
+        let end = (k + 1 < ew.length) ? ew[k + 1].start + off : Math.min(start + 1.5, dur);
+        if (end <= start) end = start + 0.3;
+        out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + ew[k].text + '\n\n';
+      }
+      return out;
+    }
     let out = '', n = 1;
     for (let k = 0; k < sw.length; k++) {
       const start = sw[k].start + off;
       let end = (k + 1 < sw.length) ? sw[k + 1].start + off : Math.min(start + 1.5, dur);
       if (end <= start) end = start + 0.3;
-      // the English transcription word shares its Gujarati word's stamp
-      const enw = (en[sw[k].line] || [])[sw[k].i - lineFirstIdx(sw[k].line)];
-      let body;
-      if (kind === 'gj') body = sw[k].text;
-      else if (kind === 'en') { if (!enw) continue; body = enw; }
-      else body = sw[k].text + (enw ? '\n' + enw : '');
+      let body = sw[k].text;
+      if (kind !== 'gj') {
+        // the English words sung while this Gujarati word is on screen
+        const under = enWords.filter(e => e.line === sw[k].line && e.start !== null &&
+                                          e.start >= sw[k].start - 1e-6 && e.start < end - off)
+                             .map(e => e.text);
+        if (under.length) body += '\n' + under.join(' ');
+      }
       out += n++ + '\n' + fmtSrt(start) + ' --> ' + fmtSrt(end) + '\n' + body + '\n\n';
     }
     return out;
@@ -3612,7 +3758,7 @@
 
   // draw one lyric line (wrapped) + its English transliteration underneath.
   // activeWord highlights that word; isCurrent lights the whole line in line mode
-  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride) {
+  function drawVidLine(c, ctx, ln, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride, t) {
     const gw = [];
     for (let i = 0; i < words.length; i++)
       if (words[i].line === ln) gw.push({ text: words[i].text, i });
@@ -3653,7 +3799,7 @@
                  : (($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont());
     let enRows = [];
     if ($('vidEnglish').checked) {
-      const toks = (enLines()[ln] || '').split(/\s+/).filter(Boolean).map((t, k) => ({ text: t, k }));
+      const toks = enLineWords(ln).map((e, k) => ({ text: e.text, k }));
       if (toks.length) {
         ctx.font = enFace;
         enRows = vidWrap(ctx, toks, maxW);
@@ -3723,7 +3869,8 @@
         enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
         enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
         top, enRows.length * enRowH);
-      const enActive = (!lineLit && activeWord >= 0 && k0 >= 0) ? activeWord - k0 : -1;
+      // the English word on its own stamp, not the Gujarati one's index
+      const enActive = lineLit ? -1 : enActiveK(ln, t);
       ctx.font = enFace;
       const enSpaceW = ctx.measureText(' ').width;
       for (const row of enRows) {
@@ -3926,7 +4073,7 @@
         if (a <= 0.01) continue;
         const other = !active && (scrollMode || ln !== vidFocus);
         const info = drawVidLine(c, ctx, ln, active ? st.word : -1, a * lyr, d * S,
-          active, sizeMul, other ? $('vidNextColor').value : null);
+          active, sizeMul, other ? $('vidNextColor').value : null, t);
         if (info && (scrollMode ? active : ln === vidFocus)) focusInfo = info;
         if (info && !focusInfo && scrollMode && Math.abs(d) < 0.5) focusInfo = info;
       }
@@ -5114,7 +5261,11 @@
       mode: $('stampMode').value,
       ends: lineEnds,
       video: vidSettings(),
-      words: words.map(w => ({ t: w.text, l: w.line, s: w.start }))
+      words: words.map(w => ({ t: w.text, l: w.line, s: w.start })),
+      // only the English stamps someone placed by hand are worth storing — the
+      // rest are derived from the Gujarati and would go stale the moment it moved
+      enPins: enWords.map((e, i) => (e.auto ? null : { i, l: e.line, t: e.text, s: e.start }))
+                     .filter(Boolean)
     };
   }
 
@@ -5144,6 +5295,14 @@
     applyVidSettings(d.video);
     words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
+    enWords = [];
+    rebuildEnWords();
+    if (Array.isArray(d.enPins)) {
+      for (const pin of d.enPins) {
+        const e = enWords[pin.i];
+        if (e && e.line === pin.l && e.text === pin.t) { e.start = pin.s; e.auto = false; }
+      }
+    }
     cursor = words.findIndex(w => w.start === null);
     if (cursor < 0) cursor = words.length;
     undoStack = [];
