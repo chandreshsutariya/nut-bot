@@ -735,6 +735,8 @@
   .tl-sticky { position: sticky; left: 0; display: block; }
   #tlBlocks { position: relative; height: 74px; }
   #tlBlocks.words { height: 112px; }
+  #tlBlocks.en { height: 106px; }
+  #tlBlocks.words.en { height: 144px; }
   .tl-block {
     position: absolute; top: 6px; height: 62px; box-sizing: border-box;
     background: linear-gradient(180deg, #7d5ce0 0%, #6541c9 100%);
@@ -764,6 +766,29 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(74,222,128,.30);
   }
   .tl-word.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
+  /* the English row: same shape as the word row, in its own colour so the two
+     tracks are never mistaken for one another */
+  .tl-enw {
+    position: absolute; height: 26px; box-sizing: border-box;
+    top: 74px;
+    background: linear-gradient(180deg, #8a7bd8 0%, #6d5cc4 100%);
+    border: 1px solid #5544a6;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+    border-radius: var(--r-sm);
+    color: #fff; font-size: var(--t-micro); line-height: 24px; overflow: hidden;
+    padding: 0 6px; cursor: grab; user-select: none; white-space: nowrap;
+    transition: filter .12s ease;
+  }
+  #tlBlocks.words .tl-enw { top: 108px; }
+  .tl-enw:hover { filter: brightness(1.10); }
+  .tl-enw.sung {
+    background: linear-gradient(180deg, #2aa473 0%, #17754e 100%);
+    border-color: #12613f;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(74,222,128,.30);
+  }
+  /* placed by hand, rather than derived from the Gujarati above it */
+  .tl-enw.pinned { border-color: #ffd166; box-shadow: inset 0 0 0 1px #ffd166; }
+  .tl-enw.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
   .tl-block.sung {
     background: linear-gradient(180deg, #35b47c 0%, #1f8659 100%);
     border-color: #176b47;
@@ -1019,6 +1044,10 @@
              style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
         <input type="checkbox" id="tlAutoWords"> auto
       </label>
+      <label class="hint tl-only" id="tlEnRow" title="Show a row for the English words — drag one to place its stamp by hand"
+             style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
+        <input type="checkbox" id="tlEn" checked> 🌐
+      </label>
       <button id="tlHelpBtn" class="tl-only" title="How the timeline works">?</button>
       <button id="tlClose" title="Hide the timeline tracks">⌄</button>
     </div>
@@ -1034,8 +1063,9 @@
       (its words come along), or drag its edges to change where it starts and ends. The row
       underneath holds one block per word. Dragging a word — or the seam between two words —
       moves only where that word starts; the words either side keep their own timings and just
-      grow or shrink to meet it. A word can't be dragged past its neighbours. Click the
-      ruler to jump. Everything you change here is the same timing the words above and the
+      grow or shrink to meet it. A word can't be dragged past its neighbours. The 🌐 row below
+      that is the English: its words follow the Gujarati until you drag one, which places it by
+      hand for good — double-click it to hand it back. Click the ruler to jump. Everything you change here is the same timing the words above and the
       exported SRT use.</div>
   </div>
   <div id="placeholder">
@@ -1678,6 +1708,7 @@
     try {
       localStorage.setItem(TL_KEY, JSON.stringify({
         words: $('tlWords').checked, auto: $('tlAutoWords').checked,
+        en: $('tlEn').checked,
         open: tlOpen, side: !document.body.classList.contains('side-hidden')
       }));
     } catch (e) {}
@@ -1687,6 +1718,7 @@
       const d = JSON.parse(localStorage.getItem(TL_KEY) || '{}');
       if (d.words != null) $('tlWords').checked = !!d.words;
       if (d.auto != null) $('tlAutoWords').checked = !!d.auto;
+      if (d.en != null) $('tlEn').checked = !!d.en;
       if (d.side === false) document.body.classList.add('side-hidden');
       // the timeline is open unless it was deliberately closed
       tlWantOpen = d.open !== false;
@@ -2142,6 +2174,19 @@
   function undo() {
     const u = undoStack.pop();
     if (!u) { toast('Nothing to undo', true); return; }
+    // an English stamp placed (or handed back) in the timeline
+    if (u.enIdx !== undefined) {
+      const e = enWords[u.enIdx];
+      if (e) {
+        e.start = u.prevStart;
+        e.auto = u.prevAuto;
+        refreshEnAuto();
+        refreshEnDom();
+        if (tlOpen) tlLayout();
+        saveLocal();
+      }
+      return;
+    }
     // end stamp (start+end mode): restore the end, go back to awaiting it
     if (u.endLine !== undefined) {
       if (u.prevEnd == null) delete lineEnds[u.endLine];
@@ -3012,7 +3057,56 @@
         host.appendChild(el);
       });
     }
+    const withEn = tlShowEn();
+    host.classList.toggle('en', withEn);
+    if (withEn) {
+      const el2 = tlEnList();
+      el2.forEach((w, k) => {
+        const el = document.createElement('div');
+        el.className = 'tl-enw' + (w.auto ? '' : ' pinned');
+        el.dataset.en = w.j;
+        el.style.left = (w.start * tlPxPerSec) + 'px';
+        const wide = Math.max(10, (w.end - w.start) * tlPxPerSec);
+        el.style.width = wide + 'px';
+        el.title = w.text + '\n' + w.start.toFixed(2) + 's' +
+          (w.auto ? '\nfollows the Gujarati — drag to place it yourself'
+                  : '\nplaced by hand — double-click to hand it back');
+        el.textContent = w.text;
+        const g = document.createElement('div');
+        g.className = 'tl-grip l';
+        g.dataset.edge = 'l';
+        el.appendChild(g);
+        if (wide >= 26 && tlSeamAfter(el2, k)) {
+          const gr = document.createElement('div');
+          gr.className = 'tl-grip r';
+          gr.dataset.edge = 'r';
+          el.appendChild(gr);
+        }
+        host.appendChild(el);
+      });
+    }
     tlMarkSung();
+  }
+
+  function tlShowEn() {
+    return $('tlEn').checked && enWords.some(e => e.start !== null);
+  }
+
+  // one block per stamped English word, running to whatever comes next
+  function tlEnList() {
+    const out = [];
+    const st = [];
+    enWords.forEach((e, j) => { if (e.start !== null) st.push({ e, j }); });
+    st.sort((a, b) => a.e.start - b.e.start);
+    for (let k = 0; k < st.length; k++) {
+      const { e, j } = st[k];
+      let end = (k + 1 < st.length) ? st[k + 1].e.start : null;
+      const lineEnd = lineEndTime(e.line);
+      if (lineEnd !== null && (end === null || lineEnd < end)) end = lineEnd;
+      if (end === null || end <= e.start) end = e.start + 0.4;
+      out.push({ j, line: e.line, start: e.start, end, text: e.text, auto: e.auto });
+    }
+    return out;
   }
 
   // true when word k's end is exactly the next word's start — a real seam,
@@ -3047,6 +3141,10 @@
       el.classList.toggle('sung', +el.dataset.line === st.line));
     $('tlBlocks').querySelectorAll('.tl-word').forEach(el =>
       el.classList.toggle('sung', +el.dataset.word === st.word));
+    const enK = st.line >= 0 ? enActiveK(st.line, t) : -1;
+    const lit = enK < 0 ? null : enLineWords(st.line)[enK];
+    $('tlBlocks').querySelectorAll('.tl-enw').forEach(el =>
+      el.classList.toggle('sung', !!lit && enWords[+el.dataset.en] === lit));
   }
 
   // keep the page's bottom padding matched to the panel's real height
@@ -3124,6 +3222,35 @@
 
   // ---- dragging: move a line, or trim either end ----
   function tlPointerDown(e) {
+    const enEl = e.target.closest('.tl-enw');
+    if (enEl) {
+      const list = tlEnList();
+      let k = list.findIndex(x => x.j === +enEl.dataset.en);
+      if (k < 0) return;
+      if (e.target.dataset.edge === 'r') {
+        if (!tlSeamAfter(list, k)) return;
+        k++;
+      }
+      const cur = list[k], prev = list[k - 1];
+      const el = $('tlBlocks').querySelector('.tl-enw[data-en="' + cur.j + '"]');
+      if (!el) return;
+      let hi = Infinity;
+      if (k + 1 < list.length) hi = list[k + 1].start - 0.02;
+      const le = lineEndTime(enWords[cur.j].line);
+      if (le != null) hi = Math.min(hi, le - 0.02);
+      const lo = prev ? prev.start + 0.02 : 0;
+      e.preventDefault();
+      tlDrag = {
+        el, en: cur.j, x0: e.clientX, start: cur.start, end: cur.end, moved: false,
+        lo, hi: Math.max(lo, hi), pinRight: isFinite(hi),
+        prevEl: prev && Math.abs(prev.end - cur.start) < 1e-6
+          ? $('tlBlocks').querySelector('.tl-enw[data-en="' + prev.j + '"]') : null,
+        prevStart: prev ? prev.start : 0
+      };
+      el.classList.add('drag');
+      el.setPointerCapture(e.pointerId);
+      return;
+    }
     const wordEl = e.target.closest('.tl-word');
     if (wordEl) {
       const list = tlWordList();
@@ -3180,7 +3307,7 @@
     if (!tlDrag) return;
     const dt = (e.clientX - tlDrag.x0) / tlPxPerSec;
     if (Math.abs(e.clientX - tlDrag.x0) > 2) tlDrag.moved = true;
-    if (tlDrag.word !== undefined) {          // a word's start, i.e. one seam
+    if (tlDrag.word !== undefined || tlDrag.en !== undefined) {   // one seam
       const s = Math.max(tlDrag.lo, Math.min(tlDrag.hi, tlDrag.start + dt));
       tlDrag.el.style.left = (s * tlPxPerSec) + 'px';
       if (tlDrag.pinRight)
@@ -3205,8 +3332,37 @@
     tlDrag = null;
     d.el.classList.remove('drag');
     if (!d.moved || !d.now) { tlLayout(); return; }
+    if (d.en !== undefined) { tlApplyEnEdit(d.en, +d.now.s.toFixed(3)); return; }
     if (d.word !== undefined) { tlApplyWordEdit(d.word, +d.now.s.toFixed(3)); return; }
     tlApplyEdit(d.line, +d.now.s.toFixed(3), +d.now.en.toFixed(3), d.edge);
+  }
+
+  // Placing an English word by hand pins it: it stops following the Gujarati
+  // above it and stays exactly where it was put, through restamps and through
+  // save and reload.
+  function tlApplyEnEdit(j, newStart) {
+    const e = enWords[j];
+    if (!e) return;
+    undoStack.push({ enIdx: j, prevStart: e.start, prevAuto: e.auto });
+    e.start = newStart;
+    e.auto = false;
+    refreshEnDom();
+    saveLocal();
+    tlLayout();
+    toast('“' + e.text + '” → ' + newStart.toFixed(2) + 's — placed by hand');
+  }
+
+  // and the way back: let the Gujarati drive it again
+  function tlFreeEnWord(j) {
+    const e = enWords[j];
+    if (!e || e.auto) return;
+    undoStack.push({ enIdx: j, prevStart: e.start, prevAuto: false });
+    e.auto = true;
+    refreshEnAuto();
+    refreshEnDom();
+    saveLocal();
+    tlLayout();
+    toast('“' + e.text + '” follows the Gujarati again');
   }
 
   // moving a single word touches only that word's stamp
@@ -5149,11 +5305,15 @@
   $('tlBlocks').addEventListener('pointermove', tlPointerMove);
   $('tlBlocks').addEventListener('pointerup', tlPointerUp);
   $('tlBlocks').addEventListener('pointercancel', tlPointerUp);
-  // double-click a block to open the usual line editor
+  // double-click a block to open the usual line editor, or an English word to
+  // hand it back to the Gujarati
   $('tlBlocks').addEventListener('dblclick', e => {
+    const en = e.target.closest('.tl-enw');
+    if (en) { tlFreeEnWord(+en.dataset.en); return; }
     const el = e.target.closest('.tl-block');
     if (el) openEditModal(+el.dataset.line);
   });
+  $('tlEn').addEventListener('change', () => { tlLayout(); saveTlPrefs(); });
   window.addEventListener('resize', () => { if (tlOpen) tlRedraw(); });
   player.addEventListener('loadedmetadata', () => {
     if (tlOpen) tlFit();

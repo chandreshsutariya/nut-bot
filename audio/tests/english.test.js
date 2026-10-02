@@ -143,6 +143,86 @@ const enState = page => page.evaluate(() =>
      /તેમાંથી આવે\n/.test(both) && /tema thi aave/.test(both));
   await page.keyboard.press('Escape'); await sleep(250);
 
+  console.log('\nplacing an English stamp by hand');
+  const open = await page.evaluate(() =>
+    document.getElementById('timelinePanel').classList.contains('show'));
+  if (!open) await page.evaluate(() => document.getElementById('timelineBtn').click());
+  await sleep(900);
+  await page.evaluate(() => document.getElementById('tlFit').click());
+  await sleep(500);
+  const enBlocks = () => page.evaluate(() =>
+    [...document.querySelectorAll('#tlBlocks .tl-enw')].map(e => ({
+      j: +e.dataset.en, text: e.textContent, left: parseFloat(e.style.left),
+      pinned: e.classList.contains('pinned') })));
+  let tb = await enBlocks();
+  ck('the English gets its own row in the timeline (' + tb.length + ' blocks)', tb.length === 5);
+  ck('none is pinned to start with', tb.every(x => !x.pinned));
+  // under the Gujarati row, not on top of it
+  const rows = await page.evaluate(() => {
+    const w = document.querySelector('#tlBlocks .tl-word').getBoundingClientRect();
+    const e = document.querySelector('#tlBlocks .tl-enw').getBoundingClientRect();
+    return e.top >= w.bottom - 2;
+  });
+  ck('the English row sits under the word row', rows);
+
+  await page.evaluate(() => document.getElementById('timelinePanel').scrollIntoView({ block: 'center' }));
+  await sleep(400);
+  const before = (await enBlocks())[1];
+  const box = await page.evaluate(() => {
+    const e = document.querySelectorAll('#tlBlocks .tl-enw')[1].getBoundingClientRect();
+    return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
+  });
+  await page.mouse.move(box.x, box.y); await page.mouse.down();
+  await page.mouse.move(box.x + 25, box.y, { steps: 8 }); await page.mouse.up();
+  await sleep(600);
+  tb = await enBlocks();
+  ck('dragging one moves it (' + before.left + ' -> ' + tb[1].left + 'px)', tb[1].left > before.left + 10);
+  ck('and pins it, so it stops following the Gujarati', tb[1].pinned);
+  const pinnedAt = (await enState(page))[1].time;
+
+  // a pinned word must survive the Gujarati moving under it
+  await page.evaluate(() => { document.getElementById('player').currentTime = 1.1; document.body.focus(); });
+  await sleep(250);
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .word')[0].click());
+  await sleep(250);
+  await page.evaluate(() => document.body.focus());
+  await page.keyboard.press('KeyM'); await sleep(500);
+  en = await enState(page);
+  ck('restamping the Gujarati leaves a pinned English word alone (' + en[1].time + ')',
+     en[1].time === pinnedAt);
+  ck('while the ones still following it move (' + en[0].time + ')', en[0].time === '1.10s');
+
+  await page.evaluate(() => document.getElementById('undoBtn').click()); await sleep(400);
+  console.log('');
+  ck('⌘Z undoes the restamp', (await enState(page))[0].time === '1.50s');
+
+  // double-click hands a pinned word back
+  await page.evaluate(() => {
+    document.querySelectorAll('#tlBlocks .tl-enw')[1]
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  });
+  await sleep(500);
+  tb = await enBlocks();
+  ck('double-clicking hands it back to the Gujarati', !tb[1].pinned);
+
+  console.log('\nit survives a save and reload');
+  await page.evaluate(() => {
+    const e = document.querySelectorAll('#tlBlocks .tl-enw')[2].getBoundingClientRect();
+  });
+  const box2 = await page.evaluate(() => {
+    const e = document.querySelectorAll('#tlBlocks .tl-enw')[2].getBoundingClientRect();
+    return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
+  });
+  await page.mouse.move(box2.x, box2.y); await page.mouse.down();
+  await page.mouse.move(box2.x + 20, box2.y, { steps: 6 }); await page.mouse.up();
+  await sleep(600);
+  const want = (await enState(page))[2];
+  ck('a second word is pinned (' + want.time + ')', want.pinned);
+  await page.reload(); await sleep(1400);
+  const after = (await enState(page))[2];
+  ck('the pin and its time come back after a reload (' + after.time + ')',
+     after.pinned && after.time === want.time);
+
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(() => {}), sleep(5000)]);
