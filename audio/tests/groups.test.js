@@ -151,6 +151,38 @@ const saved = page => page.evaluate(() =>
   ck('and taking the middle join out splits it back into two pairs',
      (await shape()).joins === '0,2');
 
+  console.log('\neach group has its own colour');
+  // back to two pairs, then a third so three colours are in play
+  await page.evaluate(() => {
+    const bs = document.querySelectorAll('#wordsArea .joinline');
+    if (!bs[0].classList.contains('on')) bs[0].click();
+    if (!bs[2].classList.contains('on')) bs[2].click();
+  });
+  await sleep(500);
+  const tint = await page.evaluate(() => [...document.querySelectorAll('#wordsArea .line')].map(e => ({
+    cls: (e.className.match(/\bg\d\b/) || ['-'])[0],
+    bg: getComputedStyle(e).backgroundColor,
+    edge: getComputedStyle(e).borderLeftColor })));
+  ck('both lines of a group share one colour (' + tint[0].cls + ')',
+     tint[0].cls === 'g0' && tint[1].cls === 'g0' && tint[0].bg === tint[1].bg);
+  ck('the next group gets a different one (' + tint[2].cls + ')',
+     tint[2].cls === 'g1' && tint[2].bg !== tint[0].bg && tint[2].edge !== tint[0].edge);
+  ck('the bracket matches its group', tint[0].edge === tint[1].edge);
+  // stable, not random: the same grouping must give the same colours
+  await page.reload(); await sleep(1300);
+  const again = await page.evaluate(() => [...document.querySelectorAll('#wordsArea .line')]
+    .map(e => (e.className.match(/\bg\d\b/) || ['-'])[0] + getComputedStyle(e).backgroundColor));
+  ck('and a group keeps its colour across a reload, rather than rerolling',
+     again.join('|') === tint.map(t => t.cls + t.bg).join('|'));
+
+  // hovering ⛓ says which two lines it affects
+  await page.hover('#wordsArea .line .joinline');
+  await sleep(300);
+  const prev = await page.evaluate(() => [...document.querySelectorAll('#wordsArea .line')]
+    .map(e => e.classList.contains('join-preview')));
+  ck('hovering ⛓ outlines the two lines it joins (' + JSON.stringify(prev) + ')',
+     prev[0] && prev[1] && !prev[2]);
+
   console.log('\nit is stored, and comes back');
   let d = await saved(page);
   ck('the joins are in the project (' + JSON.stringify(d.joins) + ')',

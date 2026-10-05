@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (9e780a9) by tools/make-share.js — do not edit
+  Generated from stamper.html (b82e847) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -44,6 +44,15 @@
     --word-idle: #6d7897;      /* not yet stamped — present but receding */
     --line-hover: rgba(255,255,255,.025);
     --line-current: rgba(96,165,250,.07);
+    /* Group colours. Deliberately NOT green — green means "stamped" all over
+       this app, and a group that looks stamped would be a lie. Kept faint:
+       the lyrics are read off this surface. */
+    --g0: rgba(129,140,248,.14); --g0e: #818cf8;
+    --g1: rgba(167,139,250,.14); --g1e: #a78bfa;
+    --g2: rgba(34,211,238,.13);  --g2e: #22d3ee;
+    --g3: rgba(251,146,60,.13);  --g3e: #fb923c;
+    --g4: rgba(244,114,182,.13); --g4e: #f472b6;
+    --g5: rgba(56,189,248,.13);  --g5e: #38bdf8;
     --line-current-edge: rgba(96,165,250,.20);
     --cursor-line: rgba(96, 165, 250, .08);
     --dash: #3d4d73;
@@ -128,6 +137,12 @@
     --word-idle: #7d879e;
     --line-hover: rgba(19,25,35,.028);
     --line-current: rgba(29,78,216,.055);
+    --g0: #eef2ff; --g0e: #6366f1;
+    --g1: #f5f3ff; --g1e: #8b5cf6;
+    --g2: #ecfeff; --g2e: #0891b2;
+    --g3: #fff7ed; --g3e: #ea580c;
+    --g4: #fdf2f8; --g4e: #db2777;
+    --g5: #f0f9ff; --g5e: #0284c7;
     --line-current-edge: rgba(29,78,216,.18);
     --cursor-line: rgba(29, 78, 216, .07);
     --dash: #9aabc6;
@@ -570,9 +585,18 @@
      on looks like one long group, which is the question it is there to
      answer — so a group ends with a clear gap before the next one starts. */
   .line.grouped {
-    border-left: 3px solid var(--blue); border-radius: 0 var(--r-md) var(--r-md) 0;
+    background: var(--group-tint);
+    border-left: 3px solid var(--group-edge); border-radius: 0 var(--r-md) var(--r-md) 0;
     margin-left: -3px; padding-left: calc(var(--s4) - 3px);
   }
+  .line.g0 { --group-tint: var(--g0); --group-edge: var(--g0e); }
+  .line.g1 { --group-tint: var(--g1); --group-edge: var(--g1e); }
+  .line.g2 { --group-tint: var(--g2); --group-edge: var(--g2e); }
+  .line.g3 { --group-tint: var(--g3); --group-edge: var(--g3e); }
+  .line.g4 { --group-tint: var(--g4); --group-edge: var(--g4e); }
+  .line.g5 { --group-tint: var(--g5); --group-edge: var(--g5e); }
+  /* the line being worked on still wins — that is the more urgent fact */
+  .line.grouped.cursor-line { background: var(--line-current); }
   .line.grouped:not(.group-top) { border-top-left-radius: 0; margin-top: calc(var(--s2) * -1); }
   .line.grouped:not(.group-end) { border-bottom-left-radius: 0; }
   .line.group-end { margin-bottom: var(--s6); }
@@ -581,14 +605,17 @@
   .line.group-top::before {
     content: attr(data-group); position: absolute;
     left: 0; top: calc(var(--s3) * -1 + 2px); transform: translateX(-9px);
-    background: var(--blue); color: #fff;
+    background: var(--group-edge); color: #fff;
     font-size: var(--t-micro); font-weight: 650; line-height: 1;
     padding: 3px 7px; border-radius: var(--r-pill); white-space: nowrap;
     font-family: var(--font-ui);
   }
   /* a joined line keeps its chain showing — the other controls stay on hover,
      but this one is state, not an action */
-  .line-head .joinline.on { color: var(--blue); border-color: var(--blue); opacity: 1; }
+  .line-head .joinline.on { color: var(--group-edge, var(--blue)); border-color: var(--group-edge, var(--blue)); opacity: 1; }
+  /* hovering ⛓ outlines the two lines it would join, so which pair it affects
+     is never a guess — that off-by-one is the whole difficulty of the control */
+  .line.join-preview { outline: 2px dashed var(--blue); outline-offset: 2px; }
   .enw {
     position: relative; border-radius: var(--r-sm);
     padding: 1px 5px; margin: 0 -5px;
@@ -1575,6 +1602,15 @@
         so a project you share does not force your theme on anyone else. Light is the default;
         pick <b>match my system</b> if you would rather it follow your computer. The exported video is
         unaffected either way — it always looks exactly as you designed it.</p>
+      <p style="margin-top:10px;"><b>⛓ Lines read together</b></p>
+      <p>A couplet is sung as one thing, so it has to arrive on screen as one. The <b>⛓</b> beside a
+        line joins it to the <b>line below it</b>. To make lines 1 and 2 one group and lines 3 and 4
+        another, press ⛓ on <b>line 1</b> and on <b>line 3</b> — not on line 2, which would join the
+        two groups into one run of four. Hovering ⛓ outlines the two lines it would affect.</p>
+      <p>Press it on consecutive lines for a bigger group: ⛓ on lines 1 and 2 makes one group of
+        three. Each group gets its own background colour and a badge saying how many lines it holds,
+        and the colour stays with it. Grouped lines scroll, highlight and arrive together in the
+        full preview and the exported video.</p>
       <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
       <p>The <b>player is always along the bottom</b> of the window — play, skip, speed and the
         scrubber — so the song is never more than one click away. The <b>Timeline</b> button, or the
@@ -1946,7 +1982,12 @@
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
         head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
         head.querySelector('.delline').addEventListener('click', () => deleteLineStamps(ln));
-        head.querySelector('.joinline').addEventListener('click', () => toggleJoin(ln));
+        const jb = head.querySelector('.joinline');
+        jb.addEventListener('click', () => toggleJoin(ln));
+        jb.addEventListener('mouseenter', () => previewJoin(ln, true));
+        jb.addEventListener('mouseleave', () => previewJoin(ln, false));
+        jb.addEventListener('focus', () => previewJoin(ln, true));
+        jb.addEventListener('blur', () => previewJoin(ln, false));
         lineEl.appendChild(head);
         wordsArea.appendChild(lineEl);
       }
@@ -2220,6 +2261,15 @@
     for (let l = 0; l < lineCount; l++) updateLineUI(l);
   }
 
+  const GROUP_COLOURS = 6;
+
+  // hovering ⛓ outlines both lines it would join — the off-by-one ("do I press
+  // it on the first line or the second?") is the whole difficulty of it
+  function previewJoin(ln, on) {
+    const ls = wordsArea.querySelectorAll('.line');
+    [ls[ln], ls[ln + 1]].forEach(el => el && el.classList.toggle('join-preview', on));
+  }
+
   // join this line to the next, or let them go
   function toggleJoin(ln) {
     if (ln >= lineCount - 1) { toast('The last line has nothing to join to', true); return; }
@@ -2243,8 +2293,9 @@
       b.textContent = on ? '⛓' : '⛓';
       b.classList.toggle('on', on);
       b.style.display = last ? 'none' : '';
-      b.title = on ? 'Shown with line ' + (ln + 2) + ' — click to separate them'
-                   : 'Show this line together with line ' + (ln + 2);
+      b.title = on ? 'Line ' + (ln + 1) + ' and line ' + (ln + 2) +
+                     ' are shown together — click to separate them'
+                   : 'Show line ' + (ln + 1) + ' together with line ' + (ln + 2);
     });
     wordsArea.querySelectorAll('#wordsArea .line').forEach((el, i) => {
       const u = unitOf[i];
@@ -2255,6 +2306,11 @@
       el.classList.toggle('group-end', size > 1 && info.units[u][size - 1] === i);
       if (top) el.dataset.group = size + ' lines together';
       else el.removeAttribute('data-group');
+      // Colour by the group's own number rather than at random: a group keeps
+      // its colour for the whole session, and two groups running back to back
+      // can never come out the same shade.
+      for (let c = 0; c < GROUP_COLOURS; c++) el.classList.remove('g' + c);
+      if (size > 1) el.classList.add('g' + (u % GROUP_COLOURS));
     });
   }
 
