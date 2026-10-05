@@ -13,6 +13,12 @@ falls back, an export that reports a frame rate it did not achieve.
 Point it at a different browser with `CHROME=/path/to/chrome node video-export.test.js`.
 Exit code is non-zero if anything fails, so it drops straight into CI.
 
+A suite cannot pass by staying quiet: `run-all.js` reads each one's
+`N passed, M failed` line, and a suite that does not print one is reported as
+not ok rather than counted as zero checks. The suites set `process.exitCode`
+instead of calling `process.exit()`, because `console.log` to a pipe is
+asynchronous and exiting outright can drop that very line.
+
 ## The suites
 
 | suite | what it protects |

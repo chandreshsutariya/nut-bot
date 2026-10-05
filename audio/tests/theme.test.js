@@ -266,5 +266,7 @@ const ensureTimeline = async page => {
   await Promise.race([browser.close().catch(() => {}), sleep(5000)]);
   try { const p = browser.process(); if (p) p.kill('SIGKILL'); } catch (e) {}
   fs.rmSync(TMP, { recursive: true, force: true });
-  process.exit(fail ? 1 : 0);
+  // exitCode, not exit(): console.log to a pipe is async, and exiting
+  // outright can drop the summary line run-all.js reads
+  process.exitCode = fail ? 1 : 0;
 })();

@@ -159,5 +159,7 @@ const RESULT = { project: { app: 'word-stamper', v: 1, lyrics: L.join('\n'), mod
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(() => {}), sleep(5000)]);
   try { const pr = b.process(); if (pr) pr.kill('SIGKILL'); } catch (e) {}
-  process.exit(fail ? 1 : 0);
+  // exitCode, not exit(): console.log to a pipe is async, and exiting
+  // outright can drop the summary line run-all.js reads
+  process.exitCode = fail ? 1 : 0;
 })();

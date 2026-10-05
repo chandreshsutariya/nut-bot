@@ -78,5 +78,7 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',
   await Promise.race([b.close().catch(()=>{}),sleep(5000)]);
   try{const pr=b.process(); if(pr)pr.kill('SIGKILL');}catch(e){}
   fs.rmSync(TMP,{recursive:true,force:true});
-  process.exit(fail?1:0);
+  // exitCode, not exit(): console.log to a pipe is async, and exiting
+  // outright can drop the summary line run-all.js reads
+  process.exitCode=fail?1:0;
 })();

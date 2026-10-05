@@ -25,6 +25,10 @@ for (const s of suites) {
     failed++;
   }
   const m = out.match(/(\d+) passed, (\d+) failed/);
+  // No summary line is a FAILURE, not an empty pass. A suite whose output was
+  // cut short used to be counted as zero checks and still shown with a tick,
+  // which quietly took its checks out of the total.
+  if (!m) { ok = false; failed++; out += '\nError: suite printed no summary line'; }
   rows.push({ suite: s.replace('.test.js', ''), ok,
               pass: m ? +m[1] : 0, fail: m ? +m[2] : 0,
               secs: ((Date.now() - t0) / 1000).toFixed(1) });
@@ -41,5 +45,9 @@ for (const r of rows) {
   console.log(`  ${r.ok && !r.fail ? '✔' : '✘'} ${r.suite.padEnd(16)} ${String(r.pass).padStart(3)} passed` +
               (r.fail ? `, ${r.fail} failed` : '') + `   ${r.secs}s`);
 }
-console.log(`\n  ${rows.length} suites, ${p} checks, ${f} failed\n`);
-process.exit(failed || f ? 1 : 0);
+// A suite that fell over counts in the headline even when it reported no
+// individual failures — otherwise the line reads "0 failed" under a ✘.
+const bad = rows.filter(r => !r.ok || r.fail).length;
+console.log(`\n  ${rows.length} suites, ${p} checks, ${f} failed` +
+            (bad ? `, ${bad} suite(s) not ok` : '') + '\n');
+process.exitCode = (failed || f || bad) ? 1 : 0;
