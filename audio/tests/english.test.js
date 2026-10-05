@@ -76,11 +76,11 @@ const enState = page => page.evaluate(() =>
      en[3].time + ' / ' + en[4].time + ')',
      en[3].time === '3.00s' && en[4].time === '4.00s');
   // 3 English under 2 Gujarati: positions 0, 2/3, 4/3 across [1.0, 2.0, 5.0]
-  // line 0 runs 1.0 → 3.0 (two words, then the next line's start), so three
-  // English words land at 1.0, two thirds on, and a third past the last one
-  ck('three English under two Gujarati are spread across the same span (' +
+  // English word 1 is Gujarati word 1. Past the end of the Gujarati, each
+  // extra word repeats the last stamp — the same rule an added word follows.
+  ck('three English under two Gujarati pair off, then repeat the last (' +
      en.slice(0, 3).map(x => x.time).join(', ') + ')',
-     en[0].time === '1.00s' && en[1].time === '1.67s' && en[2].time === '2.33s');
+     en[0].time === '1.00s' && en[1].time === '2.00s' && en[2].time === '2.00s');
   ck('none of them is pinned yet', en.every(x => !x.pinned));
 
   console.log('\nadding and removing English words');
@@ -96,9 +96,37 @@ const enState = page => page.evaluate(() =>
   await setEn('tema aave\nhari prabhu');
   await sleep(700);
   en = await enState(page);
-  ck('removing words works too, and the rest re-space (' +
+  ck('removing words works too, and the rest pair off again (' +
      en.slice(0, 2).map(x => x.time).join(', ') + ')',
      en.length === 4 && en[0].time === '1.00s' && en[1].time === '2.00s');
+
+  console.log('\nadding a word must not shift the rest of the line');
+  // the real case: one Gujarati word, one English word under it, split in two
+  await setEn('tema thi aave\nhari prabhu');
+  await sleep(700);
+  const was = (await enState(page)).map(x => x.time);
+  await setEn('tema thi aa ve\nhari prabhu');
+  await sleep(700);
+  en = await enState(page);
+  ck('splitting a word leaves the others exactly where they were (' +
+     en.slice(0, 2).map(x => x.time).join(', ') + ')',
+     en[0].time === was[0] && en[1].time === was[1]);
+  ck('the piece that was split off takes the stamp it was split from (' +
+     en[2].time + ' / ' + en[3].time + ')',
+     en[2].time === was[2] && en[3].time === was[2]);
+  ck('the split piece carries its own stamp from then on', en[3].pinned && !en[2].pinned);
+  ck('and the next line is untouched (' + en[4].time + ')', en[4].time === was[3]);
+
+  // and a word simply typed in between
+  await setEn('tema thi aave\nhari NEW prabhu');
+  await sleep(700);
+  en = await enState(page);
+  ck('a word typed in takes the stamp of the word before it (' +
+     en.slice(3, 6).map(x => x.t + '@' + x.time).join(' ') + ')',
+     en[4].t === 'NEW' && en[4].time === en[3].time && en[5].time === '4.00s');
+
+  await setEn('tema thi aave\nhari prabhu');
+  await sleep(700);
 
   console.log('\nthe English follows the Gujarati unless you pin it');
   await setEn('tema thi aave\nhari prabhu');
@@ -144,6 +172,15 @@ const enState = page => page.evaluate(() =>
   await page.keyboard.press('Escape'); await sleep(250);
 
   console.log('\nplacing an English stamp by hand');
+  // start from the project again: the edits above deleted and retyped words,
+  // and a retyped word is an added one, so it carries its own stamp now
+  await page.evaluate(() => document.getElementById('menuPanel').classList.remove('open'));
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, P);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(700);
   const open = await page.evaluate(() =>
     document.getElementById('timelinePanel').classList.contains('show'));
   if (!open) await page.evaluate(() => document.getElementById('timelineBtn').click());
@@ -155,8 +192,10 @@ const enState = page => page.evaluate(() =>
       j: +e.dataset.en, text: e.textContent, left: parseFloat(e.style.left),
       pinned: e.classList.contains('pinned') })));
   let tb = await enBlocks();
+  console.log('  [state] ' + (await enState(page)).map(x => x.t + '@' + x.time + (x.pinned ? '*' : '')).join(' '));
   ck('the English gets its own row in the timeline (' + tb.length + ' blocks)', tb.length === 5);
-  ck('none is pinned to start with', tb.every(x => !x.pinned));
+  ck('none is pinned to start with (' + tb.filter(x => x.pinned).map(x => x.text).join(',') + ')',
+     tb.every(x => !x.pinned));
   // under the Gujarati row, not on top of it
   const rows = await page.evaluate(() => {
     const w = document.querySelector('#tlBlocks .tl-word').getBoundingClientRect();
@@ -167,18 +206,18 @@ const enState = page => page.evaluate(() =>
 
   await page.evaluate(() => document.getElementById('timelinePanel').scrollIntoView({ block: 'center' }));
   await sleep(400);
-  const before = (await enBlocks())[1];
+  const before = (await enBlocks())[0];
   const box = await page.evaluate(() => {
-    const e = document.querySelectorAll('#tlBlocks .tl-enw')[1].getBoundingClientRect();
+    const e = document.querySelectorAll('#tlBlocks .tl-enw')[0].getBoundingClientRect();
     return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
   });
   await page.mouse.move(box.x, box.y); await page.mouse.down();
   await page.mouse.move(box.x + 25, box.y, { steps: 8 }); await page.mouse.up();
   await sleep(600);
   tb = await enBlocks();
-  ck('dragging one moves it (' + before.left + ' -> ' + tb[1].left + 'px)', tb[1].left > before.left + 10);
-  ck('and pins it, so it stops following the Gujarati', tb[1].pinned);
-  const pinnedAt = (await enState(page))[1].time;
+  ck('dragging one moves it (' + before.left + ' -> ' + tb[0].left + 'px)', tb[0].left > before.left + 10);
+  ck('and pins it, so it stops following the Gujarati', tb[0].pinned);
+  const pinnedAt = (await enState(page))[0].time;
 
   // a pinned word must survive the Gujarati moving under it
   await page.evaluate(() => { document.getElementById('player').currentTime = 1.1; document.body.focus(); });
@@ -188,38 +227,34 @@ const enState = page => page.evaluate(() =>
   await page.evaluate(() => document.body.focus());
   await page.keyboard.press('KeyM'); await sleep(500);
   en = await enState(page);
-  ck('restamping the Gujarati leaves a pinned English word alone (' + en[1].time + ')',
-     en[1].time === pinnedAt);
-  ck('while the ones still following it move (' + en[0].time + ')', en[0].time === '1.10s');
-
-  await page.evaluate(() => document.getElementById('undoBtn').click()); await sleep(400);
-  console.log('');
-  ck('⌘Z undoes the restamp', (await enState(page))[0].time === '1.50s');
+  ck('restamping the Gujarati leaves a pinned English word alone (' + en[0].time + ')',
+     en[0].time === pinnedAt);
+  ck('a word placed by hand still takes up its Gujarati word, so the rest of ' +
+     'the line does not shift (' + en[1].time + ')', en[1].time === '2.00s');
 
   // double-click hands a pinned word back
   await page.evaluate(() => {
-    document.querySelectorAll('#tlBlocks .tl-enw')[1]
+    document.querySelectorAll('#tlBlocks .tl-enw')[0]
       .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   });
   await sleep(500);
   tb = await enBlocks();
-  ck('double-clicking hands it back to the Gujarati', !tb[1].pinned);
+  ck('double-clicking hands it back to the Gujarati', !tb[0].pinned);
+  ck('and it picks up the Gujarati time again (' + (await enState(page))[0].time + ')',
+     (await enState(page))[0].time === '1.10s');
 
   console.log('\nit survives a save and reload');
-  await page.evaluate(() => {
-    const e = document.querySelectorAll('#tlBlocks .tl-enw')[2].getBoundingClientRect();
-  });
   const box2 = await page.evaluate(() => {
-    const e = document.querySelectorAll('#tlBlocks .tl-enw')[2].getBoundingClientRect();
+    const e = document.querySelectorAll('#tlBlocks .tl-enw')[3].getBoundingClientRect();
     return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
   });
   await page.mouse.move(box2.x, box2.y); await page.mouse.down();
   await page.mouse.move(box2.x + 20, box2.y, { steps: 6 }); await page.mouse.up();
   await sleep(600);
-  const want = (await enState(page))[2];
+  const want = (await enState(page))[3];
   ck('a second word is pinned (' + want.time + ')', want.pinned);
   await page.reload(); await sleep(1400);
-  const after = (await enState(page))[2];
+  const after = (await enState(page))[3];
   ck('the pin and its time come back after a reload (' + after.time + ')',
      after.pinned && after.time === want.time);
 

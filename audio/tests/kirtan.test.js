@@ -75,14 +75,15 @@ const load = async (page, proj) => {
      out.lines[0].words[0].gu === 'તેમાંથી' && out.lines[0].words[0].start === 1);
   ck('a line whose counts match gets a one-to-one tr',
      out.lines[1].words[0].tr === 'hari' && out.lines[1].words[1].tr === 'prabhu');
-  // 3 English under 2 Gujarati: "tema thi" fall in the first word's span
+  // 3 English under 2 Gujarati, paired one for one: tema takes the first
+  // word, thi the second, and aave has no Gujarati word left so it repeats
   ck('where they differ, tr holds what is sung over that word (' +
      JSON.stringify(out.lines[0].words.map(w => w.tr)) + ')',
-     out.lines[0].words[0].tr === 'tema thi' && out.lines[0].words[1].tr === 'aave');
+     out.lines[0].words[0].tr === 'tema' && out.lines[0].words[1].tr === 'thi aave');
   ck('and english[] carries the exact words and times (' +
-     JSON.stringify(out.lines[0].english.map(e => e.t)) + ')',
-     out.lines[0].english.length === 3 && out.lines[0].english[0].t === 'tema' &&
-     out.lines[0].english[1].start > 1 && out.lines[0].english[1].start < 2);
+     JSON.stringify(out.lines[0].english.map(e => e.t + '@' + e.start)) + ')',
+     out.lines[0].english.length === 3 && out.lines[0].english[0].start === 1 &&
+     out.lines[0].english[1].start === 2 && out.lines[0].english[2].start === 2);
   ck('displayGroups records the grouping (' + JSON.stringify(out.displayGroups) + ')',
      JSON.stringify(out.displayGroups) === JSON.stringify([[1, 2], [3]]));
 

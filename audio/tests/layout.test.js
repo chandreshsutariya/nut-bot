@@ -108,7 +108,7 @@ const railHits = page => page.evaluate(ids => {
   await sleep(250);
   const reset = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--word-size').trim());
-  ck('double-clicking the rail resets it (' + reset + ')', reset === '30px');
+  ck('double-clicking the rail resets it (' + reset + ')', reset === '24px');
 
   console.log('\nat a phone width');
   await page.setViewport({ width: 414, height: 820, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
