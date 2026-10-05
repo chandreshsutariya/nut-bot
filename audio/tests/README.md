@@ -31,6 +31,8 @@ Exit code is non-zero if anything fails, so it drops straight into CI.
 | `kirtan` | the kirtan-lyrics interchange format, against the real file |
 | `lyrics` | the two columns of the full-screen editor stay level |
 | `settings` | every control in the page survives being shared |
+| `edit` | editing words on the page, and the boxes agreeing with it |
+| `autostamp` | the state of a server job is visible while it runs |
 
 `shot.js` is not a test — it screenshots the app in both themes for design
 work. `PAGE=word-stamper.html node shot.js mytag /some/dir` shoots the shared

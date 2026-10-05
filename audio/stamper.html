@@ -285,6 +285,53 @@
   }
   /* #auto */
   #autoStampBtn[disabled] { opacity: .55; cursor: progress; }
+  /* Auto stamping takes minutes, and the only sign it was running at all was
+     a disabled button in the corner of the eye. The state now sits next to
+     the button that started it, says which stage it is in, and counts, so a
+     long stage is visibly a long stage rather than a hang. */
+  #autoLive {
+    display: flex; align-items: center; gap: var(--s2);
+    padding: 5px 10px; border-radius: var(--r-sm);
+    background: var(--panel2); border: 1px solid var(--border);
+    font-size: var(--t-small); color: var(--text-2);
+    white-space: nowrap; max-width: 320px; min-width: 0;
+  }
+  #autoLive[hidden] { display: none; }
+  #autoLiveText {
+    font-weight: 500; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  #autoLiveTime {
+    font-style: normal; font-variant-numeric: tabular-nums;
+    color: var(--dim); font-size: var(--t-micro);
+  }
+  #autoLive .spin {
+    width: 12px; height: 12px; flex: none; border-radius: 50%;
+    border: 2px solid var(--border-strong); border-top-color: var(--accent);
+    animation: autoSpin .8s linear infinite;
+  }
+  @keyframes autoSpin { to { transform: rotate(360deg); } }
+  /* finished: the spinner stops being a spinner */
+  #autoLive.done { border-color: var(--accent); }
+  #autoLive.done .spin {
+    border: none; animation: none; background: none;
+    width: auto; height: auto; color: var(--accent); font-weight: 700;
+  }
+  #autoLive.done .spin::before { content: '✔'; }
+  #autoLive.warn { border-color: var(--danger); }
+  #autoLive.warn .spin { border: none; animation: none; width: auto; height: auto; }
+  #autoLive.warn .spin::before { content: '⚠'; }
+  @media (max-width: 1460px) { #autoLive { max-width: 190px; } }
+  /* A running job needs the width more than the labels do, and the stamped
+     count is about to be replaced by the job's own anyway. The bar gives way
+     rather than wrapping to a second row under a status that is meant to be
+     glanced at. */
+  body.auto-running #hdrStats { display: none; }
+  body.auto-running #stampBtn .k,
+  body.auto-running #editTextBtn .k,
+  body.auto-running #timelineBtn .k { display: none; }
+  body.auto-running #audioBar { gap: 8px; }
+  body.auto-running #timesBtn .full { display: none; }
+  body.auto-running #timesBtn .short { display: inline; }
   /* #auto-end */
 
   /* Progress belongs where you look while working. As three cards at the
@@ -1061,6 +1108,7 @@
     <!-- #auto -->
     <button id="autoStampBtn" style="display:none;"
             title="Let the server align the lyrics to the audio by itself">🤖 Auto stamp</button>
+    <span id="autoLive" hidden><i class="spin"></i><b id="autoLiveText"></b><em id="autoLiveTime"></em></span>
     <!-- #auto-end -->
     <span id="clock">00:00.000</span>
     <div id="hdrStats" title="Words stamped, out of the words loaded">
@@ -2876,6 +2924,36 @@
   }
 
   /* #auto */
+  // The job runs on the server for minutes at a time. This keeps the state of
+  // it next to the button that started it: which stage, and how long it has
+  // been going — a clock that is still moving is the difference between "slow"
+  // and "stuck".
+  let autoTick = null, autoT0 = 0;
+  function autoLive(text, state) {
+    const box = $('autoLive');
+    box.hidden = !text;
+    document.body.classList.toggle('auto-running', !!text && !state);
+    box.classList.toggle('done', state === 'done');
+    box.classList.toggle('warn', state === 'warn');
+    $('autoLiveText').textContent = text || '';
+    box.title = text || '';
+    if (state) {                       // finished, one way or the other
+      clearInterval(autoTick); autoTick = null;
+      return;
+    }
+    if (text && !autoTick) {
+      autoT0 = Date.now();
+      const show = () => {
+        const sec = Math.round((Date.now() - autoT0) / 1000);
+        $('autoLiveTime').textContent =
+          sec < 60 ? sec + 's' : Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+      };
+      show();
+      autoTick = setInterval(show, 1000);
+    }
+    if (!text) { clearInterval(autoTick); autoTick = null; $('autoLiveTime').textContent = ''; }
+  }
+
   async function autoStamp() {
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     if (!$('lyrics').value.trim()) { toast('Paste lyrics first', true); return; }
@@ -2883,7 +2961,10 @@
         !confirm('Auto stamping replaces the current stamps. Continue?')) return;
     const btn = $('autoStampBtn');
     btn.disabled = true;
-    const status = m => { $('autoStatus').textContent = m; };
+    const label = btn.textContent;
+    btn.textContent = '🤖 Stamping…';
+    // the panel keeps the long version; the bar keeps the live one
+    const status = (m, state) => { $('autoStatus').textContent = m; autoLive(m, state); };
     try {
       status('Uploading audio…');
       const res = await fetch('/api/align', {
@@ -2906,7 +2987,9 @@
           loadProject(s.result.project, true); // audio stays; no IDB prompt
           saveLocal();
           const warn = s.result.warnings || [];
-          status(warn.map(w => '⚠ ' + w).join('  ·  '));
+          $('autoStatus').textContent = warn.map(w => '⚠ ' + w).join('  ·  ');
+          autoLive(warn.length ? warn.length + ' line(s) to check' : 'Stamped every line',
+                   warn.length ? 'warn' : 'done');
           toast(warn.length
             ? 'Auto-stamped — ' + warn.length + ' line(s) need a manual check'
             : 'Auto-stamped every line ✔', warn.length > 0);
@@ -2915,10 +2998,12 @@
         status(s.progress || s.status);
       }
     } catch (err) {
-      status('');
+      $('autoStatus').textContent = 'Failed: ' + err.message;
+      autoLive('Failed — ' + err.message, 'warn');
       toast('Auto stamping failed: ' + err.message, true);
     } finally {
       btn.disabled = false;
+      btn.textContent = label;
     }
   }
   /* #auto-end */
