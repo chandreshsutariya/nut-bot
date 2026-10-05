@@ -279,7 +279,7 @@
   /* the button keeps a name at every width — it just shortens, because an
      icon alone here would be a second ⏱ two buttons along from STAMP */
   #timesBtn .short { display: none; }
-  @media (max-width: 1180px) {
+  @media (max-width: 1320px) {
     #timesBtn .full { display: none; }
     #timesBtn .short { display: inline; }
   }
@@ -367,7 +367,7 @@
     margin-bottom: 28px;
   }
   #audioBar .filelabel {
-    padding: 8px 14px; min-width: 0; max-width: 320px;
+    padding: 8px 14px; min-width: 0; max-width: 220px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   #audioBar audio { flex-basis: 100%; order: 3; }
@@ -398,12 +398,16 @@
   }
   #sizeSlider:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-pill); }
 
-  @media (max-width: 1320px) {
-    #stampBtn .k, #hdrStats .lab, #timelineBtn .k { display: none; }
+  @media (max-width: 1460px) {
+    #stampBtn .k, #hdrStats .lab, #timelineBtn .k, #editTextBtn .k { display: none; }
   }
   @media (max-width: 1140px) { #hdrStats .bar { display: none; } }
-  @media (max-width: 1040px) {
+  @media (max-width: 1180px) {
     #audioBar .filelabel { max-width: 150px; }
+    /* the bar tightens before it is allowed to wrap: a second row costs more
+       than a few pixels of breathing room between the buttons */
+    #audioBar { gap: 8px; }
+    #audioBar button, #audioBar .filelabel { padding-left: 10px; padding-right: 10px; }
     /* last to go, and the only readout you can get back by collapsing the
        settings panel: keeping the bar one row is worth more here */
     #hdrStats { display: none; }
@@ -545,11 +549,17 @@
     line-height: 1.5; max-width: 90%; margin-top: 14px;
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
   }
+  /* The English is a second line of the same lyric, so it is set at the same
+     size as the Gujarati AND laid out the same way — a row of separate words
+     on the same gaps, not a sentence. Colour is what tells the two apart. */
   .line-en {
-    width: 100%; font-family: var(--font-gu); font-size: var(--word-size); color: var(--dim);
+    width: 100%; display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: var(--s2) var(--s5);
+    font-family: var(--font-gu); font-size: var(--word-size); color: var(--dim);
     line-height: var(--lh-gujarati); margin-top: var(--s2);
   }
-  .line-en.active { color: var(--text); }
+  .line-en .globe { font-size: var(--t-body); opacity: .55; }
+  .line-en.active { color: var(--text-2); }
   /* lines read together: one bracket down the side of the group */
   .line.grouped {
     border-left: 3px solid var(--blue); border-radius: 0 var(--r-md) var(--r-md) 0;
@@ -558,11 +568,14 @@
   .line.grouped:not(.group-top) { border-top-left-radius: 0; margin-top: calc(var(--s2) * -1); }
   .line.grouped:not(.group-end) { border-bottom-left-radius: 0; }
   .line-head .joinline.on { color: var(--blue); border-color: var(--blue); }
-  .enw { position: relative; }
-  .enw.active {
-    color: var(--on-accent); background: var(--accent);
-    border-radius: 5px; padding: 1px 5px; font-weight: 700;
+  .enw {
+    position: relative; border-radius: var(--r-sm);
+    padding: 1px 5px; margin: 0 -5px;
+    transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
   }
+  /* colour only, like the Gujarati word: a heavier face is wider, and the row
+     must not reflow while the song is playing */
+  .enw.active { color: var(--on-accent); background: var(--accent); }
   /* a stamp someone placed, rather than one derived from the Gujarati above */
   .enw.pinned { box-shadow: inset 0 -2px 0 var(--blue); }
   .enw .time {
@@ -571,6 +584,31 @@
     opacity: 0; transition: opacity .15s; pointer-events: none;
   }
   .enw:hover .time, body.show-times .enw .time { opacity: 1; }
+
+  /* ---------- editing the words in place ---------- */
+  /* The boxes in the panel and the words here are the same text. Editing a
+     word writes the line back to its box, which is the one path every change
+     already goes through — so a split here and a split typed in the box end
+     up in exactly the same place. */
+  body.editing-text .word .txt, body.editing-text .enw .en-txt {
+    outline: 1px dashed var(--border-strong); outline-offset: 3px;
+    border-radius: 3px; cursor: text;
+  }
+  body.editing-text .word .txt:focus, body.editing-text .enw .en-txt:focus {
+    outline: 2px solid var(--focus); outline-offset: 3px;
+  }
+  body.editing-text .word, body.editing-text .enw { cursor: text; }
+  body.editing-text .line-head button { opacity: 1; }
+  #editTextBtn.on { background: var(--line-current); border-color: var(--accent); }
+  #editHint {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--tl-h, 0px) + 14px); z-index: 40;
+    background: var(--panel); border: 1px solid var(--accent);
+    border-radius: var(--r-pill); padding: 7px 16px;
+    font-size: var(--t-small); color: var(--text-2); box-shadow: var(--e2);
+    display: none; pointer-events: none; white-space: nowrap;
+  }
+  body.editing-text #editHint { display: block; }
   body.show-times .line-en { margin-bottom: 15px; }
   #previewClose {
     position: absolute; top: 20px; right: 20px;
@@ -936,10 +974,11 @@
       <summary class="hint" style="cursor:pointer;">🌐 English lyrics (optional)</summary>
       <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
       <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
-      <div class="hint">One line per Gujarati line. Each English word gets a stamp of its own,
-        spread across the Gujarati line it sits under — so a line can have more English words than
-        Gujarati ones, or fewer. Drag one in the timeline's 🌐 row to place it yourself. Leave a
-        line blank to skip it.</div>
+      <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
+        word 2 takes word 2's, and so on. A word you <b>add</b> takes the time of the word just
+        before it — so splitting one word in two leaves the rest of the line where it was. Edit the
+        words here or on the page with <b>✏ Edit words</b>; drag one in the timeline's 🌐 row to
+        place it yourself. Leave a line blank to skip it.</div>
     </details>
   </section>
 
@@ -1029,6 +1068,8 @@
       <span class="lab">stamped</span>
       <span class="bar"><i id="statBar"></i></span>
     </div>
+    <button id="editTextBtn" aria-pressed="false"
+            title="Edit the words here — type over one, or put a space in it to split it in two (shortcut: W)">✏ <span class="k">Edit words</span></button>
     <button id="timesBtn" aria-pressed="false"
             title="Show every stamped word's time under it (shortcut: T)"><span class="full">⏱ Word times</span><span class="short">⏱ Times</span></button>
     <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 <span class="k">Timeline</span></button>
@@ -1087,6 +1128,8 @@
   </div>
   <div id="wordsArea"></div>
 </div>
+
+<div id="editHint">Type to change a word · <b>space</b> splits it in two · <b>Esc</b> or ✏ to stop</div>
 
 <div id="sizeRail">
   <span class="cap" style="font-size:15px;">A</span>
@@ -1461,6 +1504,7 @@
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
       <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b>⏱ Word times</b> in the top bar)</td></tr>
+      <tr><td><kbd>W</kbd></td><td>Edit the words on the page (<b>✏ Edit words</b>); <kbd>Esc</kbd> stops</td></tr>
       <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
       <tr><td><kbd>⇧↑</kbd> <kbd>⇧↓</kbd></td><td>Move the cursor a line up / down</td></tr>
       <tr><td>Click a word</td><td>Put the cursor there — playback is left alone</td></tr>
@@ -1515,6 +1559,7 @@
       <p style="margin-top:10px;"><b>Stamping modes</b></p>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
+      <p><b>✏ Edit words</b> (or <kbd>W</kbd>) makes the words on the page editable: type over one, or put a space in the middle of one to split it in two. The piece you split off keeps the time of the word it came from, so the rest of the line does not move. Whatever you change is written straight back to the lyrics boxes, which is the same path an edit typed into those boxes takes — there is only one copy of the lyrics.</p>
       <p>Click any word to put the cursor there. The song is left exactly where it is, so you can reposition the cursor mid-verse without losing your place; <kbd>⇧←</kbd> / <kbd>⇧→</kbd> step it a word at a time and <kbd>⇧↑</kbd> / <kbd>⇧↓</kbd> a line at a time. <b>Double-click</b> a stamped word to play the song from it. Each line's <b>🗑</b> button deletes that line's stamps.</p>
       <p style="margin-top:10px;"><b>Editing</b></p>
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
@@ -1918,9 +1963,57 @@
     document.body.classList.toggle('has-words', words.length > 0);
     vidUnitsDirty();
     refreshJoins();
+    if (editingText) setEditText(true);     // a redraw drops contenteditable
     updateCursor(cursor);
     updateStats();
     updateEnLines();
+  }
+
+  // ---------- editing the words in place ----------
+  // The lyrics boxes stay the one source of truth. Editing a word here writes
+  // its whole line back to the box it came from and lets the usual remap run,
+  // so a word split on the page and the same split typed into the box take
+  // exactly the same path and land in exactly the same place.
+  let editingText = false;
+
+  function setEditText(on) {
+    editingText = !!on;
+    document.body.classList.toggle('editing-text', editingText);
+    const b = $('editTextBtn');
+    b.classList.toggle('on', editingText);
+    b.setAttribute('aria-pressed', editingText ? 'true' : 'false');
+    document.querySelectorAll('#wordsArea .word .txt, #wordsArea .enw .en-txt')
+      .forEach(el => {
+        if (editingText) el.setAttribute('contenteditable', 'plaintext-only');
+        else el.removeAttribute('contenteditable');
+      });
+    if (!editingText && document.activeElement &&
+        document.activeElement.closest && document.activeElement.closest('#wordsArea'))
+      document.activeElement.blur();
+  }
+
+  // Read a line back off the page and put it in its box. Called when an edited
+  // word loses focus, so one edit is one change rather than one per keystroke.
+  function commitWordEdit(el) {
+    const line = el.closest('.line');
+    if (!line) return;
+    const en = !!el.closest('.line-en');
+    const idx = [...wordsArea.querySelectorAll('.line')].indexOf(line);
+    if (idx < 0) return;
+    const parts = [...line.querySelectorAll(en ? '.enw .en-txt' : '.word .txt')]
+      .map(n => n.textContent.replace(/\s+/g, ' ').trim())
+      .join(' ').trim();
+    const box = $(en ? 'lyricsEn' : 'lyrics');
+    const lines = box.value.split('\n');
+    while (lines.length <= idx) lines.push('');
+    if (lines[idx] === parts) return;              // nothing actually changed
+    lines[idx] = parts;
+    box.value = lines.join('\n');
+    const big = $(en ? 'lyricsEnBig' : 'lyricsBig');
+    if (big) big.value = box.value;
+    if (en) { updateEnLines(); refreshEnDom(); saveLocal(); }
+    else { remapWordsFromLyrics(); }
+    toast(en ? 'English line ' + (idx + 1) + ' updated' : 'Line ' + (idx + 1) + ' updated');
   }
 
   // ---------- the English track ----------
@@ -1972,12 +2065,13 @@
     }
   }
 
-  // Line up the words of a line before and after an edit, so a word that was
-  // only split or only inserted is recognised as such rather than read as
-  // "everything from here on changed".
+  // Line up the words before and after an edit, so a word that was only split
+  // or only inserted is recognised as such rather than read as "everything
+  // from here on changed". Used for both languages, so a split does the same
+  // thing whichever box — or which word on the page — it is typed into.
   //   { from }  this word was that old one
   //   { added } this word is new — it inherits the stamp of the word before it
-  function alignEnTokens(oldT, newT) {
+  function alignTokens(oldT, newT) {
     const out = [];
     let i = 0, j = 0;
     while (j < newT.length) {
@@ -2024,7 +2118,7 @@
     enLines().forEach((text, ln) => {
       const old = byLine[ln] || [];
       const toks = text.split(/\s+/).filter(Boolean);
-      const map = alignEnTokens(old.map(o => o.text), toks);
+      const map = alignTokens(old.map(o => o.text), toks);
       const made = [];
       toks.forEach((t, k) => {
         const a = map[k] || {};
@@ -2093,19 +2187,24 @@
       const d = document.createElement('div');
       d.className = 'line-en';
       d.dataset.line = i;
-      d.append('🌐 ');
+      const globe = document.createElement('span');
+      globe.className = 'globe';
+      globe.textContent = '🌐';
+      d.appendChild(globe);
       list.forEach((e, k) => {
         const sp = document.createElement('span');
         sp.className = 'enw' + (e.auto ? '' : ' pinned');
         sp.dataset.line = i;
         sp.dataset.k = k;
-        sp.textContent = e.text;
+        const et = document.createElement('span');
+        et.className = 'en-txt';
+        et.textContent = e.text;
+        sp.appendChild(et);
         const tm = document.createElement('span');
         tm.className = 'time';
         tm.textContent = e.start === null ? '' : e.start.toFixed(2) + 's';
         sp.appendChild(tm);
         d.appendChild(sp);
-        d.append(' ');
       });
       el.appendChild(d);
     });
@@ -5967,10 +6066,23 @@
     const fresh = [];
     for (let l = 0; l < pre; l++)
       oldLines[l].forEach(w => fresh.push({ text: w.text, line: l, start: w.start }));
+    // Within the rewritten window, line the words up rather than counting
+    // along them: splitting "સુખસાગરમાં" in two used to push every stamp after
+    // it one word along. Both pieces now carry the stamp they came from.
+    const flatNew = newWin.flat();
+    const map = keepStamps ? alignTokens(flatOld.map(w => w.text), flatNew) : [];
+    const won = [];
     let k = 0;
     newWin.forEach((nl, i) => nl.forEach(t => {
-      fresh.push({ text: t, line: pre + i,
-                   start: (keepStamps && k < flatOld.length) ? flatOld[k].start : null });
+      let st = null;
+      if (keepStamps) {
+        const a = map[k] || {};
+        if (a.added) { const prev = won[k - 1]; st = prev ? prev.start : null; }
+        else if (a.from !== undefined && flatOld[a.from]) st = flatOld[a.from].start;
+      }
+      const w = { text: t, line: pre + i, start: st };
+      won.push(w);
+      fresh.push(w);
       k++;
     }));
     for (let s = 0; s < suf; s++) {
@@ -6265,6 +6377,28 @@
     $('timesBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
     if (save) saveView();
   }
+  $('editTextBtn').addEventListener('click', () => {
+    setEditText(!editingText);
+    toast(editingText
+      ? 'Editing words — type over one, or put a space in it to split it'
+      : 'Done editing');
+  });
+  // one edit is one change: the line goes back to its box when you leave the
+  // word, not on every keystroke
+  wordsArea.addEventListener('focusout', e => {
+    if (!editingText) return;
+    const el = e.target.closest && e.target.closest('[contenteditable]');
+    if (el) commitWordEdit(el);
+  });
+  wordsArea.addEventListener('keydown', e => {
+    if (!editingText) return;
+    const el = e.target.closest && e.target.closest('[contenteditable]');
+    if (!el) return;
+    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); setEditText(false); render(); }
+    e.stopPropagation();        // these keys belong to the word, not the song
+  });
+
   $('timesBtn').addEventListener('click', () => {
     const on = !document.body.classList.contains('show-times');
     setShowTimes(on, true);
@@ -6532,6 +6666,9 @@
 
     // --- global ---
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    // a word being typed into owns every key, Space most of all
+    if (document.activeElement && document.activeElement.isContentEditable) return;
+    if (e.code === 'KeyW') { e.preventDefault(); $('editTextBtn').click(); return; }
     // A held key repeats about 30 times a second. Without this, leaning on
     // Space stamps every remaining word in a second, and each one costs a
     // separate undo; a held arrow seeks away in runaway 5-second jumps.

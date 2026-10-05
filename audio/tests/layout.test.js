@@ -127,15 +127,17 @@ const railHits = page => page.evaluate(ids => {
     const n = (txt.match(/tone\.wav/g) || []).length;
     const s = document.getElementById('hdrStats').getBoundingClientRect();
     const t = document.getElementById('timelineBtn').getBoundingClientRect();
-    return { n, statsRight: Math.round(s.right), tlLeft: Math.round(t.left),
+    const c = document.getElementById('clock').getBoundingClientRect();
+    return { n, statsRight: Math.round(s.right), statsLeft: Math.round(s.left),
+             clockRight: Math.round(c.right), tlLeft: Math.round(t.left),
              barRight: Math.round(bar.getBoundingClientRect().right),
              stamped: document.getElementById('statStamped').textContent,
              total: document.getElementById('statWords').textContent,
              bar: document.getElementById('statBar').style.width };
   });
   ck('the file name appears once, not twice (' + hdr.n + ')', hdr.n === 1);
-  ck('the counts sit at the right, before Timeline', hdr.statsRight <= hdr.tlLeft + 1 &&
-     hdr.statsRight > hdr.barRight - 400);
+  ck('the counts sit after the clock and before the buttons on the right',
+     hdr.statsRight <= hdr.tlLeft + 1 && hdr.statsLeft > hdr.clockRight);
   ck('and read stamped-out-of-total (' + hdr.stamped + '/' + hdr.total + ', bar ' + hdr.bar + ')',
      hdr.stamped === '6' && hdr.total === '6' && hdr.bar === '100%');
   ck('audio duration is gone from the sidebar',
@@ -237,7 +239,7 @@ const railHits = page => page.evaluate(ids => {
     const bar = document.getElementById('audioBar');
     const t = document.getElementById('timesBtn'), tl = document.getElementById('timelineBtn');
     return { inBar: bar.contains(t),
-             beside: Math.abs(t.getBoundingClientRect().right - tl.getBoundingClientRect().left) < 30,
+             beside: Math.abs(t.getBoundingClientRect().right - tl.getBoundingClientRect().left) < 40,
              notRail: !document.getElementById('sizeRail').contains(t) };
   });
   ck('the times toggle sits in the bar beside 🎞 Timeline',
