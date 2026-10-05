@@ -104,7 +104,7 @@ const saved = page => page.evaluate(() =>
      pairs.within + 'px within, ' + pairs.between + 'px between)',
      pairs.between > pairs.within + 12);
   ck('each group says how many lines it holds (' + JSON.stringify(pairs.badge) + ')',
-     /^2 lines/.test(pairs.badge) && /^2 lines/.test(pairs.badge2));
+     /^2 lines shown/.test(pairs.badge) && /^2 lines shown/.test(pairs.badge2));
   ck('and a joined line keeps its chain showing without hovering', pairs.chainShown);
 
   // A group is a RUN of joins, so it is not limited to pairs. Joining the line
@@ -124,7 +124,7 @@ const saved = page => page.evaluate(() =>
   let sh = await shape();
   ck('joining across two pairs merges them into one group of four (' + sh.marks.join(' ') + ')',
      sh.joins === '0,1,2' && sh.marks.join(' ') === 'Tg g g gE' &&
-     sh.badges[0] === '4 lines together');
+     sh.badges[0] === '4 lines shown together');
 
   // now a group of exactly three, with the fourth line on its own
   await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[2].click());
@@ -132,7 +132,7 @@ const saved = page => page.evaluate(() =>
   sh = await shape();
   ck('and dropping the last join leaves a group of three (' + sh.marks.join(' ') + ')',
      sh.joins === '0,1' && sh.marks.join(' ') === 'Tg g gE -' &&
-     sh.badges[0] === '3 lines together');
+     sh.badges[0] === '3 lines shown together');
 
   await page.evaluate(() => { document.getElementById('player').currentTime = 2.6; });
   await sleep(300);
@@ -174,6 +174,40 @@ const saved = page => page.evaluate(() =>
     .map(e => (e.className.match(/\bg\d\b/) || ['-'])[0] + getComputedStyle(e).backgroundColor));
   ck('and a group keeps its colour across a reload, rather than rerolling',
      again.join('|') === tint.map(t => t.cls + t.bg).join('|'));
+
+  // The colour answers "which lines come up together". Taking it away on the
+  // line being worked on removed that answer exactly where you are looking.
+  await page.evaluate(() => {
+    const m = document.getElementById('stampMode');
+    m.value = 'line'; m.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .word')[0].click());
+  await sleep(500);
+  const cur = await page.evaluate(() => {
+    const ls = document.querySelectorAll('#wordsArea .line');
+    const cs = getComputedStyle(ls[0]);
+    return { isCursor: ls[0].classList.contains('cursor-line'),
+             bg: cs.backgroundColor, ring: cs.boxShadow,
+             partner: getComputedStyle(ls[1]).backgroundColor };
+  });
+  ck('the line being worked on is a cursor line', cur.isCursor);
+  ck('and it keeps its group colour (' + cur.bg + ')', cur.bg === cur.partner);
+  ck('marked as current with a ring instead', /inset/.test(cur.ring));
+  await page.evaluate(() => {
+    const m = document.getElementById('stampMode');
+    m.value = 'word'; m.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await sleep(400);
+
+  // the same colour reaches the timeline, where the line structure also lives
+  const bands = await page.evaluate(() =>
+    [...document.querySelectorAll('#tlBlocks .tl-block')].map(e => ({
+      grouped: e.classList.contains('grouped'),
+      band: getComputedStyle(e).borderTopColor })));
+  ck('grouped lines carry their colour in the timeline too (' +
+     bands.filter(x => x.grouped).length + ' blocks)',
+     bands.length >= 4 && bands[0].grouped && bands[1].grouped &&
+     bands[0].band === bands[1].band && bands[2].band !== bands[0].band);
 
   // hovering ⛓ says which two lines it affects
   await page.hover('#wordsArea .line .joinline');

@@ -631,14 +631,20 @@
     border-left: 3px solid var(--group-edge); border-radius: 0 var(--r-md) var(--r-md) 0;
     margin-left: -3px; padding-left: calc(var(--s4) - 3px);
   }
-  .line.g0 { --group-tint: var(--g0); --group-edge: var(--g0e); }
-  .line.g1 { --group-tint: var(--g1); --group-edge: var(--g1e); }
-  .line.g2 { --group-tint: var(--g2); --group-edge: var(--g2e); }
-  .line.g3 { --group-tint: var(--g3); --group-edge: var(--g3e); }
-  .line.g4 { --group-tint: var(--g4); --group-edge: var(--g4e); }
-  .line.g5 { --group-tint: var(--g5); --group-edge: var(--g5e); }
-  /* the line being worked on still wins — that is the more urgent fact */
-  .line.grouped.cursor-line { background: var(--line-current); }
+  /* not scoped to .line: the timeline blocks take the same colours */
+  .g0 { --group-tint: var(--g0); --group-edge: var(--g0e); }
+  .g1 { --group-tint: var(--g1); --group-edge: var(--g1e); }
+  .g2 { --group-tint: var(--g2); --group-edge: var(--g2e); }
+  .g3 { --group-tint: var(--g3); --group-edge: var(--g3e); }
+  .g4 { --group-tint: var(--g4); --group-edge: var(--g4e); }
+  .g5 { --group-tint: var(--g5); --group-edge: var(--g5e); }
+  /* The line being worked on is marked with a ring rather than by taking the
+     group's colour away: which lines appear together is the one thing the
+     colour is there to say, and it must hold up on the line you are on. */
+  .line.grouped.cursor-line {
+    background: var(--group-tint);
+    box-shadow: inset 0 0 0 2px var(--line-current-edge);
+  }
   .line.grouped:not(.group-top) { border-top-left-radius: 0; margin-top: calc(var(--s2) * -1); }
   .line.grouped:not(.group-end) { border-bottom-left-radius: 0; }
   .line.group-end { margin-bottom: var(--s6); }
@@ -931,6 +937,10 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 0 0 1px rgba(74,222,128,.35), var(--e1);
   }
   .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
+  /* grouped lines carry their colour here too — the band runs along the top of
+     every block in the group, so the grouping reads against the waveform as
+     well as in the editor */
+  .tl-block.grouped { border-top: 4px solid var(--group-edge); }
   .tl-block .tl-txt {
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
     overflow: hidden; pointer-events: none;
@@ -2367,7 +2377,7 @@
       const top = size > 1 && info.units[u][0] === i;
       el.classList.toggle('group-top', top);
       el.classList.toggle('group-end', size > 1 && info.units[u][size - 1] === i);
-      if (top) el.dataset.group = size + ' lines together';
+      if (top) el.dataset.group = size + ' lines shown together';
       else el.removeAttribute('data-group');
       // Colour by the group's own number rather than at random: a group keeps
       // its colour for the whole session, and two groups running back to back
@@ -3415,10 +3425,17 @@
     for (const b of tlBlockList()) {
       const el = document.createElement('div');
       el.className = 'tl-block';
+      const gu = vidUnitInfo();
+      const ui = gu.ofLine[b.line];
+      const gsize = ui === undefined ? 1 : gu.units[ui].length;
+      if (gsize > 1) {
+        el.classList.add('grouped', 'g' + (ui % GROUP_COLOURS));
+        el.title = gsize + ' lines shown together\n';
+      }
       el.dataset.line = b.line;
       el.style.left = (b.start * tlPxPerSec) + 'px';
       el.style.width = Math.max(18, (b.end - b.start) * tlPxPerSec) + 'px';
-      el.title = b.text + '\n' + b.start.toFixed(2) + 's → ' + b.end.toFixed(2) + 's';
+      el.title = (el.title || '') + b.text + '\n' + b.start.toFixed(2) + 's → ' + b.end.toFixed(2) + 's';
       const t = document.createElement('div');
       t.className = 'tl-txt';
       t.textContent = b.text;
