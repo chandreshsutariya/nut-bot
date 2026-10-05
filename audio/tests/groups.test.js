@@ -83,6 +83,30 @@ const saved = page => page.evaluate(() =>
      brackets[0].g && brackets[0].top && !brackets[0].end &&
      brackets[1].g && !brackets[1].top && brackets[1].end);
 
+  // Two groups back to back have to look like two. A bracket that just runs on
+  // reads as one long group, which is the question it is there to answer.
+  const pairs = await page.evaluate(() => {
+    const ls = [...document.querySelectorAll('#wordsArea .line')];
+    const box = i => ls[i].getBoundingClientRect();
+    return {
+      within: Math.round(box(1).top - box(0).bottom),   // inside group 1
+      between: Math.round(box(2).top - box(1).bottom),  // group 1 → group 2
+      badge: ls[0].dataset.group,
+      badge2: ls[2].dataset.group,
+      chainShown: getComputedStyle(
+        ls[0].querySelector('.joinline')).opacity === '1'
+    };
+  });
+  ck('the two groups are 1+2 and 3+4, not one run of four',
+     JSON.stringify(brackets.map(b => [b.top, b.end])) ===
+     JSON.stringify([[true, false], [false, true], [true, false], [false, true]]));
+  ck('a group is separated from the next by more than its own lines are (' +
+     pairs.within + 'px within, ' + pairs.between + 'px between)',
+     pairs.between > pairs.within + 12);
+  ck('each group says how many lines it holds (' + JSON.stringify(pairs.badge) + ')',
+     /^2 lines/.test(pairs.badge) && /^2 lines/.test(pairs.badge2));
+  ck('and a joined line keeps its chain showing without hovering', pairs.chainShown);
+
   console.log('\nit is stored, and comes back');
   let d = await saved(page);
   ck('the joins are in the project (' + JSON.stringify(d.joins) + ')',

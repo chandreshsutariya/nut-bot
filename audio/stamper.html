@@ -607,14 +607,30 @@
   }
   .line-en .globe { font-size: var(--t-body); opacity: .55; }
   .line-en.active { color: var(--text-2); }
-  /* lines read together: one bracket down the side of the group */
+  /* Lines read together: one bracket down the side of the group. Two groups
+     running back to back have to be visibly two — a bracket that just carries
+     on looks like one long group, which is the question it is there to
+     answer — so a group ends with a clear gap before the next one starts. */
   .line.grouped {
     border-left: 3px solid var(--blue); border-radius: 0 var(--r-md) var(--r-md) 0;
     margin-left: -3px; padding-left: calc(var(--s4) - 3px);
   }
   .line.grouped:not(.group-top) { border-top-left-radius: 0; margin-top: calc(var(--s2) * -1); }
   .line.grouped:not(.group-end) { border-bottom-left-radius: 0; }
-  .line-head .joinline.on { color: var(--blue); border-color: var(--blue); }
+  .line.group-end { margin-bottom: var(--s6); }
+  /* and the group says how many lines it holds, so it can be read at a glance */
+  .line.group-top { position: relative; }
+  .line.group-top::before {
+    content: attr(data-group); position: absolute;
+    left: 0; top: calc(var(--s3) * -1 + 2px); transform: translateX(-9px);
+    background: var(--blue); color: #fff;
+    font-size: var(--t-micro); font-weight: 650; line-height: 1;
+    padding: 3px 7px; border-radius: var(--r-pill); white-space: nowrap;
+    font-family: var(--font-ui);
+  }
+  /* a joined line keeps its chain showing — the other controls stay on hover,
+     but this one is state, not an action */
+  .line-head .joinline.on { color: var(--blue); border-color: var(--blue); opacity: 1; }
   .enw {
     position: relative; border-radius: var(--r-sm);
     padding: 1px 5px; margin: 0 -5px;
@@ -2297,8 +2313,11 @@
       const u = unitOf[i];
       const size = u === undefined ? 1 : info.units[u].length;
       el.classList.toggle('grouped', size > 1);
-      el.classList.toggle('group-top', size > 1 && info.units[u][0] === i);
+      const top = size > 1 && info.units[u][0] === i;
+      el.classList.toggle('group-top', top);
       el.classList.toggle('group-end', size > 1 && info.units[u][size - 1] === i);
+      if (top) el.dataset.group = size + ' lines together';
+      else el.removeAttribute('data-group');
     });
   }
 
