@@ -107,6 +107,50 @@ const saved = page => page.evaluate(() =>
      /^2 lines/.test(pairs.badge) && /^2 lines/.test(pairs.badge2));
   ck('and a joined line keeps its chain showing without hovering', pairs.chainShown);
 
+  // A group is a RUN of joins, so it is not limited to pairs. Joining the line
+  // between two pairs merges them, which is how a bigger group is made.
+  console.log('\ngroups bigger than two');
+  const shape = () => page.evaluate(() => ({
+    joins: (JSON.parse(localStorage.getItem('word-stamper-autosave') || '{}').joins || []).join(','),
+    badges: [...document.querySelectorAll('#wordsArea .line')].map(e => e.dataset.group || '-'),
+    marks: [...document.querySelectorAll('#wordsArea .line')].map(e =>
+      (e.classList.contains('group-top') ? 'T' : '') +
+      (e.classList.contains('grouped') ? 'g' : '-') +
+      (e.classList.contains('group-end') ? 'E' : '')),
+  }));
+  // from the two pairs above, join line 2 to line 3: all four become one group
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[1].click());
+  await sleep(500);
+  let sh = await shape();
+  ck('joining across two pairs merges them into one group of four (' + sh.marks.join(' ') + ')',
+     sh.joins === '0,1,2' && sh.marks.join(' ') === 'Tg g g gE' &&
+     sh.badges[0] === '4 lines together');
+
+  // now a group of exactly three, with the fourth line on its own
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[2].click());
+  await sleep(500);
+  sh = await shape();
+  ck('and dropping the last join leaves a group of three (' + sh.marks.join(' ') + ')',
+     sh.joins === '0,1' && sh.marks.join(' ') === 'Tg g gE -' &&
+     sh.badges[0] === '3 lines together');
+
+  await page.evaluate(() => { document.getElementById('player').currentTime = 2.6; });
+  await sleep(300);
+  await page.evaluate(() => document.getElementById('previewBtn').click());
+  await sleep(600);
+  const pv3 = await page.evaluate(() => document.getElementById('previewText').innerText);
+  ck('all three show while the second is being sung, and the fourth does not (' +
+     JSON.stringify(pv3) + ')',
+     /પહેલી/.test(pv3) && /બીજી/.test(pv3) && /ત્રીજી/.test(pv3) && !/ચોથી/.test(pv3));
+  await page.keyboard.press('Escape'); await sleep(400);
+
+  // back to the two pairs the rest of this suite expects
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[1].click());
+  await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[2].click());
+  await sleep(500);
+  ck('and taking the middle join out splits it back into two pairs',
+     (await shape()).joins === '0,2');
+
   console.log('\nit is stored, and comes back');
   let d = await saved(page);
   ck('the joins are in the project (' + JSON.stringify(d.joins) + ')',
