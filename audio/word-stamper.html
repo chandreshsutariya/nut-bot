@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (705fa04) by tools/make-share.js — do not edit
+  Generated from stamper.html (64370b0) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -618,7 +618,11 @@
   }
   /* a joined line keeps its chain showing — the other controls stay on hover,
      but this one is state, not an action */
-  .line-head .joinline.on { color: var(--group-edge, var(--blue)); border-color: var(--group-edge, var(--blue)); opacity: 1; }
+  .line-head .joinline { font-weight: 500; }
+  .line-head .joinline.on {
+    color: var(--group-edge, var(--blue)); border-color: var(--group-edge, var(--blue));
+    opacity: 1; background: var(--panel);
+  }
   /* hovering ⛓ outlines the two lines it would join, so which pair it affects
      is never a guess — that off-by-one is the whole difficulty of the control */
   .line.join-preview { outline: 2px dashed var(--blue); outline-offset: 2px; }
@@ -2300,7 +2304,7 @@
       const ln = +b.dataset.line;
       const on = !!lineJoin[ln];
       const last = ln >= lineCount - 1;
-      b.textContent = on ? '⛓' : '⛓';
+      b.textContent = on ? '⛓ Grouped' : '⛓ Group with next';
       b.classList.toggle('on', on);
       b.style.display = last ? 'none' : '';
       b.title = on ? 'Line ' + (ln + 1) + ' and line ' + (ln + 2) +

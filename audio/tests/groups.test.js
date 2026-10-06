@@ -68,6 +68,14 @@ const saved = page => page.evaluate(() =>
       shown: getComputedStyle(b).display !== 'none' })));
   let ch = await chains();
   ck('every line has a chain button (' + ch.length + ')', ch.length === 4);
+  // An icon on its own said nothing about what it did or to which lines. The
+  // label carries the word and the direction.
+  const labels = await page.evaluate(() =>
+    [...document.querySelectorAll('#wordsArea .joinline')].map(b => b.textContent.trim()));
+  ck('the button says "group", not just an icon (' + JSON.stringify(labels[0]) + ')',
+     /group/i.test(labels[0]));
+  ck('and which way it goes, which is the part that is easy to get wrong',
+     /next/i.test(labels[0]));
   ck('the last line has nothing to join to, so it has none', !ch[3].shown && ch[0].shown);
   ck('nothing is joined to start with', ch.every(x => !x.on));
 
@@ -75,6 +83,9 @@ const saved = page => page.evaluate(() =>
   await page.evaluate(() => document.querySelectorAll('#wordsArea .joinline')[2].click());
   await sleep(500);
   ck('clicking one joins that line to the next', (await chains())[0].on);
+  ck('and the button then reads as state rather than an invitation',
+     await page.evaluate(() =>
+       /grouped/i.test(document.querySelectorAll('#wordsArea .joinline')[0].textContent)));
   const brackets = await page.evaluate(() =>
     [...document.querySelectorAll('#wordsArea .line')].map(e => ({
       g: e.classList.contains('grouped'),
