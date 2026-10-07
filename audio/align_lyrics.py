@@ -380,7 +380,7 @@ def build_project_json(lines, matched, audio_name, audio_url=None):
         "audioName": audio_name,
         "lyrics": "\n".join(lines),
         "offset": 0,
-        "mode": "line",
+        "mode": "word",   # every token is stamped, so word by word is what this is
         "ends": ends,
         "words": [
             {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}

@@ -82,6 +82,29 @@ async function paste(page,proj){
   await sleep(400);
   ck('a project saved with an empty English box still clears it', (await typed())==='');
 
+  // Word by word is the default everywhere. The aligner used to write
+  // mode:"line" into files where it had stamped every single word, which
+  // silently put the whole project into line mode on open.
+  console.log('\nword by word is the default');
+  const mode=()=>page.evaluate(()=>({stamp:document.getElementById('stampMode').value,
+    vid:document.getElementById('vidMode').value}));
+  await paste(page,{app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',
+    words:[{t:'aaa',l:0,s:0.3},{t:'bbb',l:0,s:0.6},{t:'ccc',l:1,s:1.2},{t:'ddd',l:1,s:1.5}]});
+  await sleep(300);
+  ck('a project with no mode opens word by word', (await mode()).stamp==='word');
+  await paste(page,{app:'word-stamper',v:1,mode:'line',lyrics:'aaa bbb\nccc ddd',
+    words:[{t:'aaa',l:0,s:0.3},{t:'bbb',l:0,s:0.6},{t:'ccc',l:1,s:1.2},{t:'ddd',l:1,s:1.5}]});
+  await sleep(300);
+  let m=await mode();
+  ck('a file that says "line" but stamped every word opens word by word', m.stamp==='word');
+  ck('and the video panel agrees with it', m.vid==='word');
+  // a genuine line-mode project — only the line starts stamped — is respected
+  await paste(page,{app:'word-stamper',v:1,mode:'line',lyrics:'aaa bbb\nccc ddd',
+    words:[{t:'aaa',l:0,s:0.3},{t:'bbb',l:0,s:null},{t:'ccc',l:1,s:1.2},{t:'ddd',l:1,s:null}]});
+  await sleep(300);
+  m=await mode();
+  ck('a real line-by-line project still opens in line mode', m.stamp==='line' && m.vid==='line');
+
   ck('no page errors'+(errs.length?': '+errs[0]:''), errs.length===0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(()=>{}),sleep(5000)]);

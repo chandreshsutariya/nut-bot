@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (64370b0) by tools/make-share.js — do not edit
+  Generated from stamper.html (1a09300) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1271,6 +1271,7 @@
         <select id="vidStyle" style="width:100%;">
           <option value="box" selected>🔲 Filled box behind the word</option>
           <option value="text">✨ Coloured text</option>
+          <option value="fill">🌊 Fill the line as it is sung</option>
         </select>
         <h2>Position on screen</h2>
         <select id="vidPos" style="width:100%;">
@@ -1596,6 +1597,9 @@
       <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
       <p>5. 🎬 <b>Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
+      <p><b>🌊 Fill the line as it is sung</b> (Video → Style) puts the whole line up in the base
+        colour and lets the active colour creep through it in time with the words, the way a karaoke
+        track fills. The other two styles colour one word at a time instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
@@ -1624,7 +1628,8 @@
       <p>Press it on consecutive lines for a bigger group: ⛓ on lines 1 and 2 makes one group of
         three. Each group gets its own background colour and a badge saying how many lines it holds,
         and the colour stays with it. Grouped lines scroll, highlight and arrive together in the
-        full preview and the exported video.</p>
+        full preview and the exported video, and each line of a group carries its own English
+        directly underneath it — Gujarati, its English, then the next Gujarati and its English.</p>
       <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
       <p>The <b>player is always along the bottom</b> of the window — play, skip, speed and the
         scrubber — so the song is never more than one click away. The <b>Timeline</b> button, or the
@@ -1956,7 +1961,7 @@
   // The display units: each is one or more consecutive lines read together.
   // Cached because the video asks for it on every frame.
   let vidUnitCache = null;
-  function vidUnitsDirty() { vidUnitCache = null; }
+  function vidUnitsDirty() { vidUnitCache = null; vidSpanCache = null; }
   function vidUnitInfo() {
     if (vidUnitCache) return vidUnitCache;
     const has = new Set();
@@ -2377,6 +2382,7 @@
   function updateStats() {
     refreshEnAuto();                 // English that follows the Gujarati, follows it here
     refreshEnDom();
+    vidSpanCache = null;             // the wipe reads the stamps, so it re-reads them
     if (tlOpen) tlLayout();          // keep the timeline honest after any edit
     const done = words.filter(w => w.start !== null).length;
     $('statWords').textContent = words.length;
@@ -4349,6 +4355,79 @@
   // words are laid out as a single block with a forced break between them, so
   // a group wraps, scrolls, highlights and spaces as one thing.
   // activeWord highlights that word; isCurrent lights the whole unit in line mode
+  // ---------- the karaoke wipe ----------
+  // When a word starts and when it is done, for every word in the song.
+  // Rebuilt only when the stamps change, because the wipe asks for it on every
+  // word of every frame.
+  let vidSpanCache = null;
+  function vidSpansDirty() { vidSpanCache = null; }
+  function vidSpanInfo() {
+    if (vidSpanCache) return vidSpanCache;
+    const gj = new Array(words.length).fill(null);
+    let nextStart = null;
+    for (let i = words.length - 1; i >= 0; i--) {
+      if (words[i].start !== null) {
+        const le = lineEndTime(words[i].line);
+        let e = nextStart;
+        if (le !== null && (e === null || le < e)) e = le;
+        if (e === null || e <= words[i].start) e = words[i].start + 0.4;
+        gj[i] = { s: words[i].start, e };
+        nextStart = words[i].start;
+      }
+    }
+    const en = new Map();
+    const stamped = enWords.filter(w => w.start !== null);
+    for (let k = 0; k < stamped.length; k++) {
+      const w = stamped[k];
+      let e = (k + 1 < stamped.length) ? stamped[k + 1].start : null;
+      const le = lineEndTime(w.line);
+      if (le !== null && (e === null || le < e)) e = le;
+      if (e === null || e <= w.start) e = w.start + 0.4;
+      en.set(w, { s: w.start, e });
+    }
+    return (vidSpanCache = { gj, en });
+  }
+  const vidWordSpan = i => vidSpanInfo().gj[i] || null;
+  const vidEnSpan = e => (e ? vidSpanInfo().en.get(e) || null : null);
+
+  // Paint a row twice: the whole row in the base colour, then the same row in
+  // the active colour clipped to however far the singing has got. The edge of
+  // the clip moves across the word currently being sung, so the colour creeps
+  // through the line rather than jumping from word to word.
+  function vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts, spanOf, baseCol, actCol, glow, allLit) {
+    let x = x0;
+    for (const tk of row) {
+      vidPaint(ctx, tk.text, x, cy, hexA(baseCol, 0.9 * alpha), alpha, ts, null, 0);
+      x += ctx.measureText(tk.text + ' ').width;
+    }
+    // how far along the row the colour has reached
+    let edge = x0;
+    if (allLit) edge = x;
+    else {
+      let cx = x0;
+      for (const tk of row) {
+        const adv = ctx.measureText(tk.text + ' ').width;
+        const w = ctx.measureText(tk.text).width;
+        const sp = spanOf(tk);
+        if (!sp) { cx += adv; continue; }
+        if (t >= sp.e) { edge = cx + w; cx += adv; continue; }
+        if (t > sp.s) edge = cx + w * ((t - sp.s) / Math.max(1e-3, sp.e - sp.s));
+        break;
+      }
+    }
+    if (edge <= x0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, cy - c.height, edge, c.height * 2);
+    ctx.clip();
+    x = x0;
+    for (const tk of row) {
+      vidPaint(ctx, tk.text, x, cy, hexA(actCol, alpha), alpha, ts, hexA(actCol, 0.7 * alpha), glow);
+      x += ctx.measureText(tk.text + ' ').width;
+    }
+    ctx.restore();
+  }
+
   function drawVidLine(c, ctx, unit, activeWord, alpha, dy, isCurrent, sizeMul, baseColOverride, t) {
     const lines = Array.isArray(unit) ? unit : [unit];
     const ln = lines[0];
@@ -4385,30 +4464,42 @@
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = gjFace;
-    const rows = vidWrap(ctx, gw, maxW);
-    // the English word k pairs with the Gujarati word k of the same line
-    const k0 = lineFirstIdx(ln);
     const enPx = enMatch ? fontPx
                : Math.max(8, Math.round(fontPx * ((+$('vidEnSize').value || 55) / 100)));
     const enFace = enMatch ? gjFace
                  : (($('vidEnWeight').value || '600') + ' ' + enPx + 'px ' + vidEnFont());
-    let enRows = [];
-    if ($('vidEnglish').checked) {
-      const toks = [];
-      for (const l of lines) {
-        let first = true;
-        for (const e of enLineWords(l)) { toks.push({ text: e.text, k: toks.length, br: first, e }); first = false; }
-      }
-      if (toks.length) {
-        ctx.font = enFace;
-        enRows = vidWrap(ctx, toks, maxW);
-      }
-    }
     const rowH = fontPx * 1.5, enRowH = enPx * 1.55;
     const gapPct = parseFloat($('vidEnGap').value);
     const gap = fontPx * ((isNaN(gapPct) ? 25 : gapPct) / 100);
-    const total = rows.length * rowH + (enRows.length ? enRows.length * enRowH + gap : 0);
+    // A group is read line by line, so each line brings its own English with
+    // it: Gujarati 1, its English, Gujarati 2, its English. Keeping all the
+    // Gujarati together and all the English underneath made the reader pair
+    // them up across a gap, which is the opposite of the point.
+    const wantEn = $('vidEnglish').checked;
+    const segs = [];
+    for (const l of lines) {
+      ctx.font = gjFace;
+      const gjToks = [];
+      for (let i = 0; i < words.length; i++)
+        if (words[i].line === l) gjToks.push({ text: words[i].text, i });
+      if (!gjToks.length) continue;
+      const gjRows = vidWrap(ctx, gjToks, maxW);
+      let eRows = [];
+      if (wantEn) {
+        const toks = enLineWords(l).map((e, k) => ({ text: e.text, k, e }));
+        if (toks.length) { ctx.font = enFace; eRows = vidWrap(ctx, toks, maxW); }
+      }
+      segs.push({ gjRows, enRows: eRows });
+    }
+    if (!segs.length) return null;
+    // the space between the lines of a group, from the same control that sets
+    // the space between lines on the page
+    const innerGap = segs.length > 1
+      ? fontPx * ((isNaN(parseFloat($('vidLineGap').value)) ? 90 : +$('vidLineGap').value) / 100) * 0.35
+      : 0;
+    const segH = sg => sg.gjRows.length * rowH + (sg.enRows.length ? sg.enRows.length * enRowH + gap : 0);
+    const total = segs.reduce((a, sg) => a + segH(sg), 0) + innerGap * (segs.length - 1);
+    const rows = segs[0].gjRows;
     const pos = $('vidPos').value;
     let top;
     if (pos === 'top') top = c.height * 0.16;
@@ -4432,67 +4523,88 @@
       ctx.translate(-c.width / 2, -cy);
       return true;
     };
-    const moved = nudge(
-      otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value,
-      otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value,
-      top, rows.length * rowH);
-    ctx.font = gjFace;
-    const spaceW = ctx.measureText(' ').width;
-    for (const row of rows) {
-      const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
-      let x = (c.width - rw) / 2;
-      const cy = top + rowH / 2;
-      for (const tk of row) {
-        const wW = ctx.measureText(tk.text).width;
-        const lit = lineLit || tk.i === activeWord;
-        if (lit && boxStyle) {
-          ctx.save();
-          ctx.fillStyle = hexA(aCol, 0.9 * alpha);
-          ctx.shadowColor = hexA(aCol, 0.6 * alpha);
-          ctx.shadowBlur = glow;
-          vidRoundRect(ctx, x - fontPx * 0.22, cy - fontPx * 0.62, wW + fontPx * 0.44, fontPx * 1.24, fontPx * 0.16);
-          ctx.restore();
-          vidPaint(ctx, tk.text, x, cy, hexA('#ffffff', alpha), alpha, ts, null, 0);
-        } else if (lit) {
-          vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+    // A wipe only makes sense on the line actually being sung — the lines
+    // ahead have not started and the ones behind are done.
+    const wipeOn = $('vidStyle').value === 'fill' && isCurrent;
+
+    for (let si = 0; si < segs.length; si++) {
+      const sg = segs[si];
+      if (si) top += innerGap;
+
+      const moved = nudge(
+        otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value,
+        otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value,
+        top, sg.gjRows.length * rowH);
+      ctx.font = gjFace;
+      const spaceW = ctx.measureText(' ').width;
+      for (const row of sg.gjRows) {
+        const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
+        const x0 = (c.width - rw) / 2;
+        const cy = top + rowH / 2;
+        if (wipeOn) {
+          vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
+            tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit);
         } else {
-          vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
+          let x = x0;
+          for (const tk of row) {
+            const wW = ctx.measureText(tk.text).width;
+            const lit = lineLit || tk.i === activeWord;
+            if (lit && boxStyle) {
+              ctx.save();
+              ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+              ctx.shadowColor = hexA(aCol, 0.6 * alpha);
+              ctx.shadowBlur = glow;
+              vidRoundRect(ctx, x - fontPx * 0.22, cy - fontPx * 0.62, wW + fontPx * 0.44, fontPx * 1.24, fontPx * 0.16);
+              ctx.restore();
+              vidPaint(ctx, tk.text, x, cy, hexA('#ffffff', alpha), alpha, ts, null, 0);
+            } else if (lit) {
+              vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+            } else {
+              vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
+            }
+            x += ctx.measureText(tk.text + ' ').width;
+          }
         }
-        x += ctx.measureText(tk.text + ' ').width;
+        top += rowH;
       }
-      top += rowH;
-    }
-    if (moved) ctx.restore();
-    if (enRows.length) {
-      top += gap;
-      const enMoved = nudge(
-        enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
-        enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
-        top, enRows.length * enRowH);
-      // the English word on its own stamp, not the Gujarati one's index —
-      // found across the whole unit, so a group highlights straight through
-      let enActive = -1;
-      if (!lineLit) {
-        for (const row of enRows) for (const tk of row)
-          if (tk.e && tk.e.start !== null && tk.e.start <= t) enActive = tk.k;
-      }
-      ctx.font = enFace;
-      const enSpaceW = ctx.measureText(' ').width;
-      for (const row of enRows) {
-        const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - enSpaceW;
-        let x = (c.width - rw) / 2;
-        const cy = top + enRowH / 2;
-        for (const tk of row) {
-          const enLit = lineLit || tk.k === enActive;
-          if (enLit)
-            vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(enACol, 0.7 * alpha), enGlow);
-          else
-            vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
-          x += ctx.measureText(tk.text + ' ').width;
+      if (moved) ctx.restore();
+
+      if (sg.enRows.length) {
+        top += gap;
+        const enMoved = nudge(
+          enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
+          enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
+          top, sg.enRows.length * enRowH);
+        // each English word lights on its own stamp, within its own line
+        let enActive = -1;
+        if (!lineLit) {
+          for (const row of sg.enRows) for (const tk of row)
+            if (tk.e && tk.e.start !== null && tk.e.start <= t) enActive = tk.k;
         }
-        top += enRowH;
+        ctx.font = enFace;
+        const enSpaceW = ctx.measureText(' ').width;
+        for (const row of sg.enRows) {
+          const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - enSpaceW;
+          const x0 = (c.width - rw) / 2;
+          const cy = top + enRowH / 2;
+          if (wipeOn) {
+            vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
+              tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit);
+          } else {
+            let x = x0;
+            for (const tk of row) {
+              const enLit = lineLit || tk.k === enActive;
+              if (enLit)
+                vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(enACol, 0.7 * alpha), enGlow);
+              else
+                vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
+              x += ctx.measureText(tk.text + ' ').width;
+            }
+          }
+          top += enRowH;
+        }
+        if (enMoved) ctx.restore();
       }
-      if (enMoved) ctx.restore();
     }
     ctx.restore();
     return { top: top0, bottom: top, fontPx };
@@ -5903,9 +6015,13 @@
       $('enDetails').open = true;
     }
     $('offset').value = Math.round((d.offset || 0) * 1000);
-    // word by word is the default; only an explicit saved mode overrides it
+    // Word by word is the default everywhere. Only a saved mode overrides it,
+    // and a project with every word stamped is word-by-word whatever it says —
+    // the aligner used to write "line" into files it had stamped per word.
+    const everyWordStamped = d.words.length > 1 && d.words.every(w => w.s != null);
     $('stampMode').value =
-      (d.mode === 'line' || d.mode === 'word' || d.mode === 'lineend') ? d.mode : 'word';
+      (d.mode === 'word' || d.mode === 'lineend' ||
+       (d.mode === 'line' && !everyWordStamped)) ? d.mode : 'word';
     $('vidMode').value = $('stampMode').value;
     if ('offsetInExport' in d) $('applyOffsetExport').checked = !!d.offsetInExport;
     if ('restamp' in d) $('restampMode').checked = !!d.restamp;

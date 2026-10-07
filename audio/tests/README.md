@@ -39,6 +39,7 @@ asynchronous and exiting outright can drop that very line.
 | `settings` | every control in the page survives being shared |
 | `edit` | editing words on the page, and the boxes agreeing with it |
 | `autostamp` | the state of a server job is visible while it runs |
+| `fill` | the karaoke wipe creeps through the line as it is sung |
 
 `shot.js` is not a test — it screenshots the app in both themes for design
 work. `PAGE=word-stamper.html node shot.js mytag /some/dir` shoots the shared

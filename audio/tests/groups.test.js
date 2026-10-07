@@ -296,6 +296,52 @@ const saved = page => page.evaluate(() =>
   await sleep(600);
   const grouped = await rowsAt(1.2);
   ck('a group of three draws as three bands of text (' + grouped + ')', grouped >= 3);
+
+  // Each line of a group brings its own English with it: Gujarati 1, its
+  // English, Gujarati 2, its English — not all the Gujarati and then all the
+  // English, which made the reader pair them across a gap.
+  await page.evaluate(() => {
+    const e = document.getElementById('vidEnglish');
+    if (!e.checked) { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); }
+    // small English so the two sizes are told apart by band height
+    const z = document.getElementById('vidEnSize');
+    if (z) { z.value = 45; z.dispatchEvent(new Event('input', { bubbles: true })); }
+    const m = document.getElementById('vidEnMatch');
+    if (m && m.checked) { m.checked = false; m.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await sleep(700);
+  const heights = await page.evaluate(async () => {
+    const c = document.getElementById('videoCanvas');
+    document.getElementById('player').currentTime = 1.2;
+    await new Promise(r => setTimeout(r, 500));
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const lit = [];
+    for (let y = 0; y < c.height; y += 2) {
+      let hit = 0;
+      for (let x = 0; x < c.width; x += 4) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] > 330) { hit++; if (hit > 2) break; }
+      }
+      lit.push(hit > 2);
+    }
+    const spans = []; let st = -1;
+    lit.forEach((v, i) => { if (v && st < 0) st = i; if (!v && st >= 0) { spans.push((i - st) * 2); st = -1; } });
+    return spans;
+  });
+  // with three joined lines and English on, the bands must alternate
+  // tall (Gujarati) / short (English) rather than running tall,tall,tall
+  const tall = heights.filter(h => h > 55).length, short = heights.filter(h => h <= 55).length;
+  ck('each line is followed by its own English, not all of them at the end (' +
+     JSON.stringify(heights) + ')',
+     heights.length >= 6 && tall >= 3 && short >= 3 &&
+     heights[0] > 55 && heights[1] <= 55 && heights[2] > 55 && heights[3] <= 55);
+  // put the English back off — the check below counts Gujarati bands only
+  await page.evaluate(() => {
+    const e = document.getElementById('vidEnglish');
+    if (e.checked) { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await sleep(600);
+
   // now break the group and the same moment must draw one
   await page.evaluate(() => document.getElementById('videoClose').click());
   await sleep(500);
