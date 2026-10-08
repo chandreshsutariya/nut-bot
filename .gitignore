@@ -5,3 +5,8 @@
 # browser test deps
 audio/tests/node_modules/
 audio/tests/package-lock.json
+
+# local alignment stack (several GB, rebuilt by run-local.sh)
+audio/.venv/
+audio/__pycache__/
+audio/stamper_auth.db

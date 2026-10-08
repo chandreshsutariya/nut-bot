@@ -1,0 +1,29 @@
+# Auto stamping — the alignment stack behind stamper_server.py.
+#
+# Nothing here is needed to STAMP BY HAND or to export SRTs or video: open
+# stamper.html (or word-stamper.html) in Chrome and all of that works with no
+# Python at all. This file is only for the 🤖 Auto stamp button.
+#
+#   python3 -m venv .venv && . .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# ffmpeg must also be on PATH — it is not a pip package:
+#   macOS    brew install ffmpeg
+#   Debian   sudo apt install ffmpeg
+#   Windows  winget install Gyan.FFmpeg
+
+# Whisper transcription + forced alignment. Pulls in torch and torchaudio.
+stable-ts>=2.17
+
+# Romanisation for the MMS forced aligner (torchaudio MMS_FA), which is both
+# more accurate on sung Gujarati and about ten times faster than aligning with
+# Whisper. align_lyrics.py falls back to Whisper without it, so this is
+# strictly optional — but it is the one that makes the results good.
+uroman>=1.3
+
+# Reading and writing the separated audio the aligner works on.
+soundfile>=0.12
+
+# Vocal separation. Optional, and slow, but instruments are what make an
+# aligner lose its place in the middle of a bhajan — leave it in.
+demucs>=4.0
