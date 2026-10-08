@@ -1,0 +1,42 @@
+{
+  "name": "word-stamper-desktop",
+  "productName": "Word Stamper",
+  "version": "1.0.0",
+  "description": "Time Gujarati kirtan lyrics against an MP3 — offline, with auto stamping built in",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "engine": "node build-engine.js",
+    "dist": "npm run engine && electron-builder",
+    "dist:mac": "npm run engine && electron-builder --mac",
+    "dist:win": "npm run engine && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "org.kirtan.wordstamper",
+    "productName": "Word Stamper",
+    "files": ["main.js", "package.json"],
+    "extraResources": [
+      { "from": "../stamper.html", "to": "stamper.html" },
+      { "from": "../jay-divya-murti-ghanshyam.json", "to": "jay-divya-murti-ghanshyam.json" },
+      { "from": "engine", "to": "engine" }
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }]
+    },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "linux": { "target": ["AppImage"], "category": "Audio" }
+  }
+}

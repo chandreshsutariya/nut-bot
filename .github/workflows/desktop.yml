@@ -1,0 +1,68 @@
+# Build the desktop app for Windows and macOS.
+#
+# Run it from the Actions tab (workflow_dispatch) or by pushing a v* tag. The
+# heavy part — torch, PyInstaller, several GB — happens on GitHub's machines
+# rather than yours, and each platform is built on its own kind of machine
+# because PyInstaller cannot cross-compile.
+#
+# The artifacts are an .exe installer and a .dmg. Neither is code-signed, so
+# Windows SmartScreen and macOS Gatekeeper will warn on first run. Signing
+# needs paid certificates; see README.md.
+name: desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            cmd: dist:win
+          - os: macos-14
+            name: macos
+            cmd: dist:mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'   # torch wheels are reliably available here
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: ffmpeg (macOS)
+        if: matrix.name == 'macos'
+        run: brew install ffmpeg
+
+      - name: ffmpeg (Windows)
+        if: matrix.name == 'windows'
+        run: choco install ffmpeg -y
+
+      - name: Install Electron
+        working-directory: audio/desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: audio/desktop
+        run: npm run ${{ matrix.cmd }}
+        env:
+          # unsigned: publishing a signed build needs certificates in secrets
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: word-stamper-${{ matrix.name }}
+          path: |
+            audio/desktop/dist/*.exe
+            audio/desktop/dist/*.dmg
+          if-no-files-found: error

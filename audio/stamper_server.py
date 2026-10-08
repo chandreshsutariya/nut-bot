@@ -61,7 +61,13 @@ from pathlib import Path
 import align_lyrics as al
 import stamper_auth as auth
 
-ROOT = Path(__file__).resolve().parent
+# Where stamper.html and friends live. A frozen build (PyInstaller, used by
+# the desktop app) unpacks to a temp directory and rewrites __file__, so it
+# looks in the bundle instead.
+if getattr(sys, "frozen", False):
+    ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+else:
+    ROOT = Path(__file__).resolve().parent
 MAX_BODY = 300 * 1024 * 1024  # generous cap for base64 audio uploads
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3"}
 

@@ -10,3 +10,13 @@ audio/tests/package-lock.json
 audio/.venv/
 audio/__pycache__/
 audio/stamper_auth.db
+
+# desktop build output
+audio/desktop/node_modules/
+audio/desktop/engine/
+audio/desktop/dist/
+audio/desktop/.build/
+
+# these are source, not data
+!audio/desktop/package.json
+!audio/tests/package.json
