@@ -592,6 +592,24 @@
   }
   .bigcol .hint b { font-weight: 600; color: var(--text-2); }
   .bigcol .hint b.mismatch { color: var(--danger); }
+  /* Line numbers down the middle. Which Gujarati line a translation belongs to
+     is the question this screen exists to answer, and counting rows by eye
+     over thirty-odd lines is how people get it wrong. */
+  #lyricsNums {
+    flex: 0 0 auto; display: flex; flex-direction: column;
+    overflow: hidden; user-select: none;
+  }
+  #lyricsNums .pad { height: calc(var(--t-body) * var(--lh-body) + 5px); flex: none; }
+  #lyricsNumsInner {
+    flex: 1; min-height: 0; overflow: hidden;
+    padding: 14px 0;                       /* matches the textareas' padding */
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; line-height: calc(19px * 1.9);   /* the rows they sit beside */
+    color: var(--dim); text-align: center;
+  }
+  #lyricsNumsInner div { min-width: 2.4ch; }
+  /* the row the caret is on, on either side */
+  #lyricsNumsInner div.here { color: var(--accent); font-weight: 700; }
   @media (max-width: 760px) { #bigCols { flex-direction: column; } }
 
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
@@ -1268,13 +1286,6 @@
         </div>
         <div id="vidPanes">
         <div class="vid-pane on" id="vidPaneVideo">
-        <h2>Stamping mode</h2>
-        <select id="vidMode" style="width:100%;">
-          <option value="word" selected>Word by word</option>
-          <option value="line">Line by line</option>
-          <option value="lineend">Line start + end</option>
-        </select>
-        <div class="hint">How the video follows your stamps — the same setting as the sidebar.</div>
         <h2>Format</h2>
         <select id="vidFormat" style="width:100%;">
           <option value="vertical" selected>📱 Vertical (reels / shorts)</option>
@@ -1311,6 +1322,13 @@
         </div>
 
         <div class="vid-pane" id="vidPaneText">
+        <h2>Stamping mode</h2>
+        <select id="vidMode" style="width:100%;">
+          <option value="word" selected>Word by word</option>
+          <option value="line">Line by line</option>
+          <option value="lineend">Line start + end</option>
+        </select>
+        <div class="hint">How the video follows your stamps — the same setting as the sidebar.</div>
         <h2>Gujarati line</h2>
         <select id="vidFont" style="width:100%;"></select>
         <div class="vid-colors" style="margin-top:6px;">
@@ -1729,6 +1747,7 @@
           <b id="lyricsBigN"></b></label>
         <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
       </div>
+      <div id="lyricsNums" aria-hidden="true"><div class="pad"></div><div id="lyricsNumsInner"></div></div>
       <div class="bigcol">
         <label class="hint">🌐 English (optional) — one line per Gujarati line
           <b id="lyricsEnBigN"></b></label>
@@ -2958,7 +2977,39 @@
     if (lyricsSyncing) return;
     lyricsSyncing = true;
     $(to).scrollTop = $(from).scrollTop;
+    $('lyricsNumsInner').scrollTop = $(from).scrollTop;   // the gutter rides along
     requestAnimationFrame(() => { lyricsSyncing = false; });
+  }
+
+  // One number per row, down the middle. Both columns are nowrap with the same
+  // line height, so row N really is line N on both sides and a single column of
+  // numbers can serve them both.
+  function refreshLyricsNums() {
+    const n = Math.max(1,
+      $('lyricsBig').value.split('\n').length,
+      $('lyricsEnBig').value.split('\n').length);
+    const box = $('lyricsNumsInner');
+    if (box.childElementCount !== n) {
+      const f = document.createDocumentFragment();
+      for (let i = 1; i <= n; i++) {
+        const d = document.createElement('div');
+        d.textContent = i;
+        f.appendChild(d);
+      }
+      box.innerHTML = '';
+      box.appendChild(f);
+    }
+    markLyricsCaret();
+  }
+
+  // which line the caret is on, in whichever box has it
+  function markLyricsCaret() {
+    const el = document.activeElement;
+    let row = -1;
+    if (el && (el.id === 'lyricsBig' || el.id === 'lyricsEnBig'))
+      row = el.value.slice(0, el.selectionStart).split('\n').length - 1;
+    const kids = $('lyricsNumsInner').children;
+    for (let i = 0; i < kids.length; i++) kids[i].classList.toggle('here', i === row);
   }
 
   // The lines pair up by position, so a different count on each side means
@@ -2977,6 +3028,7 @@
     $('lyricsBig').value = $('lyrics').value;
     $('lyricsEnBig').value = $('lyricsEn').value;
     refreshLyricsCounts();
+    refreshLyricsNums();
     $('lyricsModal').classList.add('show');
     $(focusEn ? 'lyricsEnBig' : 'lyricsBig').focus();
     $('lyricsBig').scrollTop = $('lyricsEnBig').scrollTop = 0;   // level to start
@@ -4547,7 +4599,7 @@
   // the active colour clipped to however far the singing has got. The edge of
   // the clip moves across the word currently being sung, so the colour creeps
   // through the line rather than jumping from word to word.
-  function vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts, spanOf, baseCol, actCol, glow, allLit) {
+  function vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts, spanOf, baseCol, actCol, glow, allLit, fontPx) {
     let x = x0;
     for (const tk of row) {
       vidPaint(ctx, tk.text, x, cy, hexA(baseCol, 0.9 * alpha), alpha, ts, null, 0);
@@ -4569,13 +4621,22 @@
       }
     }
     if (edge <= x0) return;
+    // A hard edge reads as a wiper blade. The colour arrives over a band
+    // instead, so a word lights up rather than being cut into.
+    const soft = Math.max(6, (fontPx || 48) * 0.45);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, cy - c.height, edge, c.height * 2);
+    ctx.rect(0, cy - c.height, edge + soft, c.height * 2);   // room for the tail
     ctx.clip();
+    const grad = ctx.createLinearGradient(edge - soft, 0, edge + soft, 0);
+    grad.addColorStop(0, hexA(actCol, alpha));
+    grad.addColorStop(1, hexA(actCol, 0));
+    // the outline was already laid down by the base pass, so this pass puts
+    // the fill on alone — a second outline would have a hard edge of its own
+    const noStroke = { ...ts, strokeW: 0 };
     x = x0;
     for (const tk of row) {
-      vidPaint(ctx, tk.text, x, cy, hexA(actCol, alpha), alpha, ts, hexA(actCol, 0.7 * alpha), glow);
+      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(actCol, 0.7 * alpha), glow);
       x += ctx.measureText(tk.text + ' ').width;
     }
     ctx.restore();
@@ -4696,7 +4757,7 @@
         const cy = top + rowH / 2;
         if (wipeOn) {
           vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
-            tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit);
+            tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit, fontPx);
         } else {
           let x = x0;
           for (const tk of row) {
@@ -4742,7 +4803,7 @@
           const cy = top + enRowH / 2;
           if (wipeOn) {
             vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
-              tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit);
+              tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit, enPx);
           } else {
             let x = x0;
             for (const tk of row) {
@@ -6444,6 +6505,7 @@
   $('lyricsBig').addEventListener('input', () => {
     $('lyrics').value = $('lyricsBig').value;   // realtime mirror to the sidebar
     refreshLyricsCounts();
+    refreshLyricsNums();
     clearTimeout(lyricsTimer);
     lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
   });
@@ -6455,6 +6517,7 @@
   $('lyricsEnBig').addEventListener('input', () => {
     $('lyricsEn').value = $('lyricsEnBig').value;   // realtime mirror
     refreshLyricsCounts();
+    refreshLyricsNums();
     clearTimeout(enTimer);
     enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
   });
@@ -6462,6 +6525,11 @@
   // arrow keys or a caret running off the bottom while you type
   $('lyricsBig').addEventListener('scroll', () => syncLyricsScroll('lyricsBig', 'lyricsEnBig'));
   $('lyricsEnBig').addEventListener('scroll', () => syncLyricsScroll('lyricsEnBig', 'lyricsBig'));
+  for (const id of ['lyricsBig', 'lyricsEnBig']) {
+    $(id).addEventListener('keyup', markLyricsCaret);
+    $(id).addEventListener('click', markLyricsCaret);
+    $(id).addEventListener('blur', markLyricsCaret);
+  }
 
   // ---------- ⋮ menu (export & settings) ----------
   $('menuBtn').addEventListener('click', e => {

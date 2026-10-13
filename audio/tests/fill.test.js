@@ -103,6 +103,32 @@ const P = { app: 'word-stamper', v: 1, lyrics: LINE, english: 'Jay divya murti G
      s2.edge > s1.edge + 50 && s3.edge > s2.edge + 50);
   ck('by the last word the line has filled (' + s3.blue + ' base px left)', s3.blue < 200);
 
+  // The leading edge is a band, not a blade: sample a strip of the row and
+  // count how many columns hold a blend of the two colours rather than one or
+  // the other. A hard cut gives almost none.
+  const softness = await page.evaluate(async () => {
+    document.getElementById('player').currentTime = 5.5;
+    await new Promise(r => setTimeout(r, 480));
+    const c = document.getElementById('videoCanvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let blend = 0, pure = 0;
+    for (let x = 0; x < c.width; x++) {
+      let sawBlend = false, sawPure = false;
+      for (let y = 0; y < c.height; y += 2) {
+        const i = (y * c.width + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (r + g + b < 60) continue;                 // background
+        if (r > 150 && b < 90) sawPure = true;        // all the way red
+        else if (b > 150 && r < 90) sawPure = true;   // all the way blue
+        else if (r > 40 && b > 40) sawBlend = true;   // part way between
+      }
+      if (sawBlend) blend++; else if (sawPure) pure++;
+    }
+    return { blend, pure };
+  });
+  ck('the colour arrives over a band rather than a hard cut (' +
+     softness.blend + ' blended columns)', softness.blend > 10);
+
   // it creeps rather than stepping: the edge moves while a single word is held
   const a = await at(5.2), c2 = await at(6.4);
   ck('and it moves between one word and the next (' + a.edge + ' -> ' + c2.edge + 'px)',
