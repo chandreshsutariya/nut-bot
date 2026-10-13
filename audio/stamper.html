@@ -616,6 +616,7 @@
   #previewText {
     font-size: 34px; font-weight: 700; color: #4ade80; text-align: center;
     line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
+    overflow-wrap: anywhere;      /* a word wider than the screen still fits */
   }
   /* the sung word lights up here exactly as it does on the stamping page */
   #previewText .pw, #previewTextEn .pw { padding: 0 2px; }
@@ -628,6 +629,7 @@
     font-size: 20px; color: #e8ecf4; opacity: .85; text-align: center;
     line-height: 1.5; max-width: 90%; margin-top: 14px;
     text-shadow: 2px 2px 8px rgba(0,0,0,.8);
+    overflow-wrap: anywhere;
   }
   /* The English is a second line of the same lyric, so it is set at the same
      size as the Gujarati AND laid out the same way — a row of separate words
@@ -1097,8 +1099,9 @@
       <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
       <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
-        word 2 takes word 2's, and so on. A word you <b>add</b> takes the time of the word just
-        before it — so splitting one word in two leaves the rest of the line where it was. Edit the
+        word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
+        word before it, so it is sung at a moment of its own — splitting one word in two leaves
+        every other word in the line exactly where it was. Edit the
         words here or on the page with <b>✏ Edit words</b>; drag one in the timeline's 🌐 row to
         place it yourself. Leave a line blank to skip it.</div>
     </details>
@@ -1680,6 +1683,7 @@
         track fills. The other two styles colour one word at a time instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
+      <p><b>Drag the lyrics</b> straight on the preview to place them — it writes the same Position on screen settings the sliders do, and picks the text up from exactly where it is. A line too wide for the frame wraps onto the next, and a single word too wide for the frame is broken rather than running off the edge.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
       <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
@@ -1687,6 +1691,7 @@
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
       <p><b>✏ Edit words</b> (or <kbd>W</kbd>) makes the words on the page editable: type over one, or put a space in the middle of one to split it in two. The piece you split off keeps the time of the word it came from, so the rest of the line does not move. Whatever you change is written straight back to the lyrics boxes, which is the same path an edit typed into those boxes takes — there is only one copy of the lyrics.</p>
+      <p><b>⌘Z</b> / <b>Ctrl+Z</b> undoes in the lyrics boxes, a word or a line at a time, and <kbd>⇧</kbd> with it redoes. The Gujarati and the English each keep their own history.</p>
       <p>Click any word to put the cursor there. The song is left exactly where it is, so you can reposition the cursor mid-verse without losing your place; <kbd>⇧←</kbd> / <kbd>⇧→</kbd> step it a word at a time and <kbd>⇧↑</kbd> / <kbd>⇧↓</kbd> a line at a time. <b>Double-click</b> a stamped word to play the song from it. Each line's <b>🗑</b> button deletes that line's stamps.</p>
       <p style="margin-top:10px;"><b>Editing</b></p>
       <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
@@ -2204,6 +2209,26 @@
         if (!e.auto) { if (!e.extra) g++; continue; }
         e.start = gu.length ? gu[Math.min(g, gu.length - 1)] : null;
         g++;
+      }
+      // Added words start on the stamp of the word before them, which means
+      // they never light on their own — the highlight picks the LAST word at a
+      // given moment, so the word they were added after would be skipped. They
+      // are spread across the gap to the next word instead, so each one is sung
+      // at a moment of its own. Nothing but the added words moves.
+      for (let k = 0; k < list.length; k++) {
+        if (!list[k].extra) continue;
+        let j = k;
+        while (j + 1 < list.length && list[j + 1].extra) j++;   // the whole run
+        const before = k > 0 ? list[k - 1].start : null;
+        let after = (j + 1 < list.length) ? list[j + 1].start : lineEndTime(ln);
+        if (before === null) { k = j; continue; }
+        if (after == null || after <= before) {
+          for (let q = k; q <= j; q++) list[q].start = before;
+          k = j; continue;
+        }
+        const step = (after - before) / (j - k + 2);
+        for (let q = k; q <= j; q++) list[q].start = +(before + step * (q - k + 1)).toFixed(3);
+        k = j;
       }
     }
   }
@@ -2969,6 +2994,77 @@
   function closeDataBox() { $('dataModal').classList.remove('show'); }
 
   // ---------- fullscreen lyrics editor ----------
+  // ---------- undo for the lyrics boxes ----------
+  // The browser's own undo cannot work here: each box mirrors its text into
+  // the other by assigning .value, and assigning .value wipes the native undo
+  // stack. So the text keeps its own history — one per language, shared by the
+  // sidebar box and the full-screen one, because they are the same text.
+  const TEXT_DOCS = {
+    gj: { boxes: ['lyrics', 'lyricsBig'], stack: [], redo: [], timer: null },
+    en: { boxes: ['lyricsEn', 'lyricsEnBig'], stack: [], redo: [], timer: null },
+  };
+  const textDocOf = el => {
+    if (!el || !el.id) return null;
+    for (const k in TEXT_DOCS) if (TEXT_DOCS[k].boxes.indexOf(el.id) >= 0) return k;
+    return null;
+  };
+  const textValue = k => $(TEXT_DOCS[k].boxes[0]).value;
+
+  // Snapshot once typing settles, so one undo takes back a word or a line
+  // rather than a single letter.
+  // Seeded from `beforeinput`, which runs while the box still holds the text
+  // as it was — seeding on `input` would make the first keystroke its own step
+  // and leave the empty box unreachable.
+  function textSeed(k) {
+    const d = TEXT_DOCS[k];
+    if (!d.stack.length) d.stack.push(textValue(k));
+  }
+
+  function textTouched(k) {
+    const d = TEXT_DOCS[k];
+    textSeed(k);
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => {
+      const v = textValue(k);
+      if (d.stack[d.stack.length - 1] === v) return;
+      d.stack.push(v);
+      if (d.stack.length > 120) d.stack.shift();
+      d.redo.length = 0;                                // a new edit forks history
+    }, 450);
+  }
+
+  function textApply(k, v) {
+    const d = TEXT_DOCS[k];
+    for (const id of d.boxes) { const el = $(id); if (el) el.value = v; }
+    if (k === 'gj') remapWordsFromLyrics();
+    else { updateEnLines(); refreshEnDom(); }
+    refreshLyricsCounts();
+    refreshLyricsNums();
+    saveLocal();
+  }
+
+  function textUndo(k) {
+    const d = TEXT_DOCS[k];
+    clearTimeout(d.timer);
+    const now = textValue(k);
+    // an unsettled burst counts as a step, or the last thing typed is unreachable
+    if (d.stack.length && d.stack[d.stack.length - 1] !== now) d.stack.push(now);
+    if (d.stack.length < 2) { toast('Nothing to undo in the lyrics', true); return; }
+    d.redo.push(d.stack.pop());
+    textApply(k, d.stack[d.stack.length - 1]);
+    toast('Lyrics undo');
+  }
+
+  function textRedo(k) {
+    const d = TEXT_DOCS[k];
+    clearTimeout(d.timer);
+    if (!d.redo.length) { toast('Nothing to redo in the lyrics', true); return; }
+    const v = d.redo.pop();
+    d.stack.push(v);
+    textApply(k, v);
+    toast('Lyrics redo');
+  }
+
   // The two columns are read across, line by line, so they scroll as one.
   // A guard stops the echo: setting B's scrollTop fires B's own handler, which
   // would set A's back, and both judder.
@@ -4339,6 +4435,9 @@
   // its stamp, bright while sung); when the focus moves on, the finished line
   // rolls up and away while the next one glides up into its place
   let vidFocus = -1, vidPrevFocus = -1, vidTransT = -1, vidLit = false, vidLitT = -1;
+  // where the reading line was last painted, in canvas pixels — what lets a
+  // drag pick the text up from where it is instead of jumping
+  let vidLastBlock = null;
   let vidPitch = 0;              // smoothed distance between stacked lines
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
@@ -4540,16 +4639,46 @@
   }
 
   // break tokens into centered rows that fit the canvas width
+  // Break a word that is wider than the whole frame. Nothing can be placed
+  // between two spaces here, so it is split into pieces that fit — on grapheme
+  // clusters, because a Gujarati letter and the marks on it are one thing and
+  // splitting between them produces glyphs that do not exist.
+  let vidGraphemes = null;
+  function vidSplitWide(ctx, tk, maxW) {
+    if (vidGraphemes === null) {
+      try { vidGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' }); }
+      catch (e) { vidGraphemes = false; }
+    }
+    const chars = vidGraphemes
+      ? [...vidGraphemes.segment(tk.text)].map(x => x.segment)
+      : Array.from(tk.text);
+    const out = [];
+    let cur = '';
+    for (const ch of chars) {
+      if (cur && ctx.measureText(cur + ch).width > maxW) {
+        out.push({ ...tk, text: cur, br: out.length === 0 ? tk.br : false });
+        cur = '';
+      }
+      cur += ch;
+    }
+    if (cur) out.push({ ...tk, text: cur, br: out.length === 0 ? tk.br : false });
+    return out.length ? out : [tk];
+  }
+
   function vidWrap(ctx, tokens, maxW) {
     const rows = [];
     let row = [], w = 0;
-    for (const tk of tokens) {
-      const tw = ctx.measureText(tk.text + ' ').width;
-      // tk.br starts a new row whatever the width: it is where one line of a
-      // group ends and the next begins, and a couplet must read as two lines
-      if (row.length && (tk.br || w + tw > maxW)) { rows.push(row); row = []; w = 0; }
-      row.push(tk);
-      w += tw;
+    for (const tk0 of tokens) {
+      const parts = ctx.measureText(tk0.text).width <= maxW
+        ? [tk0] : vidSplitWide(ctx, tk0, maxW);
+      for (const tk of parts) {
+        const tw = ctx.measureText(tk.text + ' ').width;
+        // tk.br starts a new row whatever the width: it is where one line of a
+        // group ends and the next begins, and a couplet must read as two lines
+        if (row.length && (tk.br || w + tw > maxW)) { rows.push(row); row = []; w = 0; }
+        row.push(tk);
+        w += tw;
+      }
     }
     if (row.length) rows.push(row);
     return rows;
@@ -4722,6 +4851,7 @@
     else top = (c.height - total) / 2;
     top += dy;
     const top0 = top;
+    const topBase = top0 - dy;     // where Custom would put it, scroll aside
     // Placement is applied only while painting — the layout above is untouched,
     // so wrapping, line spacing and the scroll pitch stay put no matter how the
     // text is moved or turned.
@@ -4821,7 +4951,7 @@
       }
     }
     ctx.restore();
-    return { top: top0, bottom: top, fontPx };
+    return { top: top0, bottom: top, fontPx, base: topBase, height: total };
   }
 
   function drawVidCover(ctx, media, w, h) {
@@ -5015,6 +5145,8 @@
       // ease the slot pitch toward the focus line's real height, so wrapped
       // lines and English rows never collide with their neighbours
       if (focusInfo) {
+        vidLastBlock = { top: focusInfo.top, bottom: focusInfo.bottom,
+                         base: focusInfo.base, height: focusInfo.height };
         const lineGap = parseFloat($('vidLineGap').value);
         const target = (focusInfo.bottom - focusInfo.top) +
                        baseFontPx * ((isNaN(lineGap) ? 90 : lineGap) / 100);
@@ -6057,6 +6189,63 @@
   });
   ['change', 'pointerup', 'pointercancel', 'blur'].forEach(ev =>
     $('vidSeek').addEventListener(ev, () => { vidSeeking = false; }));
+  // Dragging the text is the obvious way to place it; the sliders stay for
+  // when a number is wanted. The drag writes the same two settings they do, so
+  // there is one way the position is stored, not two.
+  (() => {
+    const c = $('videoCanvas');
+    let drag = null;
+    const num = id => { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; };
+    const setRange = (id, v) => {
+      const el = $(id);
+      const lo = parseFloat(el.min), hi = parseFloat(el.max);
+      el.value = Math.max(lo, Math.min(hi, v));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    // canvas pixels per screen pixel — the preview is scaled down to fit
+    const scale = () => {
+      const r = c.getBoundingClientRect();
+      return r.width ? c.width / r.width : 1;
+    };
+    c.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      // Switching to Custom keeps the text exactly where it is: its vertical
+      // centre is read off the last frame rather than guessed, so picking it
+      // up does not move it first.
+      if ($('vidPos').value !== 'custom') {
+        const mid = vidLastBlock
+          ? (vidLastBlock.base + vidLastBlock.height / 2) / c.height * 100 : 50;
+        $('vidPos').value = 'custom';
+        $('vidPos').dispatchEvent(new Event('change', { bubbles: true }));
+        setRange('vidPosY', Math.round(mid));
+      }
+      drag = { x: e.clientX, y: e.clientY, px: num('vidPosX'), py: num('vidPosY'), moved: false };
+      c.setPointerCapture(e.pointerId);
+      c.style.cursor = 'grabbing';
+      e.preventDefault();
+    });
+    c.addEventListener('pointermove', e => {
+      if (!drag) { c.style.cursor = 'grab'; return; }
+      const k = scale();
+      const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      setRange('vidPosX', drag.px + dx / c.width * 100);
+      setRange('vidPosY', drag.py + dy / c.height * 100);
+    });
+    const end = e => {
+      if (!drag) return;
+      if (drag.moved) toast('Text placed — ' + Math.round(num('vidPosX')) + '% across, ' +
+                            Math.round(num('vidPosY')) + '% down');
+      drag = null;
+      c.style.cursor = 'grab';
+      try { c.releasePointerCapture(e.pointerId); } catch (err) {}
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.style.cursor = 'grab';
+    c.title = 'Drag to place the lyrics';
+  })();
+
   $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
   $('vidRecordBtn').addEventListener('click', () => {
     if (vidRendering || vidRecording) return;
@@ -6499,11 +6688,13 @@
   }
   let lyricsTimer = null;
   $('lyrics').addEventListener('input', () => {
+    textTouched('gj');
     clearTimeout(lyricsTimer);
     lyricsTimer = setTimeout(remapWordsFromLyrics, 400);
   });
   $('lyricsBig').addEventListener('input', () => {
     $('lyrics').value = $('lyricsBig').value;   // realtime mirror to the sidebar
+    textTouched('gj');
     refreshLyricsCounts();
     refreshLyricsNums();
     clearTimeout(lyricsTimer);
@@ -6511,11 +6702,13 @@
   });
   let enTimer = null;
   $('lyricsEn').addEventListener('input', () => {
+    textTouched('en');
     clearTimeout(enTimer);
     enTimer = setTimeout(() => { updateEnLines(); saveLocal(); }, 400);
   });
   $('lyricsEnBig').addEventListener('input', () => {
     $('lyricsEn').value = $('lyricsEnBig').value;   // realtime mirror
+    textTouched('en');
     refreshLyricsCounts();
     refreshLyricsNums();
     clearTimeout(enTimer);
@@ -6525,6 +6718,13 @@
   // arrow keys or a caret running off the bottom while you type
   $('lyricsBig').addEventListener('scroll', () => syncLyricsScroll('lyricsBig', 'lyricsEnBig'));
   $('lyricsEnBig').addEventListener('scroll', () => syncLyricsScroll('lyricsEnBig', 'lyricsBig'));
+  for (const id of ['lyrics', 'lyricsBig', 'lyricsEn', 'lyricsEnBig']) {
+    const el = $(id);
+    if (el) el.addEventListener('beforeinput', () => {
+      const k = textDocOf(el);
+      if (k) textSeed(k);
+    });
+  }
   for (const id of ['lyricsBig', 'lyricsEnBig']) {
     $(id).addEventListener('keyup', markLyricsCaret);
     $(id).addEventListener('click', markLyricsCaret);
@@ -6967,6 +7167,18 @@
   // keyboard
   document.addEventListener('keydown', e => {
     const tag = document.activeElement.tagName;
+
+    // ⌘Z / Ctrl+Z inside a lyrics box, before anything else looks at the key:
+    // the browser cannot undo here, so the text's own history does it.
+    const tdoc = textDocOf(document.activeElement);
+    if (tdoc && (e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
+      e.preventDefault();
+      if (e.shiftKey) textRedo(tdoc); else textUndo(tdoc);
+      return;
+    }
+    if (tdoc && (e.metaKey || e.ctrlKey) && e.code === 'KeyY') {
+      e.preventDefault(); textRedo(tdoc); return;
+    }
 
     // --- ⋮ menu ---
     if ($('menuPanel').classList.contains('open') && e.code === 'Escape') {

@@ -97,6 +97,70 @@ const EN = Array.from({ length: 40 }, (_, i) => 'english line ' + (i + 1)).join(
   await sleep(400);
   ck('and clears when they match again', !(await counts()).warn);
 
+  console.log('\nline numbers down the middle');
+  const nums = await page.evaluate(() => {
+    const ds = [...document.querySelectorAll('#lyricsNumsInner div')];
+    const g = document.getElementById('lyricsBig').getBoundingClientRect();
+    const e = document.getElementById('lyricsEnBig').getBoundingClientRect();
+    const n = document.getElementById('lyricsNums').getBoundingClientRect();
+    return { count: ds.length, first: ds[0] && ds[0].textContent,
+             last: ds[ds.length - 1] && ds[ds.length - 1].textContent,
+             between: n.left >= g.right - 2 && n.right <= e.left + 2 };
+  });
+  ck('one number per line (' + nums.count + ', ' + nums.first + '…' + nums.last + ')',
+     nums.count === 40 && nums.first === '1' && nums.last === '40');
+  ck('and they sit between the two columns', nums.between);
+  await page.evaluate(() => { document.getElementById('lyricsBig').scrollTop = 300; });
+  await sleep(300);
+  ck('the gutter scrolls with them', await page.evaluate(() =>
+    Math.round(document.getElementById('lyricsNumsInner').scrollTop) === 300));
+  await page.evaluate(() => { document.getElementById('lyricsBig').scrollTop = 0; });
+  await sleep(250);
+
+  console.log('\nundo in the lyrics boxes');
+  // The browser cannot undo here — mirroring the text into the other box by
+  // assigning .value wipes its native stack — so the text keeps its own.
+  const z = async (shift) => {
+    await page.keyboard.down('Meta');
+    if (shift) await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyZ');
+    if (shift) await page.keyboard.up('Shift');
+    await page.keyboard.up('Meta');
+    await sleep(450);
+  };
+  const vals = () => page.evaluate(() => ({
+    gj: document.getElementById('lyricsBig').value,
+    gjSide: document.getElementById('lyrics').value,
+    en: document.getElementById('lyricsEnBig').value,
+  }));
+  await type('lyricsBig', 'one\ntwo');
+  await sleep(700);
+  await page.click('#lyricsBig');
+  await page.keyboard.press('End');
+  await page.keyboard.type('\nthree');
+  await sleep(700);
+  await page.keyboard.type('\nfour');
+  await sleep(700);
+  ck('typing builds up', (await vals()).gj === 'one\ntwo\nthree\nfour');
+  await z();
+  ck('⌘Z takes back the last thing typed (' + JSON.stringify((await vals()).gj) + ')',
+     (await vals()).gj === 'one\ntwo\nthree');
+  await z();
+  ck('and again, a step at a time', (await vals()).gj === 'one\ntwo');
+  ck('the sidebar box follows it', (await vals()).gjSide === 'one\ntwo');
+  await z(true);
+  ck('⌘⇧Z puts it back', (await vals()).gj === 'one\ntwo\nthree');
+
+  // the English has a history of its own
+  await page.click('#lyricsEnBig');
+  await page.keyboard.press('End');
+  await page.keyboard.type('\nEXTRA');
+  await sleep(700);
+  const before = (await vals()).gj;
+  await z();
+  const after = await vals();
+  ck('English undo leaves the Gujarati alone', after.gj === before && !/EXTRA/.test(after.en));
+
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(() => {}), sleep(5000)]);

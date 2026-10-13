@@ -111,9 +111,13 @@ const enState = page => page.evaluate(() =>
   ck('splitting a word leaves the others exactly where they were (' +
      en.slice(0, 2).map(x => x.time).join(', ') + ')',
      en[0].time === was[0] && en[1].time === was[1]);
-  ck('the piece that was split off takes the stamp it was split from (' +
-     en[2].time + ' / ' + en[3].time + ')',
-     en[2].time === was[2] && en[3].time === was[2]);
+  // The piece it was split from keeps its stamp; the new piece goes after it,
+  // not on top of it. Sharing a stamp would mean the first one never lights —
+  // the highlight takes the last word at any moment.
+  ck('the word it was split from keeps its stamp (' + en[2].time + ')', en[2].time === was[2]);
+  ck('and the piece split off sings after it, not at the same instant (' +
+     en[2].time + ' then ' + en[3].time + ')',
+     parseFloat(en[3].time) > parseFloat(en[2].time));
   ck('the split piece carries its own stamp from then on', en[3].pinned && !en[2].pinned);
   ck('and the next line is untouched (' + en[4].time + ')', en[4].time === was[3]);
 
@@ -121,9 +125,12 @@ const enState = page => page.evaluate(() =>
   await setEn('tema thi aave\nhari NEW prabhu');
   await sleep(700);
   en = await enState(page);
-  ck('a word typed in takes the stamp of the word before it (' +
+  ck('a word typed in gets a moment of its own, between its neighbours (' +
      en.slice(3, 6).map(x => x.t + '@' + x.time).join(' ') + ')',
-     en[4].t === 'NEW' && en[4].time === en[3].time && en[5].time === '4.00s');
+     en[4].t === 'NEW' &&
+     parseFloat(en[4].time) > parseFloat(en[3].time) &&
+     parseFloat(en[4].time) < parseFloat(en[5].time) &&
+     en[3].time === '3.00s' && en[5].time === '4.00s');
 
   await setEn('tema thi aave\nhari prabhu');
   await sleep(700);

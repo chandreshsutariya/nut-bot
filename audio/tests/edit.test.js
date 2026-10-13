@@ -96,8 +96,14 @@ const retype = async (page, sel, n, text) => {
   st = await state(page);
   ck('a space splits the word in two (' + st.en.join(' ') + ')',
      st.en.length === 6 && st.en[1].startsWith('Swami@') && st.en[2].startsWith('narayan@'));
-  ck('the new piece takes the stamp it was split from (' + st.en[1] + ' / ' + st.en[2] + ')',
-     st.en[1].split('@')[1] === '2.00s' && st.en[2].split('@')[1].startsWith('2.00s'));
+  // The word it was split from keeps its stamp; the new piece sings after it.
+  // Sharing one would mean the first never lights — the highlight takes the
+  // last word at any given moment.
+  ck('the word it was split from keeps its stamp (' + st.en[1] + ')',
+     st.en[1].split('@')[1] === '2.00s');
+  ck('and the new piece sings after it, not at the same instant (' + st.en[2] + ')',
+     parseFloat(st.en[2].split('@')[1]) > 2.0 &&
+     parseFloat(st.en[2].split('@')[1]) < parseFloat(st.en[3].split('@')[1]));
   ck('and the words around it do not move (' + st.en[0] + ', ' + st.en[3] + ')',
      st.en[0] === 'shubh@1.00s' && st.en[3] === 'nam@3.00s');
   ck('the change is written back to the lyrics box (' + JSON.stringify(st.enBox.split('\n')[0]) + ')',

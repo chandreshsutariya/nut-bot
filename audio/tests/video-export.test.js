@@ -206,6 +206,97 @@ async function load(page, project) {
     ck('it reports its real resolution and frame rate', /1080×1920/.test(out.spec) && /fps/.test(out.spec));
   }
 
+  console.log('\nwrapping');
+  // A line wider than the frame wraps between words already; a single WORD
+  // wider than the frame had nothing to break on and ran off both edges.
+  await page.evaluate(() => {
+    const e = document.getElementById('lyrics');
+    e.value = 'અતિમહાસુખકારીમૂર્તિઘનશ્યામપ્રભુદયાળ';
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await sleep(900);
+  await page.evaluate(() => { document.querySelectorAll('#wordsArea .word')[0].click();
+    document.getElementById('player').currentTime = 0.6; });
+  await sleep(500);
+  const edges = await page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 450));
+    const c = document.getElementById('videoCanvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let minX = 1e9, maxX = -1, rows = 0, inb = false;
+    for (let y = 0; y < c.height; y += 2) {
+      let any = false;
+      for (let x = 0; x < c.width; x++) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] > 300) { any = true; if (x < minX) minX = x; if (x > maxX) maxX = x; }
+      }
+      if (any && !inb) rows++;
+      inb = any;
+    }
+    return { w: c.width, minX, maxX, rows };
+  });
+  ck('a word wider than the frame is broken rather than clipped (' +
+     edges.minX + '…' + edges.maxX + ' of ' + edges.w + ')',
+     edges.minX > 2 && edges.maxX < edges.w - 2 && edges.rows >= 2);
+
+  console.log('\nplacing the text by dragging it');
+  const place = () => page.evaluate(() => ({
+    pos: document.getElementById('vidPos').value,
+    x: +document.getElementById('vidPosX').value,
+    y: +document.getElementById('vidPosY').value,
+  }));
+  await page.evaluate(() => { const s = document.getElementById('vidPos');
+    s.value = 'center'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(500);
+  const p0 = await place();
+  const canvasBox = await page.evaluate(() => {
+    const r = document.getElementById('videoCanvas').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  // a press with no movement must not shift the text: switching to Custom
+  // reads the position off the last frame rather than guessing it
+  const midY = await page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 400));
+    const c = document.getElementById('videoCanvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let a = 1e9, b = -1;
+    for (let y = 0; y < c.height; y += 2)
+      for (let x = 0; x < c.width; x += 4) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] > 300) { if (y < a) a = y; if (y > b) b = y; break; }
+      }
+    return Math.round((a + b) / 2);
+  });
+  await page.mouse.move(canvasBox.x, canvasBox.y);
+  await page.mouse.down(); await page.mouse.up();
+  await sleep(600);
+  const p1 = await place();
+  const midY2 = await page.evaluate(async () => {
+    await new Promise(r => setTimeout(r, 400));
+    const c = document.getElementById('videoCanvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let a = 1e9, b = -1;
+    for (let y = 0; y < c.height; y += 2)
+      for (let x = 0; x < c.width; x += 4) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] + d[i + 1] + d[i + 2] > 300) { if (y < a) a = y; if (y > b) b = y; break; }
+      }
+    return Math.round((a + b) / 2);
+  });
+  ck('a press switches to Custom', p0.pos === 'center' && p1.pos === 'custom');
+  ck('and picking the text up does not move it (' + midY + ' → ' + midY2 + 'px)',
+     Math.abs(midY2 - midY) <= 10);
+
+  await page.mouse.move(canvasBox.x, canvasBox.y);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + 70, canvasBox.y - 90, { steps: 10 });
+  await page.mouse.up();
+  await sleep(600);
+  const p2 = await place();
+  ck('dragging moves it right and up (' + p1.x + ',' + p1.y + ' → ' + p2.x + ',' + p2.y + ')',
+     p2.x > p1.x + 3 && p2.y < p1.y - 3);
+  ck('which is the same setting the sliders write', await page.evaluate(() =>
+    document.getElementById('vidPosX').value !== '0'));
+
   ck('no uncaught page errors' + (errors.length ? ': ' + errors[0] : ''), errors.length === 0);
 
   console.log(`\n${pass} passed, ${fail} failed\n`);
