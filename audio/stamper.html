@@ -1061,7 +1061,8 @@
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
         <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
         <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
-        <button id="exportLrc" title="Enhanced LRC: every line and every word timed — for music players and karaoke apps">⬇ eLRC — word-timed lyrics (.lrc)</button>
+        <button id="exportLrc" title="Enhanced LRC: every line and every word timed — for music players and karaoke apps">⬇ eLRC — Gujarati (.lrc)</button>
+        <button id="exportLrcEn" title="The English line as its own enhanced LRC, every English word at its own time">⬇ eLRC — English (.lrc)</button>
         <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together">⬇ Lyrics .json — kirtan format</button>
         <button id="exportZip" class="primary">📦 Export folder — SRTs + eLRC + audio + project (.zip)</button>
         <div class="btn-row">
@@ -8117,12 +8118,17 @@
     download(buildLineSrt('gj'), baseName() + '_gujarati.srt');
     toast('Gujarati-only SRT exported');
   });
-  // named as the song is, so a music player finds it beside the audio file;
-  // the English eLRC ships inside the folder export
+  // named as the song is, so a music player finds it beside the audio file
   $('exportLrc').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
     download(buildElrc(), baseName() + '.lrc');
     toast('eLRC exported — every word timed');
+  });
+  $('exportLrcEn').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    if (!enLines().some(l => l)) { toast('This song has no English lines yet', true); return; }
+    download(buildElrc('en'), baseName() + '_english.lrc');
+    toast('English eLRC exported — every word timed');
   });
   $('exportKirtan').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }

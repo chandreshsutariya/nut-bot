@@ -132,6 +132,11 @@ const WANT_EN = HEAD +
     if (en !== WANT_EN) console.log('       got:\n' + en.replace(/^/gm, '       '));
   }
 
+  console.log('\nthe English button');
+  const e = await grab('exportLrcEn', '.lrc');
+  ck('it downloads the English on its own (' + (e && e.name) + ')', !!e && e.name === 'song_english.lrc');
+  ck('the same English eLRC the folder export carries', !!e && e.data.toString('utf8') === WANT_EN);
+
   console.log('\nwith the offset applied to exports');
   await load({ ...PROJECT, offset: 0.2, offsetInExport: true });
   const o = await grab('exportLrc', '.lrc');
@@ -148,6 +153,12 @@ const WANT_EN = HEAD +
   ck('each line is timed once, its words with it, and still closes with its end',
      /^\[00:01\.00\] <00:01\.00> aaa bbb ccc <00:05\.00>$/m.test(lt) &&
      /^\[00:05\.00\] <00:05\.00> ddd eee <01:00\.00>$/m.test(lt));
+
+  console.log('\na song with no English');
+  await load({ ...PROJECT, english: '', enPins: [] });
+  const none = await grab('exportLrcEn', '.lrc');
+  const said = await page.evaluate(() => document.getElementById('toast') ? document.getElementById('toast').textContent : '');
+  ck('the English button says so instead of writing an empty file (' + said + ')', !none && /no English/.test(said));
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
