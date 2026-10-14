@@ -47,13 +47,19 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   // what the stand-in server saw, and how it answers
   let render = true;
   const seen = { projects: [], uploads: {}, starts: 0, cancels: 0, cancelIds: [], fonts: new Set(), renderPosts: 0 };
-  let busyOnce = false;                              // answer the next export with "already making one"
+  let busyOnce = false;
+  let checking = 0;                              // answer the next export with "already making one"
   let script = [];                                   // the statuses a job goes through, one a poll
   const srv = http.createServer((rq, rs) => {
     const json = (o, code = 200) => { rs.writeHead(code, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(o)); };
     const body = () => new Promise(r => { const c = []; rq.on('data', d => c.push(d)); rq.on('end', () => r(Buffer.concat(c))); });
     const u = rq.url.split('?')[0];
-    if (u === '/api/health') return json({ ok: true, user: 'tester', render, fonts: render ? fontMap : {} });
+    if (u === '/api/health') {
+      // `checking` answers "not checked yet" that many times before it is ready
+      if (checking > 0) { checking--; return json({ ok: true, user: 'tester', render: false, renderWhy: 'not checked yet', fonts: fontMap }); }
+      return json({ ok: true, user: 'tester', render, renderWhy: render ? '' : 'Playwright is not installed (pip install playwright)',
+                    fonts: render ? fontMap : {} });
+    }
     if (u.startsWith('/fonts/')) {
       const f = path.join(ROOT, 'fonts', path.basename(u));
       seen.fonts.add(path.basename(u));
@@ -88,6 +94,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
     args: ['--autoplay-policy=no-user-gesture-required'], defaultViewport: { width: 1512, height: 980 } });
   const page = await b.newPage();
+  const pageMain = page;
   const cdp = await page.target().createCDPSession();
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: TMP });
   const errs = [];
@@ -95,7 +102,8 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   let answer = true;                                 // how the next confirm() is answered
   page.on('dialog', d => (answer ? d.accept() : d.dismiss()));
 
-  const open = async () => {
+  const open = async (pg) => {
+    const page = pg || pageMain;
     await page.goto(URL);
     await page.evaluate(() => localStorage.clear());
     await page.evaluate(() => new Promise(r => {
@@ -253,6 +261,9 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
     fonts: [...document.getElementById('vidFont').options].map(o => o.textContent)
   }));
   ck('the page makes it itself (' + ui2.engine + ')', !/server/.test(ui2.engine));
+  const note2 = await page.evaluate(() => document.getElementById('vidQualityNote').textContent);
+  ck('and the panel gives the server\'s reason (' + note2.slice(note2.indexOf('The server')) + ')',
+     /The server cannot make videos yet — Playwright is not installed/.test(note2));
   ck('and the button says so (' + ui2.button + ')', /made in this browser/.test(ui2.button));
   const rt = await page.evaluate(() => {
     // a real browser fires both when a different option is picked
@@ -274,6 +285,34 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
     });
   }
   ck('and nothing is sent to the server', !!made2 && seen.renderPosts === posts);
+
+  console.log('\na server still checking its tools');
+  render = true; checking = 2;
+  await open();
+  const early = await page.evaluate(() => document.getElementById('vidRecordBtn').textContent);
+  await sleep(7500);
+  const later = await page.evaluate(() => document.getElementById('vidRecordBtn').textContent);
+  ck('is asked again, and once ready the export goes there (' + early + ' → ' + later + ')',
+     /made on the server/.test(later));
+
+  console.log('\na browser that cannot make it frame by frame');
+  render = false;
+  const p3 = await b.newPage();
+  p3.on('pageerror', e => errs.push(e.message));
+  p3.on('dialog', d => d.accept());
+  await p3.evaluateOnNewDocument(() => { delete window.AudioEncoder; });   // as in Safari
+  await open(p3);
+  const ui3 = await p3.evaluate(() => ({
+    engine: document.querySelector('#vidEngine option[value="auto"]').textContent,
+    button: document.getElementById('vidRecordBtn').textContent,
+    note: document.getElementById('vidQualityNote').textContent
+  }));
+  ck('the choice says what it needs (' + ui3.engine + ')', /needs Chrome or Edge/.test(ui3.engine));
+  ck('the button says it records live (' + ui3.button + ')', /real time/.test(ui3.button));
+  ck('and the panel says why, and where it would be frame by frame',
+     /cannot make it frame by frame/.test(ui3.note) && /Chrome or Edge/.test(ui3.note) &&
+     /The server cannot make videos yet/.test(ui3.note));
+  await p3.close();
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);

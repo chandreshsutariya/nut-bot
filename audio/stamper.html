@@ -3445,7 +3445,7 @@
       /* #auto-end */
       /* #server */
       if (d && d.fonts && Object.keys(d.fonts).length) vidUseServedFonts(d.fonts);
-      if (d && d.render) vidServerReady();
+      if (d && d.ok) vidServerCheck(d, 0);
       /* #server-end */
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
@@ -4820,6 +4820,7 @@
   let vidRendering = false;           // an offline frame-by-frame render is running
   let vidBgUnder = false;             // a background video goes underneath later, on the server
   let vidServerRender = null;         // set when the server can draw and encode the video
+  let vidServerWhy = '';              // and when it cannot, the reason it gave
   let vidRenderStats = null;          // how the last offline render went
   let vidScroll = null;               // smoothed continuous scroll position, in lines
   let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
@@ -6427,9 +6428,20 @@
   // and always makes the video in the browser.
   function vidServerReady() {
     vidServerRender = startServerRender;
-    const opt = $('vidEngine').querySelector('option[value="auto"]');
-    if (opt) opt.textContent = 'Export: on the server — best quality';
+    vidServerWhy = '';
     refreshQualityUI();
+  }
+
+  // What the server says about making videos. A server that has just started
+  // is still checking its tools, so it is asked again for a minute; one that
+  // cannot make them says why, and the export panel shows that reason.
+  function vidServerCheck(d, tries) {
+    if (d.render) { vidServerReady(); return; }
+    vidServerWhy = d.renderWhy || 'it has not been set up to make videos';
+    refreshQualityUI();
+    if (/not checked yet/.test(vidServerWhy) && tries < 20)
+      setTimeout(() => fetch('/api/health').then(r => r.ok ? r.json() : null)
+        .then(x => { if (x && x.ok) vidServerCheck(x, tries + 1); }).catch(() => {}), 3000);
   }
 
   // an upload as it is, not as text, with its progress on the bar
@@ -6721,6 +6733,11 @@
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
     const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
+    // the first export choice names what it will really do here
+    const auto = $('vidEngine').querySelector('option[value="auto"]');
+    if (auto) auto.textContent = vidServerRender ? 'Export: on the server — best quality'
+      : vidCanUseOffline() ? 'Export: frame by frame — best quality'
+      : 'Export: frame by frame — needs Chrome or Edge';
     // the button says where the video will be made, before it is pressed
     $('vidRecordBtn').textContent = onServer ? '☁ Export video — made on the server'
       : vidOfflineChoice() ? '⏺ Export video — made in this browser' : '⏺ Record video in real time';
@@ -6743,6 +6760,14 @@
         note += ' The background video is stepped frame by frame too, which takes longer than the song.';
     } else if (uhd)
       note += ' Recorded in real time; on a slower machine 4K can drop frames.';
+    // why it is not being made on the server, or frame by frame, said plainly
+    if (!onServer && vidServerWhy) note += ' The server cannot make videos yet — ' + vidServerWhy + '.';
+    if (!onServer && !vidCanUseOffline() && $('vidEngine').value !== 'realtime') {
+      const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+      note += ' ' + (safari ? 'Safari' : 'This browser') + ' cannot make it frame by frame' +
+              (safari ? ' — it has no audio encoder for it' : '') + ', so it is recorded in real time; ' +
+              'in Chrome or Edge it is made frame by frame.';
+    }
     if (h265 && onServer) note += ' The server makes H.264, which every player opens.';
     else if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
