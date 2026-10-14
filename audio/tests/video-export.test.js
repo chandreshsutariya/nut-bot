@@ -98,6 +98,9 @@ async function load(page, project) {
     defaultViewport: { width: 1400, height: 900 }
   });
   const page = await browser.newPage();
+  // the finished video downloads itself; keep it out of the real Downloads
+  const cdp = await page.target().createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: TMP });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());

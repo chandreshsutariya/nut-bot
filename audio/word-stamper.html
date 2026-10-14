@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (ada6b04) by tools/make-share.js — do not edit
+  Generated from stamper.html (a530925) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1247,7 +1247,7 @@
           <option value="h265">H.265 / HEVC — smaller file</option>
         </select>
         <select id="vidEngine" style="width:100%;margin-top:6px;">
-          <option value="auto" selected>Export: fast, frame-accurate</option>
+          <option value="auto" selected>Export: frame by frame — best quality</option>
           <option value="realtime">Export: record in real time</option>
         </select>
         <div class="hint" id="vidQualityNote"></div>
@@ -4738,10 +4738,25 @@
     ctx.shadowOffsetY = 0;
   }
 
+  // Chrome puts canvas text on whole pixels up and down: a word drawn at y
+  // 100.4 lands exactly where one drawn at 100 does. The page creeps upward a
+  // fraction of a pixel each frame, so the words stepped a pixel at a time,
+  // and shivered inside their highlight boxes, which do move smoothly. Text
+  // turned even slightly is drawn from the letter outlines at its true
+  // position instead. 0.0008 rad (0.05°) is safely past where that switch
+  // happens and far below what an eye can see: turned about its own middle, a
+  // word's ends move a tenth of a pixel.
+  const VID_TEXT_TURN = 8e-4;
+
   // one text painter for everything in the frame, so the outline, the drop
   // shadow and the coloured glow always stack in the same order
   function vidPaint(ctx, text, x, y, fill, alpha, ts, glowCol, glowBlur) {
     ctx.save();
+    const al = ctx.textAlign, half = ctx.measureText(text).width / 2;
+    const mid = al === 'center' ? x : (al === 'right' || al === 'end') ? x - half : x + half;
+    ctx.translate(mid, y);
+    ctx.rotate(VID_TEXT_TURN);
+    ctx.translate(-mid, -y);
     const shadowOn = ts.dark > 0 && (ts.blur > 0 || ts.dx !== 0 || ts.dy !== 0);
     const setShadow = () => {
       ctx.shadowColor = hexA(ts.col, ts.dark * alpha);
@@ -5362,10 +5377,14 @@
     return m === 'full' || (m === 'auto' && vidLogoFrameShaped(c));
   }
 
-  // ---------- MP4 muxer ----------
-  // WebCodecs hands back encoded frames but no container, so this writes a
-  // plain (non-fragmented) MP4 around them: ftyp, moov describing both tracks,
-  // then one mdat holding every sample.
+  // ---------- MP4 writer ----------
+  // WebCodecs hands back encoded frames but no container, so this writes the
+  // MP4 around them: ftyp, then moov — the index — then mdat with the data.
+  // The index goes first so the file plays while it is still arriving, and
+  // picture and sound are laid out a second at a time, side by side, which is
+  // how players read them. The data is handed to Blobs as it comes: a long 4K
+  // kirtan runs to gigabytes, which the browser can keep on disk but the page
+  // could never hold in memory. Past 4 GB the offsets go 64-bit.
   function mp4Concat(parts) {
     let n = 0;
     for (const p of parts) n += p.length;
@@ -5378,6 +5397,10 @@
   function mp4U16(v) { return new Uint8Array([(v >> 8) & 255, v & 255]); }
   function mp4U32(v) {
     return new Uint8Array([(v / 16777216) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+  }
+  function mp4U64(v) {
+    const hi = Math.floor(v / 4294967296);
+    return mp4Concat([mp4U32(hi), mp4U32(v - hi * 4294967296)]);
   }
   function mp4Str(str) {
     const a = new Uint8Array(str.length);
@@ -5397,121 +5420,231 @@
     mp4U32(0), mp4U32(0), mp4U32(0x40000000)
   ]);
 
-  // one chunk per track, so the sample-to-chunk table is a single entry
-  function mp4Stbl(samples, delta, desc, syncList, chunkOffset) {
+  // A table of 32- or 64-bit values, built into one buffer rather than an
+  // argument per value: a long kirtan has tens of thousands of frames, and
+  // spreading them blows the call stack.
+  function mp4Table(count, value, wide) {
+    const out = new Uint8Array(count * (wide ? 8 : 4));
+    for (let i = 0, o = 0; i < count; i++) {
+      let v = value(i);
+      if (wide) {
+        const hi = Math.floor(v / 4294967296);
+        out[o] = (hi >>> 24) & 255; out[o + 1] = (hi >>> 16) & 255;
+        out[o + 2] = (hi >>> 8) & 255; out[o + 3] = hi & 255;
+        v -= hi * 4294967296;
+        o += 4;
+      }
+      out[o] = (v / 16777216) & 255; out[o + 1] = (v >>> 16) & 255;
+      out[o + 2] = (v >>> 8) & 255;  out[o + 3] = v & 255;
+      o += 4;
+    }
+    return out;
+  }
+
+  // chunks are { off, n }: where in mdat each run of samples starts, and how
+  // many it holds. `base` is where mdat's data begins in the file.
+  function mp4Stbl(desc, sizes, delta, chunks, base, wide, syncs) {
+    const runs = [];          // sample-to-chunk: a new entry wherever a chunk's length changes
+    chunks.forEach((c, i) => {
+      if (!runs.length || runs[runs.length - 1].n !== c.n) runs.push({ first: i + 1, n: c.n });
+    });
     const boxes = [
       mp4Full('stsd', 0, 0, mp4U32(1), desc),
-      mp4Full('stts', 0, 0, mp4U32(1), mp4U32(samples.length), mp4U32(delta))
+      mp4Full('stts', 0, 0, mp4U32(1), mp4U32(sizes.length), mp4U32(delta))
     ];
-    // Build the per-sample tables into one buffer rather than spreading an
-    // argument per sample: a long kirtan has tens of thousands of frames, and
-    // spreading them blows the call stack.
-    const table = (count, value) => {
-      const out = new Uint8Array(count * 4);
-      for (let i = 0; i < count; i++) {
-        const v = value(i);
-        out[i * 4] = (v / 16777216) & 255; out[i * 4 + 1] = (v >>> 16) & 255;
-        out[i * 4 + 2] = (v >>> 8) & 255;  out[i * 4 + 3] = v & 255;
-      }
-      return out;
-    };
-    if (syncList)
-      boxes.push(mp4Full('stss', 0, 0, mp4U32(syncList.length),
-        table(syncList.length, i => syncList[i])));
+    if (syncs)
+      boxes.push(mp4Full('stss', 0, 0, mp4U32(syncs.length), mp4Table(syncs.length, i => syncs[i])));
     boxes.push(
-      mp4Full('stsc', 0, 0, mp4U32(1), mp4U32(1), mp4U32(samples.length), mp4U32(1)),
-      mp4Full('stsz', 0, 0, mp4U32(0), mp4U32(samples.length),
-        table(samples.length, i => samples[i].size)),
-      mp4Full('stco', 0, 0, mp4U32(1), mp4U32(chunkOffset)));
+      mp4Full('stsc', 0, 0, mp4U32(runs.length), mp4Table(runs.length * 3, i => {
+        const r = runs[Math.floor(i / 3)];
+        return i % 3 === 0 ? r.first : i % 3 === 1 ? r.n : 1;
+      })),
+      mp4Full('stsz', 0, 0, mp4U32(0), mp4U32(sizes.length), mp4Table(sizes.length, i => sizes[i])),
+      wide ? mp4Full('co64', 0, 0, mp4U32(chunks.length), mp4Table(chunks.length, i => base + chunks[i].off, true))
+           : mp4Full('stco', 0, 0, mp4U32(chunks.length), mp4Table(chunks.length, i => base + chunks[i].off)));
     return mp4Box('stbl', ...boxes);
   }
 
-  function mp4Trak(id, kind, timescale, duration, w, h, stbl, movieDur) {
+  // `edit` trims the start of a track: { dur, from } — play `dur` (movie time)
+  // of it, starting `from` media samples in
+  function mp4Trak(id, kind, timescale, mediaDur, w, h, stbl, trackDur, edit) {
     const header = kind === 'vide'
       ? mp4Full('vmhd', 0, 1, mp4U16(0), mp4U16(0), mp4U16(0), mp4U16(0))
       : mp4Full('smhd', 0, 0, mp4U16(0), mp4U16(0));
     const dinf = mp4Box('dinf', mp4Full('dref', 0, 0, mp4U32(1), mp4Full('url ', 0, 1)));
-    return mp4Box('trak',
+    const parts = [
       mp4Full('tkhd', 0, 3,
-        mp4U32(0), mp4U32(0), mp4U32(id), mp4U32(0), mp4U32(movieDur),
+        mp4U32(0), mp4U32(0), mp4U32(id), mp4U32(0), mp4U32(trackDur),
         mp4U32(0), mp4U32(0), mp4U16(0), mp4U16(0),
         mp4U16(kind === 'soun' ? 0x0100 : 0), mp4U16(0), MP4_MATRIX,
-        mp4U32(w * 65536), mp4U32(h * 65536)),
-      mp4Box('mdia',
-        mp4Full('mdhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(timescale), mp4U32(duration),
-          mp4U16(0x55C4), mp4U16(0)),
-        mp4Full('hdlr', 0, 0, mp4U32(0), mp4Str(kind), mp4U32(0), mp4U32(0), mp4U32(0),
-          mp4Str(kind === 'vide' ? 'VideoHandler\x00' : 'SoundHandler\x00')),
-        mp4Box('minf', header, dinf, stbl)));
+        mp4U32(w * 65536), mp4U32(h * 65536))
+    ];
+    if (edit)
+      parts.push(mp4Box('edts', mp4Full('elst', 0, 0, mp4U32(1),
+        mp4U32(edit.dur), mp4U32(edit.from), mp4U16(1), mp4U16(0))));
+    parts.push(mp4Box('mdia',
+      mp4Full('mdhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(timescale), mp4U32(mediaDur),
+        mp4U16(0x55C4), mp4U16(0)),
+      mp4Full('hdlr', 0, 0, mp4U32(0), mp4Str(kind), mp4U32(0), mp4U32(0), mp4U32(0),
+        mp4Str(kind === 'vide' ? 'VideoHandler\x00' : 'SoundHandler\x00')),
+      mp4Box('minf', header, dinf, stbl)));
+    return mp4Box('trak', ...parts);
   }
 
-  // AAC needs its config wrapped in an esds descriptor tree
-  function mp4Esds(asc) {
+  // AAC needs its config wrapped in an esds descriptor tree, with the bitrates
+  // some players read before they start
+  function mp4Esds(asc, avg, max, bufSize) {
     const dsi = mp4Concat([mp4U8(0x05, asc.length), asc]);
     const dcd = mp4Concat([mp4U8(0x04, 13 + dsi.length, 0x40, 0x15),
-      mp4U8(0, 0, 0), mp4U32(0), mp4U32(0), dsi]);
+      mp4U8((bufSize >> 16) & 255, (bufSize >> 8) & 255, bufSize & 255),
+      mp4U32(max), mp4U32(avg), dsi]);
     const sl = mp4U8(0x06, 1, 2);
     const es = mp4Concat([mp4U8(0x03, 3 + dcd.length + sl.length), mp4U16(1), mp4U8(0), dcd, sl]);
     return mp4Full('esds', 0, 0, es);
   }
 
-  function mp4Build(video, audio) {
-    const vBytes = video.samples.reduce((a, x) => a + x.size, 0);
-    const hasAudio = !!(audio && audio.samples && audio.samples.length);
-    const aBytes = hasAudio ? audio.samples.reduce((a, x) => a + x.size, 0) : 0;
-    const movieScale = 1000;
-    const movieDur = Math.round(video.samples.length / video.fps * movieScale);
-    const vScale = video.fps * 1000;                 // so each frame is exactly 1000 ticks
-    const syncs = [];
-    video.samples.forEach((x, i) => { if (x.sync) syncs.push(i + 1); });
+  // the colours the encoder says it wrote, repeated where players look first
+  const MP4_COLR = {
+    primaries: { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 },
+    transfer: { bt709: 1, smpte170m: 6, linear: 8, 'iec61966-2-1': 13, pq: 16, hlg: 18 },
+    matrix: { rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9 }
+  };
+  function mp4Colr(cs) {
+    if (!cs) return null;
+    const p = MP4_COLR.primaries[cs.primaries], t = MP4_COLR.transfer[cs.transfer],
+          m = MP4_COLR.matrix[cs.matrix];
+    if (p === undefined || t === undefined || m === undefined) return null;
+    return mp4Box('colr', mp4Str('nclx'), mp4U16(p), mp4U16(t), mp4U16(m), mp4U8(cs.fullRange ? 0x80 : 0));
+  }
 
-    const visual = mp4Box('avc1',
-      mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
-      mp4U16(0), mp4U16(0), mp4U32(0), mp4U32(0), mp4U32(0),
-      mp4U16(video.width), mp4U16(video.height),
-      mp4U32(0x00480000), mp4U32(0x00480000), mp4U32(0), mp4U16(1),
-      new Uint8Array(32), mp4U16(0x0018), mp4U16(0xFFFF),
-      mp4Box('avcC', new Uint8Array(video.description)));
-    const sound = hasAudio ? mp4Box('mp4a',
-      mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
-      mp4U32(0), mp4U32(0),
-      mp4U16(audio.channels), mp4U16(16), mp4U16(0), mp4U16(0),
-      mp4U32(audio.sampleRate * 65536), mp4Esds(new Uint8Array(audio.description))) : null;
-
-    // Chunk offsets are absolute file positions, so moov is built twice: once
-    // to learn its size, then again with the offsets that size implies. Every
-    // box has a fixed length, so the second build comes out the same size.
-    const buildMoov = (vOff, aOff) => {
-      const vTrak = mp4Trak(1, 'vide', vScale, video.samples.length * 1000,
-        video.width, video.height,
-        mp4Stbl(video.samples, 1000, visual, syncs, vOff), movieDur);
-      const aTrak = hasAudio ? mp4Trak(2, 'soun', audio.sampleRate,
-        audio.samples.length * audio.frameSize, 0, 0,
-        mp4Stbl(audio.samples, audio.frameSize, sound, null, aOff), movieDur) : null;
-      return mp4Box('moov',
-        mp4Full('mvhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(movieScale), mp4U32(movieDur),
-          mp4U32(0x00010000), mp4U16(0x0100), mp4U16(0), mp4U32(0), mp4U32(0),
-          MP4_MATRIX, new Uint8Array(24), mp4U32(hasAudio ? 3 : 2)),
-        vTrak, ...(aTrak ? [aTrak] : []));
+  // opt: { fps, width, height, kind: 'avc' | 'hevc', audio } — audio is what
+  // vidEncodeAudio returns, or null for a silent video
+  function mp4Writer(opt) {
+    const parts = [];
+    let pend = [], pendBytes = 0, pos = 0;          // pos: bytes of mdat data so far
+    const flush = () => {
+      if (pend.length) { parts.push(new Blob(pend)); pend = []; pendBytes = 0; }
     };
-
-    const ftyp = mp4Box('ftyp', mp4Str('isom'), mp4U32(512),
-      mp4Str('isom'), mp4Str('iso2'), mp4Str('avc1'), mp4Str('mp41'));
-    const probe = buildMoov(0, 0);
-    const mdatData = ftyp.length + probe.length + 8;    // past ftyp, moov and the mdat header
-    const moov = buildMoov(mdatData, mdatData + vBytes);
-    if (moov.length !== probe.length) throw new Error('moov size drifted');
-
-    const parts = [ftyp, moov, mp4Concat([mp4U32(vBytes + aBytes + 8), mp4Str('mdat')])];
-    for (const x of video.samples) parts.push(x.data);
-    if (hasAudio) for (const x of audio.samples) parts.push(x.data);
-    return new Blob(parts, { type: 'video/mp4' });
+    const put = d => {
+      pend.push(d); pendBytes += d.length; pos += d.length;
+      if (pendBytes >= 16777216) flush();
+    };
+    const vSizes = [], vSyncs = [], vChunks = [];
+    let run = null, lastTs = -Infinity, reordered = false;
+    const a = opt.audio && opt.audio.samples.length ? opt.audio : null;
+    const aChunks = [];
+    let aNext = 0;
+    // the sound up to `sec` into the song, as one chunk after the picture for
+    // the same stretch. An AAC frame is heard from (k·1024 − priming) / rate.
+    const soundUntil = sec => {
+      if (!a) return;
+      const off = pos;
+      let n = 0;
+      while (aNext < a.samples.length &&
+             (aNext * a.frameSize - a.priming) / a.sampleRate < sec) {
+        put(a.samples[aNext].data);
+        a.samples[aNext].data = null;               // it lives in the Blob now
+        aNext++; n++;
+      }
+      if (n) aChunks.push({ off, n });
+    };
+    return {
+      // frames must arrive in the order they are shown; a stream that reorders
+      // them would need a table this writer does not make
+      addVideo(data, key, ts) {
+        if (ts < lastTs) reordered = true;
+        lastTs = ts;
+        if (!run) run = { off: pos, n: 0 };
+        put(data);
+        vSizes.push(data.length);
+        if (key) vSyncs.push(vSizes.length);
+        if (++run.n === opt.fps) {
+          vChunks.push(run);
+          run = null;
+          soundUntil(vSizes.length / opt.fps);
+        }
+      },
+      get reordered() { return reordered; },
+      get frames() { return vSizes.length; },
+      get bytes() { return pos; },
+      finish(desc, colour) {
+        if (run) { vChunks.push(run); run = null; }
+        soundUntil(Infinity);
+        flush();
+        const movieScale = 1000;
+        const vScale = opt.fps * 1000, vDelta = 1000;          // each frame exactly 1000 ticks
+        const vDur = Math.round(vSizes.length / opt.fps * movieScale);
+        const colr = mp4Colr(colour);
+        const visual = mp4Box(opt.kind === 'hevc' ? 'hvc1' : 'avc1',
+          mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
+          mp4U16(0), mp4U16(0), mp4U32(0), mp4U32(0), mp4U32(0),
+          mp4U16(opt.width), mp4U16(opt.height),
+          mp4U32(0x00480000), mp4U32(0x00480000), mp4U32(0), mp4U16(1),
+          new Uint8Array(32), mp4U16(0x0018), mp4U16(0xFFFF),
+          mp4Box(opt.kind === 'hevc' ? 'hvcC' : 'avcC', new Uint8Array(desc)),
+          ...(colr ? [colr] : []));
+        let sound = null, aSizes = null, aMedia = 0, aDur = 0, edit = null;
+        if (a) {
+          aSizes = a.samples.map(x => x.size);
+          aMedia = a.samples.length * a.frameSize;
+          // the encoder's run-in is skipped, and the padding after the song
+          // is not played: what is heard is exactly the song
+          const heard = Math.max(0, Math.min(a.length, aMedia - a.priming));
+          aDur = Math.round(heard / a.sampleRate * movieScale);
+          edit = { dur: aDur, from: a.priming };
+          const total = aSizes.reduce((s, x) => s + x, 0);
+          const avg = Math.round(total * 8 / (aMedia / a.sampleRate));
+          const win = Math.max(1, Math.ceil(a.sampleRate / a.frameSize));
+          let peak = 0, sum = 0;
+          for (let i = 0; i < aSizes.length; i++) {
+            sum += aSizes[i];
+            if (i >= win) sum -= aSizes[i - win];
+            if (sum > peak) peak = sum;
+          }
+          sound = mp4Box('mp4a',
+            mp4U8(0, 0, 0, 0, 0, 0), mp4U16(1),
+            mp4U32(0), mp4U32(0),
+            mp4U16(a.channels), mp4U16(16), mp4U16(0), mp4U16(0),
+            mp4U32(a.sampleRate * 65536),
+            mp4Esds(new Uint8Array(a.description), avg, Math.max(avg, peak * 8),
+                    Math.max(...aSizes)));
+        }
+        const movieDur = Math.max(vDur, aDur);
+        const wide = pos + 67108864 > 4294967295;          // offsets past 4 GB
+        const big = pos + 8 > 4294967295;                  // mdat itself past 4 GB
+        const buildMoov = base => {
+          const vTrak = mp4Trak(1, 'vide', vScale, vSizes.length * vDelta, opt.width, opt.height,
+            mp4Stbl(visual, vSizes, vDelta, vChunks, base, wide, vSyncs), vDur, null);
+          const aTrak = a ? mp4Trak(2, 'soun', a.sampleRate, aMedia, 0, 0,
+            mp4Stbl(sound, aSizes, a.frameSize, aChunks, base, wide, null), aDur, edit) : null;
+          return mp4Box('moov',
+            mp4Full('mvhd', 0, 0, mp4U32(0), mp4U32(0), mp4U32(movieScale), mp4U32(movieDur),
+              mp4U32(0x00010000), mp4U16(0x0100), mp4U16(0), mp4U32(0), mp4U32(0),
+              MP4_MATRIX, new Uint8Array(24), mp4U32(a ? 3 : 2)),
+            vTrak, ...(aTrak ? [aTrak] : []));
+        };
+        const ftyp = mp4Box('ftyp', mp4Str('isom'), mp4U32(512),
+          mp4Str('isom'), mp4Str('iso2'), ...(opt.kind === 'avc' ? [mp4Str('avc1')] : []), mp4Str('mp41'));
+        // Chunk offsets are positions in the file, so moov is built twice: once
+        // to learn its size, then with the offsets that size implies. Every box
+        // has a fixed length, so the second comes out the same size.
+        const head = big ? 16 : 8;
+        const probe = buildMoov(0);
+        const base = ftyp.length + probe.length + head;
+        const moov = buildMoov(base);
+        if (moov.length !== probe.length) throw new Error('moov size drifted');
+        const mdatHead = big ? mp4Concat([mp4U32(1), mp4Str('mdat'), mp4U64(pos + 16)])
+                             : mp4Concat([mp4U32(pos + 8), mp4Str('mdat')]);
+        return new Blob([ftyp, moov, mdatHead, ...parts], { type: 'video/mp4' });
+      }
+    };
   }
 
   // ---------- offline render (WebCodecs) ----------
-  // Draws every frame at an exact timestamp and encodes it directly, so a 4K
-  // 60 fps export is frame-perfect instead of whatever the machine managed to
-  // capture in real time — and it finishes without playing the song through.
+  // Draws every frame at its exact moment and encodes it directly, so the video
+  // is frame-perfect and in step with the sound to the sample, at the best
+  // quality the encoder has. It does not have to keep up with the song, so
+  // nothing is ever dropped — and it keeps going with the window hidden.
   // Yield to the event loop without using a timer. Browsers clamp setTimeout in
   // background tabs (and stop rAF entirely), which would stall an export the
   // moment the window is minimised; a MessageChannel message is not clamped.
@@ -5539,21 +5672,183 @@
 
   function vidOfflineChoice() {
     if ($('vidEngine').value === 'realtime') return false;
-    if (!vidCanUseOffline()) return false;
-    // a background video would have to be seeked frame by frame, which is far
-    // slower than simply recording it as it plays
-    return vidBgKind !== 'video';
+    return vidCanUseOffline();
+  }
+
+  // ---- the sound ----
+  // The song is encoded at the rate it was recorded at rather than resampled
+  // to whatever the sound card runs at. Its header says what that is.
+  const VID_AAC_RATES = [48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
+  function vidSniffRate(u8) {
+    const is = (o, s) => {
+      if (o < 0 || o + s.length > u8.length) return false;
+      for (let i = 0; i < s.length; i++) if (u8[o + i] !== s.charCodeAt(i)) return false;
+      return true;
+    };
+    const le32 = o => (u8[o] | (u8[o + 1] << 8) | (u8[o + 2] << 16) | (u8[o + 3] << 24)) >>> 0;
+    if (is(0, 'RIFF') && is(8, 'WAVE')) {
+      for (let o = 12; o + 16 <= u8.length;) {
+        const n = le32(o + 4);
+        if (is(o, 'fmt ')) return le32(o + 12);
+        o += 8 + n + (n & 1);
+      }
+      return 0;
+    }
+    if (is(0, 'fLaC')) return (u8[18] << 12) | (u8[19] << 4) | (u8[20] >> 4);
+    if (is(0, 'OggS')) {
+      for (let i = 0; i < Math.min(u8.length, 1024); i++) {
+        if (is(i, 'OpusHead')) return 48000;
+        if (u8[i] === 1 && is(i + 1, 'vorbis')) return le32(i + 12);
+      }
+      return 0;
+    }
+    if (is(4, 'ftyp')) {
+      // MP4 / M4A: the rate sits in the audio sample entry, 28 bytes past 'mp4a'
+      for (let i = 8; i + 32 < u8.length; i++)
+        if (u8[i] === 0x6D && is(i, 'mp4a')) return (u8[i + 28] << 8) | u8[i + 29];
+      return 0;
+    }
+    // MP3 (after any ID3 tag) or raw AAC: the first frame header
+    let o = 0;
+    if (is(0, 'ID3'))
+      o = 10 + (((u8[6] & 127) << 21) | ((u8[7] & 127) << 14) | ((u8[8] & 127) << 7) | (u8[9] & 127)) +
+          (u8[5] & 0x10 ? 10 : 0);
+    for (let i = o; i + 4 < Math.min(u8.length, o + 65536); i++) {
+      if (u8[i] !== 0xFF || (u8[i + 1] & 0xE0) !== 0xE0) continue;
+      const ver = (u8[i + 1] >> 3) & 3, layer = (u8[i + 1] >> 1) & 3;
+      if (layer === 0 && (u8[i + 1] & 0xF6) === 0xF0) {             // ADTS
+        const r = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][(u8[i + 2] >> 2) & 15];
+        if (r) return r;
+        continue;
+      }
+      const ri = (u8[i + 2] >> 2) & 3, bi = u8[i + 2] >> 4;
+      if (ver === 1 || layer === 0 || ri === 3 || bi === 0 || bi === 15) continue;
+      const r = [44100, 48000, 32000][ri];
+      return ver === 3 ? r : ver === 2 ? r / 2 : r / 4;
+    }
+    return 0;
+  }
+
+  // the best AAC this browser will make of the song: at its own rate when it
+  // can, and with as many bits as it allows
+  async function vidAacConfig(rate, ch) {
+    const rates = VID_AAC_RATES.indexOf(rate) >= 0 && rate !== 48000 ? [rate, 48000] : [48000];
+    const rates2 = ch > 1 ? [320000, 256000, 192000, 160000, 128000] : [192000, 160000, 128000, 96000, 64000];
+    for (const sampleRate of rates)
+      for (const bitrate of rates2) {
+        const cfg = { codec: 'mp4a.40.2', sampleRate, numberOfChannels: ch, bitrate };
+        try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) {}
+      }
+    return null;
+  }
+
+  // decode the song, resampled to `rate` only if that is not its own
+  function vidDecodeAt(bytes, rate) {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return new Promise((res, rej) => {
+      const p = new OAC(1, 1, rate).decodeAudioData(copy, res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+
+  // AAC encoders put a run-in ahead of the sound — 2112 samples for Apple's —
+  // and say nothing about it in what they hand back. Left in, every word is
+  // heard 44 ms after it lights. So measure it: encode a burst of noise, decode
+  // it, and see how far it moved. The file then tells players to skip exactly
+  // that much.
+  async function vidAacPriming(cfg) {
+    if (typeof AudioDecoder !== 'function') return null;
+    try {
+      const rate = cfg.sampleRate, ch = cfg.numberOfChannels, n = Math.round(rate * 0.6);
+      const lo = Math.round(rate * 0.15), L = 4096;
+      const src = new Float32Array(n);
+      let seed = 2463534242;
+      for (let i = lo; i < lo + Math.round(rate * 0.2); i++) {
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0;
+        src[i] = (seed / 4294967296 - 0.5) * 0.6;
+      }
+      const chunks = [];
+      let desc = null, bad = null;
+      const enc = new AudioEncoder({
+        output: (c, m) => {
+          if (m && m.decoderConfig && m.decoderConfig.description) desc = m.decoderConfig.description;
+          const d = new Uint8Array(c.byteLength);
+          c.copyTo(d);
+          chunks.push(new EncodedAudioChunk({ type: c.type, timestamp: c.timestamp, duration: c.duration, data: d }));
+        },
+        error: e => { bad = e; }
+      });
+      enc.configure(cfg);
+      const planar = new Float32Array(n * ch);
+      for (let c = 0; c < ch; c++) planar.set(src, c * n);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n,
+                                 numberOfChannels: ch, timestamp: 0, data: planar });
+      enc.encode(ad);
+      ad.close();
+      await enc.flush();
+      enc.close();
+      if (bad || !desc || !chunks.length) return null;
+      const outs = [];
+      const dec = new AudioDecoder({
+        output: a => {
+          const b = new Float32Array(a.numberOfFrames);
+          a.copyTo(b, { planeIndex: 0, format: 'f32-planar' });
+          outs.push(b);
+          a.close();
+        },
+        error: e => { bad = e; }
+      });
+      dec.configure({ codec: cfg.codec, sampleRate: rate, numberOfChannels: ch, description: desc });
+      for (const c of chunks) dec.decode(c);
+      await dec.flush();
+      dec.close();
+      if (bad) return null;
+      let len = 0;
+      for (const b of outs) len += b.length;
+      const got = new Float32Array(len);
+      len = 0;
+      for (const b of outs) { got.set(b, len); len += b.length; }
+      // where the burst landed: the lag with the best normalised match
+      let best = -1, bestC = 0;
+      const x = src.subarray(lo, lo + L);
+      let xx = 0;
+      for (let i = 0; i < L; i++) xx += x[i] * x[i];
+      for (let lag = 0; lag <= 8192 && lo + lag + L <= got.length; lag++) {
+        let xy = 0, yy = 0;
+        for (let i = 0; i < L; i++) { const y = got[lo + lag + i]; xy += x[i] * y; yy += y * y; }
+        const c = xy / Math.sqrt(xx * yy + 1e-12);
+        if (c > bestC) { bestC = c; best = lag; }
+      }
+      return bestC > 0.9 ? best : null;
+    } catch (e) { return null; }
   }
 
   async function vidEncodeAudio() {
-    if (!audioBlob) return null;
+    if (!audioBlob || typeof AudioEncoder !== 'function') return null;
+    let bytes;
+    try { bytes = new Uint8Array(await audioBlob.arrayBuffer()); } catch (e) { return null; }
+    let cfg = await vidAacConfig(vidSniffRate(bytes), 2);
+    if (!cfg) return null;
     let buf;
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      buf = await ac.decodeAudioData(await audioBlob.arrayBuffer());
-      ac.close();
-    } catch (e) { return null; }
-    const rate = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels);
+    try { buf = await vidDecodeAt(bytes, cfg.sampleRate); } catch (e) { return null; }
+    if (buf.numberOfChannels > 2) {
+      // fold surround down to stereo by the Web Audio rules, which keep the
+      // centre channel — where the voice is
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const mix = new OAC(2, buf.length, buf.sampleRate);
+      const s = mix.createBufferSource();
+      s.buffer = buf;
+      s.connect(mix.destination);
+      s.start();
+      buf = await mix.startRendering();
+    }
+    const ch = buf.numberOfChannels;
+    if (ch !== cfg.numberOfChannels) {
+      cfg = await vidAacConfig(cfg.sampleRate, ch);
+      if (!cfg || cfg.sampleRate !== buf.sampleRate) return null;
+    }
+    const measured = await vidAacPriming(cfg);
     const chunks = [];
     let description = null, failed = false;
     const enc = new AudioEncoder({
@@ -5566,33 +5861,196 @@
       },
       error: () => { failed = true; }
     });
-    enc.configure({ codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: ch, bitrate: 192000 });
-    const FRAME = 1024;
+    enc.configure(cfg);
+    const rate = cfg.sampleRate, BLOCK = 8192;
     const planes = [];
     for (let c = 0; c < ch; c++) planes.push(buf.getChannelData(c));
-    for (let i = 0; i < buf.length && !failed; i += FRAME) {
-      const n = Math.min(FRAME, buf.length - i);
-      const inter = new Float32Array(n * ch);
-      for (let c = 0; c < ch; c++) {
-        const src = planes[c];
-        for (let k = 0; k < n; k++) inter[k * ch + c] = src[i + k];
-      }
-      enc.encode(new AudioData({
-        format: 'f32', sampleRate: rate, numberOfFrames: n, numberOfChannels: ch,
-        timestamp: Math.round(i / rate * 1e6), data: inter
-      }));
-      if ((i / FRAME) % 500 === 0) await vidYield();
+    for (let i = 0; i < buf.length && !failed && !vidCancelled; i += BLOCK) {
+      const n = Math.min(BLOCK, buf.length - i);
+      const data = new Float32Array(n * ch);
+      for (let c = 0; c < ch; c++) data.set(planes[c].subarray(i, i + n), c * n);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n,
+                                 numberOfChannels: ch, timestamp: Math.round(i / rate * 1e6), data });
+      enc.encode(ad);
+      ad.close();
+      if ((i / BLOCK) % 32 === 0) await vidYield();
     }
     try { await enc.flush(); enc.close(); } catch (e) { return null; }
-    if (failed || !description || !chunks.length) return null;
-    return { samples: chunks, description, sampleRate: rate, channels: ch, frameSize: FRAME };
+    if (failed || vidCancelled || !description || !chunks.length) return null;
+    return { samples: chunks, description, sampleRate: rate, channels: ch, frameSize: 1024,
+             // 2112 is what every AAC encoder Chrome uses puts in, should the
+             // measurement ever fail
+             priming: measured === null ? 2112 : measured,
+             length: buf.length, bitrate: cfg.bitrate };
+  }
+
+  // ---- the picture ----
+  // The H.264 level a size and frame rate need. Asking for less makes some
+  // encoders drop to Baseline, and some players refuse a stream that claims
+  // less than it carries — 4K at 60 needs 5.2, not 5.1.
+  function vidAvcCodec(w, h, fps) {
+    const mbs = Math.ceil(w / 16) * Math.ceil(h / 16), rate = mbs * fps;
+    const levels = [[0x29, 8192, 245760], [0x2A, 8704, 522240], [0x32, 22080, 589824],
+                    [0x33, 36864, 983040], [0x34, 36864, 2073600]];
+    for (const [lv, fs, mbps] of levels)
+      if (mbs <= fs && rate <= mbps) return 'avc1.6400' + lv.toString(16).toUpperCase();
+    return 'avc1.640034';
+  }
+
+  // A quantizer per frame holds the encoder at one quality from start to end.
+  // A bitrate target let it starve the first frame and each keyframe, and the
+  // picture visibly sharpened over the frames after. At 18 the scrolling
+  // lyrics stay at 55–57 dB against what was drawn, and a photo background at
+  // 51–52 — past what an eye can tell apart. Keyframes get 14, so the frames
+  // built on them start no softer and nothing pulses every two seconds.
+  const VID_QP = 18, VID_QP_KEY = 14;
+
+  // every encoder setup worth trying, best first; each is tried until one
+  // finishes the whole song
+  async function vidVideoConfigs(size, fps, wantHevc) {
+    const big = Math.max(size.w, size.h) > 2048;
+    const codecs = [];
+    if (wantHevc)
+      codecs.push({ kind: 'hevc', codec: big ? 'hvc1.1.6.L153.B0' : 'hvc1.1.6.L123.B0',
+                    extra: { hevc: { format: 'hevc' } } });
+    codecs.push({ kind: 'avc', codec: vidAvcCodec(size.w, size.h, fps), extra: { avc: { format: 'avc' } } });
+    // where the quantizer cannot be set: about twice what a streaming service
+    // spends on the same picture
+    const rate = Math.max(12e6, Math.min(100e6, Math.round(size.w * size.h * fps * 0.24)));
+    const out = [];
+    for (const c of codecs) {
+      const base = { codec: c.codec, width: size.w, height: size.h, framerate: fps,
+                     latencyMode: 'quality', ...c.extra };
+      for (const mode of [{ bitrateMode: 'quantizer' },
+                          { bitrateMode: 'variable', bitrate: rate },
+                          { bitrate: rate }]) {
+        const cfg = { ...base, ...mode };
+        try {
+          if ((await VideoEncoder.isConfigSupported(cfg)).supported)
+            out.push({ cfg, kind: c.kind, qp: mode.bitrateMode === 'quantizer', rate: mode.bitrate || 0 });
+        } catch (e) {}
+      }
+    }
+    return out;
+  }
+
+  // A background video, stepped to the exact frame each frame of the export
+  // shows. It runs with the song from its first moment and loops, the way the
+  // preview plays it. Each seek costs a decode, so a frame that is still on
+  // show is not sought again — the browser says which frame it put up, and the
+  // shortest step between two of them is how long a frame lasts.
+  async function vidOpenBgVideo() {
+    const el = document.createElement('video');
+    el.muted = true; el.playsInline = true; el.preload = 'auto';
+    const url = URL.createObjectURL(vidBgBlob);
+    el.src = url;
+    await new Promise((res, rej) => {
+      el.addEventListener('loadeddata', res, { once: true });
+      el.addEventListener('error', () => rej(new Error('the background video would not open')), { once: true });
+    });
+    const dur = el.duration;
+    // shown: the frame up since the last seek (-1 until the browser says);
+    // last: the one before, whatever seek put it there
+    let shown = -1, last = -1, frameDur = 0;
+    if (el.requestVideoFrameCallback) {
+      const watch = (now, meta) => {
+        const m = meta.mediaTime;
+        if (last >= 0 && m > last + 1e-6) frameDur = frameDur ? Math.min(frameDur, m - last) : m - last;
+        last = shown = m;
+        el.requestVideoFrameCallback(watch);
+      };
+      el.requestVideoFrameCallback(watch);
+    }
+    return {
+      el,
+      async at(songT) {
+        if (!(dur > 0)) return;
+        // a hair past the frame's start, so a moment on a frame boundary is
+        // that frame and not the one before it
+        const want = Math.min(dur, (songT % dur) + 1e-4);
+        if (frameDur > 0 && shown >= 0 && want >= shown && want < shown + frameDur - 2e-4) return;
+        shown = -1;                               // unknown until the browser says
+        const done = new Promise(res => el.addEventListener('seeked', res, { once: true }));
+        el.currentTime = want;
+        await done;
+      },
+      close() {
+        el.removeAttribute('src');
+        try { el.load(); } catch (e) {}
+        URL.revokeObjectURL(url);
+      }
+    };
+  }
+
+  // everything the frame draws with, fully loaded before the first one
+  async function vidAssetsReady() {
+    try { await document.fonts.ready; } catch (e) {}
+    const faces = [[$('vidWeight').value, vidGjFont()], [$('vidEnWeight').value, vidEnFont()],
+                   [$('vidOtherWeight').value, vidFontStack($('vidOtherFont').value)],
+                   ['600', vidGjFont()]];
+    for (const [w, st] of faces) { try { await document.fonts.load((w || '700') + ' 48px ' + st); } catch (e) {} }
+    for (const im of [vidWmImg, vidBgKind === 'image' ? vidBgMedia : null])
+      if (im && im.decode) { try { await im.decode(); } catch (e) {} }
+  }
+
+  // One attempt at the whole song with one encoder setup. Throws if the
+  // encoder fails, so the next setup can take over; null if cancelled.
+  async function vidEncodeFrames(setup, size, fps, total, audio, bg, onFrame) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size.w; canvas.height = size.h;
+    const ctx = canvas.getContext('2d');
+    const writer = mp4Writer({ fps, width: size.w, height: size.h, kind: setup.kind, audio });
+    let description = null, colour = null, encErr = null;
+    const enc = new VideoEncoder({
+      output: (chunk, meta) => {
+        if (meta && meta.decoderConfig) {
+          if (meta.decoderConfig.description) description = meta.decoderConfig.description;
+          if (meta.decoderConfig.colorSpace) colour = meta.decoderConfig.colorSpace;
+        }
+        const d = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(d);
+        writer.addVideo(d, chunk.type === 'key', chunk.timestamp);
+      },
+      error: e => { encErr = e; }
+    });
+    enc.configure(setup.cfg);
+    vidResetState();
+    const off = offsetVal(), gop = fps * 2;
+    const q = setup.kind === 'hevc' ? 'hevc' : 'avc';
+    try {
+      for (let i = 0; i < total; i++) {
+        if (vidCancelled) return null;
+        if (encErr) throw encErr;
+        if (bg) await bg.at(i / fps);
+        const t = i / fps - off;
+        const fr = vidAdvance(t, i * 1000 / fps, 1000 / fps);
+        drawVidFrame(canvas, ctx, fr.st, fr.roll, fr.bright, t);
+        const frame = new VideoFrame(canvas, {
+          timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps)
+        });
+        const key = i % gop === 0;
+        const opts = { keyFrame: key };
+        if (setup.qp) opts[q] = { quantizer: key ? VID_QP_KEY : VID_QP };
+        enc.encode(frame, opts);
+        frame.close();
+        // let the encoder drain, and keep the page responsive
+        while (enc.encodeQueueSize > 6 && !vidCancelled && !encErr) await vidYield();
+        if (i % 10 === 0) { onFrame(i); await vidYield(); }
+      }
+      await enc.flush();
+    } finally {
+      try { if (enc.state !== 'closed') enc.close(); } catch (e) {}
+    }
+    if (encErr) throw encErr;
+    if (vidCancelled) return null;
+    if (!description || writer.frames !== total) throw new Error('the encoder produced ' + writer.frames + ' of ' + total + ' frames');
+    if (writer.reordered) throw new Error('the encoder reordered frames');
+    return writer.finish(description, colour);
   }
 
   async function startOfflineRender() {
     const size = vidExportSize(), fps = vidFps();
-    const dur = isFinite(player.duration) ? player.duration : 0;
-    if (!dur) { toast('Load an audio file first', true); return; }
-    const total = Math.max(1, Math.round(dur * fps));
+    if (!(isFinite(player.duration) && player.duration > 0)) { toast('Load an audio file first', true); return; }
 
     vidRendering = true;
     vidCancelled = false;
@@ -5609,84 +6067,87 @@
     ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec', 'vidEngine', 'vidSeek']
       .forEach(id => { $(id).disabled = true; });
     player.pause();
+    if (vidBgMedia && vidBgMedia.pause) { try { vidBgMedia.pause(); } catch (e) {} }
 
     const started = performance.now();
-    let fellBack = false;
+    const keepBg = vidBgMedia;
+    let bg = null, failure = null;
     try {
-      // the audio goes first: it is quick, and failing here should not waste a
-      // whole video pass
-      $('vidStatus').textContent = 'audio…';
+      // the sound goes first: it is quick, says exactly how long the song is,
+      // and failing here should not waste a whole pass over the picture
+      $('vidStatus').textContent = 'sound…';
       await vidYield();
       const audio = await vidEncodeAudio();
+      if (vidCancelled) { toast('Render cancelled', true); return; }
+      const dur = audio ? audio.length / audio.sampleRate : player.duration;
+      const total = Math.max(1, Math.round(dur * fps));
 
-      const canvas = document.createElement('canvas');
-      canvas.width = size.w; canvas.height = size.h;
-      const ctx = canvas.getContext('2d');
-      const samples = [];
-      let description = null, encErr = null;
-      const enc = new VideoEncoder({
-        output: (chunk, meta) => {
-          if (meta && meta.decoderConfig && meta.decoderConfig.description)
-            description = meta.decoderConfig.description;
-          const d = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(d);
-          samples.push({ data: d, size: d.length, sync: chunk.type === 'key' });
-        },
-        error: e => { encErr = e; }
-      });
-      const px = size.w * size.h * fps;
-      enc.configure({
-        codec: Math.max(size.w, size.h) > 2048 ? 'avc1.640033' : 'avc1.64002A',
-        width: size.w, height: size.h,
-        bitrate: Math.max(6e6, Math.min(60e6, Math.round(px * 0.07))),
-        framerate: fps,
-        avc: { format: 'avc' },
-        latencyMode: 'quality'
-      });
+      $('vidStatus').textContent = 'getting ready…';
+      await vidAssetsReady();
+      if (vidBgKind === 'video' && vidBgBlob) {
+        bg = await vidOpenBgVideo();
+        vidBgMedia = bg.el;                // drawn from in place of the preview's copy
+      }
+      const setups = await vidVideoConfigs(size, fps, $('vidCodec').value === 'h265');
+      if (!setups.length) throw new Error('this browser has no H.264 encoder');
 
-      vidResetState();
-      const off = offsetVal();
-      for (let i = 0; i < total; i++) {
-        if (vidCancelled) break;
-        if (encErr) throw encErr;
-        const t = i / fps - off;
-        const fr = vidAdvance(t, i * 1000 / fps, 1000 / fps);
-        drawVidFrame(canvas, ctx, fr.st, fr.roll, fr.bright, t);
-        const frame = new VideoFrame(canvas, {
-          timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps)
-        });
-        enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
-        frame.close();
-        if (i % 10 === 0) {
-          const pct = i / total * 100;
-          $('vidProgressFill').style.width = pct + '%';
-          const rate = i / ((performance.now() - started) / 1000);
-          $('vidStatus').textContent = Math.floor(pct) + '%' +
-            (rate > 0.5 ? ' • ' + Math.ceil((total - i) / rate) + 's left' : '');
-          // let the encoder drain, and keep the page responsive
-          while (enc.encodeQueueSize > 12 && !vidCancelled) await vidYield();
-          await vidYield();
+      let blob = null, used = null, lastErr = null;
+      const drawStart = performance.now();
+      for (const setup of setups) {
+        try {
+          blob = await vidEncodeFrames(setup, size, fps, total, audio, bg, i => {
+            const pct = i / total * 100;
+            $('vidProgressFill').style.width = pct + '%';
+            const rate = i / ((performance.now() - drawStart) / 1000);
+            $('vidStatus').textContent = Math.floor(pct) + '%' +
+              (rate > 0.5 && i > fps ? ' • ' + Math.ceil((total - i) / rate) + 's left' : '');
+          });
+          used = setup;
+          break;
+        } catch (e) {
+          lastErr = e;
+          if (vidCancelled) break;
         }
       }
-      await enc.flush();
-      enc.close();
       if (vidCancelled) { toast('Render cancelled', true); return; }
-      if (!samples.length || !description) throw new Error('the encoder produced nothing');
-
-      $('vidStatus').textContent = 'writing the file…';
-      await vidYield();
-      const blob = mp4Build({ samples, description, width: size.w, height: size.h, fps }, audio);
-      vidRenderStats = { frames: samples.length, fps, audio: !!audio,
-                         seconds: (performance.now() - started) / 1000 };
+      if (!blob) throw lastErr || new Error('the encoder produced nothing');
+      vidRenderStats = {
+        frames: total, fps, seconds: (performance.now() - started) / 1000,
+        codec: used.kind === 'hevc' ? 'H.265' : 'H.264',
+        quality: used.qp ? 'constant quality' : Math.round(used.rate / 1e6) + ' Mbps',
+        audio: audio ? { kbps: Math.round(audio.bitrate / 1000), rate: audio.sampleRate, ch: audio.channels } : null,
+        bgVideo: !!bg
+      };
       showVidResult(blob, baseName() + '_karaoke.mp4');
     } catch (err) {
-      fellBack = true;
-      vidRenderStats = null;
-      toast('Fast render failed (' + ((err && err.message) || err) + ') — recording instead', true);
+      failure = (err && err.message) || String(err);
     } finally {
+      if (bg) bg.close();
+      vidBgMedia = keepBg;
       finishOfflineRender();
-      if (fellBack) startVidRecord();
     }
+    if (failure) showVidFailure(failure);
+  }
+
+  // A failed render is said out loud, with the real-time recorder offered as a
+  // choice rather than started behind the user's back: it needs the window in
+  // front for the whole song, and it drops frames on a slow machine.
+  function showVidFailure(msg) {
+    const box = $('vidResult');
+    box.innerHTML = '';
+    const p = document.createElement('div');
+    p.className = 'hint warn';
+    p.textContent = '⚠ The frame-by-frame render failed: ' + msg;
+    box.appendChild(p);
+    if (window.MediaRecorder) {
+      const b = document.createElement('button');
+      b.textContent = '⏺ Record in real time instead';
+      b.style.cssText = 'width:100%;margin-top:6px;';
+      b.addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; startVidRecord(); });
+      box.appendChild(b);
+    }
+    box.style.display = 'block';
+    toast('Render failed — ' + msg, true);
   }
 
   function finishOfflineRender() {
@@ -5746,9 +6207,30 @@
     return { st, roll, bright };
   }
 
+  // The preview's background video follows the song the way the export's
+  // does: the song's moment, looped over the video's length. While the song
+  // plays it runs alongside and is pulled back if it wanders; paused, it holds
+  // the frame the export will have at that moment.
+  function vidSyncBgPreview() {
+    const v = vidBgMedia;
+    if (vidBgKind !== 'video' || !v || !(v.duration > 0) || vidRendering || vidRecording) return;
+    const want = (player.currentTime || 0) % v.duration;
+    const off = Math.abs(v.currentTime - want);
+    const apart = Math.min(off, v.duration - off);          // across the loop point too
+    if (!player.paused) {
+      if (v.playbackRate !== player.playbackRate) v.playbackRate = player.playbackRate;
+      if (v.paused) { try { v.currentTime = want; } catch (e) {} v.play().catch(() => {}); }
+      else if (apart > 0.25 && !v.seeking) v.currentTime = want;
+    } else {
+      if (!v.paused) v.pause();
+      if (apart > 0.01 && !v.seeking) v.currentTime = want;
+    }
+  }
+
   // runs only while the modal is open (or recording) — not on every app frame
   function vidLoop() {
     if (!vidLoopOn) return;
+    vidSyncBgPreview();
     initVidCanvas();
     const t = player.currentTime - offsetVal();
     const now = performance.now();
@@ -5783,18 +6265,18 @@
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
     $('vidFooterNote').textContent = vidOfflineChoice()
-      ? 'Renders every frame and encodes it — no need to sit through the song, and it keeps going if you switch away.'
+      ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
     const s = vidExportSize(), fps = vidFps();
     const uhd = $('vidQuality').value === 'uhd';
     const h265 = $('vidCodec').value === 'h265';
     let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
                (h265 ? 'H.265' : 'H.264') + '.';
-    if (vidOfflineChoice())
-      note += ' Rendered frame by frame, so every frame lands — usually quicker than playing the song.';
-    else if (vidCanUseOffline() && vidBgKind === 'video')
-      note += ' A background video has to be captured as it plays, so this records in real time.';
-    else if (uhd)
+    if (vidOfflineChoice()) {
+      note += ' Every frame is drawn and encoded at one constant, visually lossless quality, with the sound in step to the sample.';
+      if (vidBgKind === 'video')
+        note += ' The background video is stepped frame by frame too, which takes longer than the song.';
+    } else if (uhd)
       note += ' Recorded in real time; on a slower machine 4K can drop frames.';
     if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
@@ -5841,8 +6323,9 @@
     const url = URL.createObjectURL(blob);
     if (kind === 'video') {
       const v = document.createElement('video');
+      // not started here: the preview runs it in step with the song
+      v.preload = 'auto';
       v.src = url; v.muted = true; v.loop = true; v.playsInline = true;
-      v.play().catch(() => {});
       vidBgMedia = v;
     } else {
       const img = new Image();
@@ -5899,7 +6382,6 @@
     refreshQualityUI();
     refreshEnColourUI();
     vidResetState();
-    if (vidBgMedia && vidBgMedia.play) { try { vidBgMedia.play(); } catch (e) {} }
     $('videoModal').classList.add('show');
     if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
   }
@@ -6070,21 +6552,25 @@
       got = Math.min(drawn, target);
     }
     const bits = [];
+    const rs = vidRenderStats;
     bits.push(blob.type.indexOf('mp4') >= 0 ? 'MP4' : 'WebM');
     if (codecs.video) bits.push(codecs.video);
-    if (codecs.audio) bits.push(codecs.audio);
+    if (rs && rs.audio) bits.push(codecs.audio + ' ' + rs.audio.kbps + ' kbps ' +
+                                  (rs.audio.rate / 1000) + ' kHz');
+    else if (codecs.audio) bits.push(codecs.audio);
     bits.push(size.w + '×' + size.h);
     bits.push(Math.round(got) + ' fps');
+    if (rs) bits.push(rs.quality);
     bits.push(Math.round(blob.size / 1048576 * 10) / 10 + ' MB');
     const warn = [];
-    if (vidRenderStats) {
-      const secs = Math.max(0.1, vidRenderStats.seconds);
-      const songSecs = vidRenderStats.frames / target;
+    if (rs) {
+      const secs = Math.max(0.1, rs.seconds);
+      const songSecs = rs.frames / target;
       bits.push('rendered in ' + Math.round(secs) + 's' +
                 (songSecs > secs * 1.1 ? ' (' + (songSecs / secs).toFixed(1) + '× real time)' : ''));
-      if (!vidRenderStats.audio) warn.push('The audio could not be encoded, so this video is silent.');
-      if ($('vidCodec').value === 'h265')
-        warn.push('The fast renderer writes H.264 — choose "record in real time" if you need H.265.');
+      if (!rs.audio) warn.push('The audio could not be encoded, so this video is silent.');
+      if ($('vidCodec').value === 'h265' && rs.codec !== 'H.265')
+        warn.push('This browser could not encode H.265, so this was made as H.264.');
     } else if (got < target * 0.85) {
       warn.push('This machine only kept up with ' + Math.round(got) + ' of ' + target +
                 ' fps, so the scroll may judder. Try 1080p, or 30 fps.');
@@ -6427,11 +6913,22 @@
   restoreCustomFonts();
   restoreVidAssets();
   attachSliderNumbers($('vidSettingsCol'));
-  // HEVC recording is far from universal — only offer it where it exists
-  if (!vidHevcSupported()) {
+  // H.265 is far from universal — only offer it where this browser can make
+  // it, by recording or by encoding frame by frame
+  (async () => {
+    let ok = vidHevcSupported();
+    if (!ok && typeof VideoEncoder === 'function') {
+      try {
+        ok = (await VideoEncoder.isConfigSupported({ codec: 'hvc1.1.6.L123.B0', width: 1920,
+          height: 1080, framerate: 60, hevc: { format: 'hevc' } })).supported;
+      } catch (e) {}
+    }
     const opt = $('vidCodec').querySelector('option[value="h265"]');
-    if (opt) opt.remove();
-  }
+    if (!ok && opt) {
+      if ($('vidCodec').value === 'h265') $('vidCodec').value = 'h264';
+      opt.remove();
+    }
+  })();
   $('vidEnSameColor').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
   $('vidEnMatch').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });
   $('vidOtherMatch').addEventListener('change', () => { refreshEnColourUI(); saveLocal(); });

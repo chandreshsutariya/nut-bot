@@ -24,6 +24,7 @@ asynchronous and exiting outright can drop that very line.
 | suite | what it protects |
 |---|---|
 | `video-export` | the export panel, rendering, and a real recording |
+| `export` | the exported file itself: every frame, sound in step to the sample, lyrics that glide, background video frame-exact, 4 GB+ files |
 | `timeline` | dragging lines and words, zoom, the word row |
 | `theme` | light/dark, measured contrast, and that the video ignores the theme |
 | `shortcuts` | every key the shortcuts dialog promises actually works |
