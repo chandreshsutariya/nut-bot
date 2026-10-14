@@ -127,11 +127,13 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   await open();
   const ui = await page.evaluate(() => ({
     engine: document.querySelector('#vidEngine option[value="auto"]').textContent,
+    button: document.getElementById('vidRecordBtn').textContent,
     note: document.getElementById('vidQualityNote').textContent,
     fonts: [...document.getElementById('vidFont').options].map(o => o.textContent),
     faces: [...document.fonts].filter(f => f.family.replace(/"/g, '').startsWith('Stamper ')).length
   }));
   ck('export says it is made on the server (' + ui.engine + ')', /on the server/.test(ui.engine) && /server/.test(ui.note));
+  ck('and so does the button itself (' + ui.button + ')', /made on the server/.test(ui.button));
   ck('the server\'s fonts are registered (' + ui.faces + ' faces)', ui.faces >= 6);
   ck('Automatic is the server\'s Mukta Vaani (' + ui.fonts[0] + ')', /Mukta Vaani/.test(ui.fonts[0]));
   ck('fonts only some devices have are not offered', !ui.fonts.some(f => /Sangam|Shruti|Nirmala|Kohinoor/.test(f)));
@@ -247,9 +249,21 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   await open();
   const ui2 = await page.evaluate(() => ({
     engine: document.querySelector('#vidEngine option[value="auto"]').textContent,
+    button: document.getElementById('vidRecordBtn').textContent,
     fonts: [...document.getElementById('vidFont').options].map(o => o.textContent)
   }));
   ck('the page makes it itself (' + ui2.engine + ')', !/server/.test(ui2.engine));
+  ck('and the button says so (' + ui2.button + ')', /made in this browser/.test(ui2.button));
+  const rt = await page.evaluate(() => {
+    // a real browser fires both when a different option is picked
+    const pick = (e, v) => { e.value = v; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true })); };
+    const e = document.getElementById('vidEngine');
+    pick(e, 'realtime');
+    const t = document.getElementById('vidRecordBtn').textContent;
+    pick(e, 'auto');
+    return t;
+  });
+  ck('recording live says that instead (' + rt + ')', /real time/.test(rt));
   await page.evaluate(() => document.getElementById('vidRecordBtn').click());
   let made2 = null;
   for (let i = 0; i < 60 && !made2; i++) {

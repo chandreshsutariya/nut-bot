@@ -1535,7 +1535,7 @@
         </div>
 
         <div id="vidFooter">
-          <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;">⏺ Record &amp; export video</button>
+          <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;">⏺ Export video — made in this browser</button>
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
@@ -6721,6 +6721,9 @@
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
     const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
+    // the button says where the video will be made, before it is pressed
+    $('vidRecordBtn').textContent = onServer ? '☁ Export video — made on the server'
+      : vidOfflineChoice() ? '⏺ Export video — made in this browser' : '⏺ Record video in real time';
     $('vidFooterNote').textContent = onServer
       ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab; ✖ Stop, or closing the page, stops it there.'
       : vidOfflineChoice()
