@@ -10,7 +10,10 @@ figures out WHEN each word is sung and writes:
                             "Load project / SRT" (maps timings onto loaded words)
   <song>_lines.srt          one cue per transcript line
   <song>_project.json       a complete stamper.html project — audio embedded,
-                            every word pre-stamped, line end times filled in.
+                            every word pre-stamped, line end times filled in,
+                            and (from the MMS aligner) when each letter of each
+                            word is sung, which times an English word that
+                            starts inside a Gujarati one ("Swami narayan").
                             Open with "Load project / SRT"; it loads the audio
                             too. (--no-embed-audio for a small, audio-less file)
 
@@ -226,6 +229,9 @@ def apply_fallback(lines, matched, bad_lines, dp, min_sim=0.5):
             t["start"] = start + (acc / total) * (end - start)
             acc += len(norm(t["token"]))
             t["end"] = start + (acc / total) * (end - start)
+            # the letter times came from the alignment that failed here
+            t.pop("letters", None)
+            t.pop("onsets", None)
     return unfixed
 
 
@@ -371,6 +377,17 @@ def audio_data_url(path):
     return f"data:{mime};base64,{data}"
 
 
+def project_word(m):
+    """One word of a stamper.html project: text, line, stamp — and, from the
+    MMS aligner, its romanised letters `r` with the time each is sung `o`.
+    The aligner's frames are 20 ms, so hundredths lose nothing."""
+    w = {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}
+    if m.get("onsets"):
+        w["r"] = m["letters"]
+        w["o"] = [round(t, 2) for t in m["onsets"]]
+    return w
+
+
 def build_project_json(lines, matched, audio_name, audio_url=None):
     """A stamper.html project: every word stamped, line ends filled in."""
     ends = {str(li): round(end, 3) for li, _, _, end in line_spans(lines, matched)}
@@ -382,10 +399,7 @@ def build_project_json(lines, matched, audio_name, audio_url=None):
         "offset": 0,
         "mode": "word",   # every token is stamped, so word by word is what this is
         "ends": ends,
-        "words": [
-            {"t": m["token"], "l": m["line"], "s": round(m["start"], 3)}
-            for m in matched
-        ],
+        "words": [project_word(m) for m in matched],
     }
     if audio_url:
         proj["audio"] = audio_url  # stamper loads this straight into the player
@@ -460,10 +474,11 @@ def mms_align(audio_path, lines, notify=print):
 
     flat = [(li, tok) for li, line in enumerate(lines) for tok in line.split()]
     rom = _mms_cache["uroman"]
-    rwords = []
+    rwords, real = [], []
     for _, tok in flat:
         r = re.sub(r"[^a-z']", "", rom.romanize_string(tok).lower())
-        rwords.append(r or "a")
+        rwords.append(r or "a")   # the aligner needs something to place
+        real.append(bool(r))
 
     notify("aligning transcript with MMS…")
     a = whisper.load_audio(str(audio_path))  # 16 kHz mono float32
@@ -484,11 +499,27 @@ def mms_align(audio_path, lines, notify=print):
     ratio = waveform.size(1) / emission.size(0) / sr
     token_spans = _mms_cache["aligner"](emission, _mms_cache["tokenizer"](rwords))
 
-    return [
-        {"line": li, "token": tok,
-         "start": spans[0].start * ratio, "end": spans[-1].end * ratio}
-        for (li, tok), spans in zip(flat, token_spans)
-    ]
+    out = []
+    for (li, tok), rw, ok, spans in zip(flat, rwords, real, token_spans):
+        m = {"line": li, "token": tok,
+             "start": spans[0].start * ratio, "end": spans[-1].end * ratio}
+        m.update(letter_times(rw if ok else "", spans, ratio))
+        out.append(m)
+    return out
+
+
+def letter_times(letters, spans, ratio):
+    """When each letter of a word's romanisation is sung, from the aligner's
+    per-letter spans — which it works out anyway, one span per letter.
+
+    One Gujarati word is often two English ones ("purushottam rup" for
+    પુરુષોત્તમરૂપ), and these say exactly where the second begins: stamper.html
+    reads them for that. Nothing for a word uroman had no letters for (it was
+    aligned as a stand-in) or where the spans do not line up with the letters.
+    """
+    if not letters or len(spans) != len(letters):
+        return {}
+    return {"letters": letters, "onsets": [s.start * ratio for s in spans]}
 
 
 _model_cache = {}

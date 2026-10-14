@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (e89621f) by tools/make-share.js — do not edit
+  Generated from stamper.html (9254bd8) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -2101,6 +2101,29 @@
     toast(en ? 'English line ' + (idx + 1) + ' updated' : 'Line ' + (idx + 1) + ' updated');
   }
 
+  // ---------- the aligner's letter times ----------
+  // The aligner hears when each letter of a word is sung, and a word it
+  // stamped keeps that: rom (the letters, as the aligner spells them), ons
+  // (when each is sung) and at (where the aligner put the word — its stamp,
+  // until someone moves it). They belong to the word's exact text, so they
+  // ride along with it through edits and are dropped when its spelling changes.
+  // In a project file they are r, o and a.
+
+  // a file's word -> { rom, ons, at } if it carries usable letter times
+  function lettersIn(w) {
+    if (!w || typeof w.r !== 'string' || !w.r || !Array.isArray(w.o) ||
+        w.o.length !== w.r.length || !w.o.every(Number.isFinite)) return null;
+    return { text: w.t, rom: w.r, ons: w.o, at: Number.isFinite(w.a) ? w.a : w.s };
+  }
+  // give word w the letter times of `from` when it is the same word
+  function withLetters(w, from) {
+    if (from && from.ons && from.at != null && (from.text === undefined || from.text === w.text)) {
+      w.rom = from.rom; w.ons = from.ons; w.at = from.at;
+    }
+    return w;
+  }
+  function dropLetters(w) { delete w.rom; delete w.ons; delete w.at; }
+
   // ---------- the English track ----------
 
   // the enWords of one line, in order
@@ -2210,12 +2233,14 @@
   // Line the two up letter by letter. Returns null where they are not the same
   // words at all — a translation, or the two boxes out of step — and the line
   // then pairs by position as it always did. Otherwise, for each English word,
-  // { g, k, n }: it begins in Gujarati word g, after k of the n syllables sung
-  // over that word.
+  // { g, f, j }: it begins in Gujarati word g, a fraction f of the way into
+  // it, at letter j of that word's spelling here (-1 when nothing in the
+  // Gujarati sounds like it).
   function enSoundMatch(guT, enT) {
-    const G = [], gW = [], gFirst = [], gSoft = [];
+    const G = [], gW = [], gFirst = [], gSoft = [], gOff = [];
     guT.forEach((t, w) => {
       const r = guRoman(t);
+      gOff.push(G.length);
       for (let q = 0; q < r.s.length; q++) {
         G.push(r.s[q]); gW.push(w); gFirst.push(q === 0); gSoft.push(r.soft[q]);
       }
@@ -2306,16 +2331,22 @@
     for (let c = 0; c < C; c++) {
       const g = cw[c];
       if (opens(c)) {
+        // the first Gujarati letter the English word sounds: its own first
+        // letter's, or the next one if that has nothing under it
+        let j = -1;
+        for (let q = c; q < C && cw[q] === g && (q === c || !opens(q)); q++) {
+          if (cg[q] >= 0) { j = cg[q] - gOff[g]; break; }
+        }
         // The first English word in a Gujarati word starts with it, whatever
         // letters the spelling drops off the front ("nant" for અનંત).
-        out[eW[ce[c]]] = { g, f: taken[g] && total[g] ? before[g] / total[g] : 0 };
+        out[eW[ce[c]]] = { g, f: taken[g] && total[g] ? before[g] / total[g] : 0, j };
         taken[g] = 1;
       }
       before[g] += wt[c];
     }
     // a word with no letters at all (a dash, a number) sits with the one before
     for (let k = 0; k < enT.length; k++) {
-      if (!out[k]) out[k] = k ? { ...out[k - 1] } : { g: 0, f: 0 };
+      if (!out[k]) out[k] = k ? { ...out[k - 1] } : { g: 0, f: 0, j: -1 };
     }
     return out;
   }
@@ -2336,6 +2367,61 @@
   function enSubTime(S, N, f) {
     if (!f || N == null || N <= S) return S;
     return +(S + (N - S) * f).toFixed(3);
+  }
+
+  // Better than any estimate: the aligner hears every letter, and a word it
+  // stamped carries the time of each (w.rom, its letters as the aligner spells
+  // them, and w.ons). The aligner spells differently from guRoman —
+  // "purussottamaruupa" for "purushottamarup" — so the two are lined up like
+  // any two spellings. -> for each letter of `a`, the index of the same letter
+  // in `b` (a letter `b` lacks takes the next one it has).
+  const romMapCache = new Map();
+  function romMap(a, b) {
+    const key = a + '|' + b;
+    if (romMapCache.has(key)) return romMapCache.get(key);
+    const n = a.length, m = b.length, W = m + 1;
+    const D = new Float32Array((n + 1) * W), B = new Uint8Array((n + 1) * W);
+    for (let j = 1; j <= m; j++) { D[j] = D[j - 1] + enGapCost(b, j - 1, null); B[j] = 2; }
+    for (let i = 1; i <= n; i++) {
+      const ins = enGapCost(a, i - 1, null);
+      D[i * W] = D[(i - 1) * W] + ins; B[i * W] = 1;
+      for (let j = 1; j <= m; j++) {
+        let best = D[(i - 1) * W + j - 1] + enSubCost(a[i - 1], b[j - 1]), d = 0;
+        const up = D[(i - 1) * W + j] + ins;
+        if (up < best) { best = up; d = 1; }
+        const left = D[i * W + j - 1] + enGapCost(b, j - 1, null);
+        if (left < best) { best = left; d = 2; }
+        D[i * W + j] = best; B[i * W + j] = d;
+      }
+    }
+    const map = new Int32Array(n).fill(-1);
+    for (let i = n, j = m; i > 0 || j > 0;) {
+      const d = i && j ? B[i * W + j] : (i ? 1 : 2);
+      if (d === 0) { i--; j--; map[i] = j; }
+      else if (d === 1) i--;
+      else j--;
+    }
+    for (let i = n - 1, next = -1; i >= 0; i--) {
+      if (map[i] >= 0) next = map[i]; else map[i] = next;
+    }
+    if (romMapCache.size > 2000) romMapCache.clear();
+    romMapCache.set(key, map);
+    return map;
+  }
+
+  // When the aligner heard letter j (of guRoman's spelling) of Gujarati word
+  // w, or null when that no longer applies. The letters belong to the moment
+  // the aligner put the word at (w.at): once its stamp has been moved by more
+  // than a nudge, the aligner was wrong about it and its letters are too. And
+  // a letter has to fall between the word's stamp and the next one, or the
+  // English would light out of turn.
+  function enLetterTime(w, j, S, N) {
+    if (!w || !w.ons || j < 0 || w.at == null || Math.abs(S - w.at) > 0.3) return null;
+    const k = romMap(guRoman(w.text).s, w.rom)[j];
+    if (k === undefined || k < 0) return null;
+    const t = w.ons[k];
+    if (!(t > S) || (N != null && !(t < N))) return null;
+    return +t.toFixed(3);
   }
 
   // Recompute every automatic English stamp. Called wherever the Gujarati
@@ -2371,7 +2457,10 @@
         if (gw[p.g].start !== null) {
           N = p.g + 1 < gw.length ? gw[p.g + 1].start : end;
         }
-        e.start = enSubTime(S, N, p.f);
+        // where the aligner heard it, if it did; otherwise the estimate
+        const heard = p.f ? enLetterTime(gw[p.g], p.j, S, N) : null;
+        e.heard = heard !== null;
+        e.start = e.heard ? heard : enSubTime(S, N, p.f);
       });
     });
   }
@@ -2885,6 +2974,7 @@
     const s = parseFloat($('editStart').value);
     if (toks.length === 1) {
       undoStack.push({ idx: i, prevStart: words[i].start });
+      if (words[i].text !== toks[0]) dropLetters(words[i]);   // the letters were of the old spelling
       words[i].text = toks[0];
       if (words[i].el) words[i].el.querySelector('.txt').textContent = toks[0];
       words[i].start = isNaN(s) ? null : s;
@@ -2966,7 +3056,8 @@
     let k = 0;
     const replacement = [];
     segs.forEach((seg, si) => seg.forEach(p => {
-      replacement.push({ text: p, line: ln + si, start: k < starts.length ? starts[k] : null });
+      replacement.push(withLetters({ text: p, line: ln + si, start: k < starts.length ? starts[k] : null },
+                                   lineWords[k]));
       k++;
     }));
     // each split piece needs a trustworthy start: its first word's own stamp if
@@ -3682,7 +3773,8 @@
         const wide = Math.max(10, (w.end - w.start) * tlPxPerSec);
         el.style.width = wide + 'px';
         el.title = w.text + '\n' + w.start.toFixed(2) + 's' +
-          (w.auto ? '\nfollows the Gujarati — drag to place it yourself'
+          (w.auto ? (w.heard ? '\ntimed to the letter it is sung on' : '\nfollows the Gujarati') +
+                    ' — drag to place it yourself'
                   : '\nplaced by hand — double-click to hand it back');
         el.textContent = w.text;
         const g = document.createElement('div');
@@ -3717,7 +3809,7 @@
       const lineEnd = lineEndTime(e.line);
       if (lineEnd !== null && (end === null || lineEnd < end)) end = lineEnd;
       if (end === null || end <= e.start) end = e.start + 0.4;
-      out.push({ j, line: e.line, start: e.start, end, text: e.text, auto: e.auto });
+      out.push({ j, line: e.line, start: e.start, end, text: e.text, auto: e.auto, heard: !!e.heard });
     }
     return out;
   }
@@ -4123,7 +4215,7 @@
         // languages have different counts it carries the English words sung
         // while that Gujarati word is on screen, so the field still means
         // something; `english` below is the exact version.
-        words: gw.map((w, k) => ({
+        words: gw.map((w, k) => Object.assign({
           gu: w.text,
           tr: sameCount ? (ew[k] ? ew[k].text : '')
             : ew.filter(e => e.start !== null && w.start !== null &&
@@ -4132,7 +4224,11 @@
                               e.start < gw[k + 1].start))
                 .map(e => e.text).join(' '),
           start: round(w.start)
-        })),
+        }, w.ons ? {
+          // when the aligner heard each letter, so a song keeps it in this
+          // shape too (see lettersIn)
+          letters: w.rom, letterStarts: w.ons.map(round), alignedStart: round(w.at)
+        } : null)),
         // the English as its own words, with the times they are actually sung
         english: ew.map(e => ({ t: e.text, start: round(e.start), pinned: !e.auto }))
       });
@@ -4159,7 +4255,8 @@
         ? L.words
         : String(L.gujarati || '').split(/\s+/).filter(Boolean).map(t => ({ gu: t, start: null }));
       lyrics.push(gw.map(w => w.gu).join(' '));
-      gw.forEach(w => ws.push({ t: w.gu, l: ln, s: (w.start == null ? null : w.start) }));
+      gw.forEach(w => ws.push(Object.assign({ t: w.gu, l: ln, s: (w.start == null ? null : w.start) },
+        Array.isArray(w.letterStarts) ? { r: w.letters, o: w.letterStarts, a: w.alignedStart } : null)));
       if (L.end != null) ends[ln] = L.end;
       // the exact English if the file carries it, else the one-to-one tr
       const ew = Array.isArray(L.english) && L.english.length
@@ -6429,7 +6526,9 @@
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       video: vidSettings(),
-      words: words.map(w => ({ t: w.text, l: w.line, s: w.start })),
+      words: words.map(w => (w.ons
+        ? { t: w.text, l: w.line, s: w.start, r: w.rom, o: w.ons, a: w.at }
+        : { t: w.text, l: w.line, s: w.start })),
       // only the English stamps someone placed by hand are worth storing — the
       // rest are derived from the Gujarati and would go stale the moment it moved
       enPins: enWords.map((e, i) => (e.auto ? null : { i, l: e.line, t: e.text, s: e.start }))
@@ -6476,7 +6575,9 @@
     vidUnitsDirty();
     restoreProjectAssets(d);
     applyVidSettings(d.video);
-    words = d.words.map(w => ({ text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) }));
+    words = d.words.map(w => withLetters(
+      { text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) },
+      lettersIn(w)));
     lineCount = words.length ? words[words.length - 1].line + 1 : 0;
     enWords = [];
     rebuildEnWords();
@@ -6650,7 +6751,7 @@
 
     const fresh = [];
     for (let l = 0; l < pre; l++)
-      oldLines[l].forEach(w => fresh.push({ text: w.text, line: l, start: w.start }));
+      oldLines[l].forEach(w => fresh.push(withLetters({ text: w.text, line: l, start: w.start }, w)));
     // Within the rewritten window, line the words up rather than counting
     // along them: splitting "સુખસાગરમાં" in two used to push every stamp after
     // it one word along. Both pieces now carry the stamp they came from.
@@ -6659,20 +6760,20 @@
     const won = [];
     let k = 0;
     newWin.forEach((nl, i) => nl.forEach(t => {
-      let st = null;
+      let st = null, was = null;
       if (keepStamps) {
         const a = map[k] || {};
         if (a.added) { const prev = won[k - 1]; st = prev ? prev.start : null; }
-        else if (a.from !== undefined && flatOld[a.from]) st = flatOld[a.from].start;
+        else if (a.from !== undefined && flatOld[a.from]) { was = flatOld[a.from]; st = was.start; }
       }
-      const w = { text: t, line: pre + i, start: st };
+      const w = withLetters({ text: t, line: pre + i, start: st }, was);
       won.push(w);
       fresh.push(w);
       k++;
     }));
     for (let s = 0; s < suf; s++) {
       const ol = oldLines[oldLines.length - suf + s];
-      ol.forEach(w => fresh.push({ text: w.text, line: pre + newWin.length + s, start: w.start }));
+      ol.forEach(w => fresh.push(withLetters({ text: w.text, line: pre + newWin.length + s, start: w.start }, w)));
     }
 
     // explicit ends: prefix keeps, suffix shifts, window ends follow the line
