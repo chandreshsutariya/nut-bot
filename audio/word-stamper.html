@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (3883d34) by tools/make-share.js — do not edit
+  Generated from stamper.html (1d9f473) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1018,11 +1018,12 @@
       <div class="btn-col">
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
         <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
+        <button id="exportLrc" class="primary" title="Enhanced LRC (eLRC): every line and every word timed — for music players and karaoke apps that light word by word">⬇ Export LRC — word by word</button>
+        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line — what every lyrics player reads">⬇ Export LRC — line by line</button>
         <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
-        <button id="exportLrc" title="Enhanced LRC: every line and every word timed — for music players and karaoke apps">⬇ eLRC — Gujarati (.lrc)</button>
-        <button id="exportLrcEn" title="The English line as its own enhanced LRC, every English word at its own time">⬇ eLRC — English (.lrc)</button>
+        <button id="exportLrcEn" title="The English line as its own LRC, every English word at its own time">⬇ LRC — English, word by word</button>
         <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together">⬇ Lyrics .json — kirtan format</button>
-        <button id="exportZip" class="primary">📦 Export folder — SRTs + eLRC + audio + project (.zip)</button>
+        <button id="exportZip" class="primary">📦 Export folder — SRTs + LRCs + audio + project (.zip)</button>
         <div class="btn-row">
           <button id="saveProject">💾 Save project</button>
           <label class="filelabel" for="loadProjectFile" style="flex:1;padding:9px 14px;">📁 Load project / SRT</label>
@@ -4217,8 +4218,10 @@
            String(Math.floor(cs / 100) % 60).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0');
   }
 
-  // kind 'en' writes the English line, with the English words' own times
-  function buildElrc(kind) {
+  // kind 'en' writes the English line, with the English words' own times.
+  // perWord false writes the plain kind every LRC reader understands: one
+  // time per line, the same lines and the same cleared gaps, no word times.
+  function buildElrc(kind, perWord = true) {
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) && player.duration > 0 ? player.duration : null;
     const out = ['[ti:' + baseName() + ']'];
@@ -4246,10 +4249,14 @@
       }
       const first = toks.find(t => t.start !== null);
       const start = kind === 'en' && first ? first.start : s;
-      // a word with no time of its own rides with the one before it
-      let body = '';
-      for (const t of toks) body += (t.start !== null ? ' <' + fmtLrc(t.start + off) + '>' : '') + ' ' + t.text;
-      out.push('[' + fmtLrc(start + off) + ']' + body + ' <' + fmtLrc(Math.max(end, start) + off) + '>');
+      if (perWord) {
+        // a word with no time of its own rides with the one before it
+        let body = '';
+        for (const t of toks) body += (t.start !== null ? ' <' + fmtLrc(t.start + off) + '>' : '') + ' ' + t.text;
+        out.push('[' + fmtLrc(start + off) + ']' + body + ' <' + fmtLrc(Math.max(end, start) + off) + '>');
+      } else {
+        out.push('[' + fmtLrc(start + off) + ']' + toks.map(t => t.text).join(' '));
+      }
       const next = k + 1 < lines.length ? lines[k + 1].s : null;
       if (lineEnds[ln] != null && (next === null || next - lineEnds[ln] > 0.01))
         out.push('[' + fmtLrc(end + off) + ']');
@@ -7756,13 +7763,18 @@
   $('exportLrc').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
     download(buildElrc(), baseName() + '.lrc');
-    toast('eLRC exported — every word timed');
+    toast('LRC exported — word by word');
+  });
+  $('exportLrcLine').addEventListener('click', () => {
+    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    download(buildElrc(undefined, false), baseName() + '_lines.lrc');
+    toast('LRC exported — line by line');
   });
   $('exportLrcEn').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
     if (!enLines().some(l => l)) { toast('This song has no English lines yet', true); return; }
     download(buildElrc('en'), baseName() + '_english.lrc');
-    toast('English eLRC exported — every word timed');
+    toast('English LRC exported — word by word');
   });
   $('exportKirtan').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
@@ -7778,10 +7790,12 @@
       { name: folder + '/' + folder + '_word_by_word.srt', data: enc.encode(buildWordSrt()) },
     ];
     files.push({ name: folder + '/' + folder + '.lrc', data: enc.encode(buildElrc()) });
+    files.push({ name: folder + '/' + folder + '_lines.lrc', data: enc.encode(buildElrc(undefined, false)) });
     if (enLines().some(l => l)) {
       files.push({ name: folder + '/' + folder + '_gujarati.srt', data: enc.encode(buildLineSrt('gj')) });
       files.push({ name: folder + '/' + folder + '_english.srt', data: enc.encode(buildLineSrt('en')) });
       files.push({ name: folder + '/' + folder + '_english.lrc', data: enc.encode(buildElrc('en')) });
+      files.push({ name: folder + '/' + folder + '_english_lines.lrc', data: enc.encode(buildElrc('en', false)) });
     }
     files.push({ name: folder + '/' + folder + '_lyrics.json',
                  data: enc.encode(JSON.stringify(buildKirtanJson(), null, 2)) });
@@ -7797,7 +7811,7 @@
     files.push({ name: folder + '/' + folder + '_project.json',
                  data: enc.encode(JSON.stringify(proj, null, 2)) });
     download(buildZip(files), folder + '.zip', 'application/zip');
-    toast(audioBlob ? 'Folder exported: SRTs + eLRC + audio + project' : 'Folder exported without audio — load the audio file to include it', !audioBlob);
+    toast(audioBlob ? 'Folder exported: SRTs + LRCs + audio + project' : 'Folder exported without audio — load the audio file to include it', !audioBlob);
   });
   function fmtBytes(n) {
     return n >= 1048576 ? (Math.round(n / 1048576 * 10) / 10) + ' MB'

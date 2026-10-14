@@ -64,6 +64,18 @@ const WANT_EN = HEAD +
   '[00:05.00] <00:05.00> four <00:05.50> five <01:00.00>\n' +
   '[01:00.00] <01:00.00> six <01:01.30> seven <01:03.75>\n';
 
+// the plain kind: one time per line, the same cleared gap, no word times
+const WANT_LINES = HEAD +
+  '[00:01.00]aaa bbb ccc\n' +
+  '[00:03.20]\n' +
+  '[00:05.00]ddd eee\n' +
+  '[01:00.00]fff ggg\n';
+const WANT_EN_LINES = HEAD +
+  '[00:01.00]one two three\n' +
+  '[00:03.20]\n' +
+  '[00:05.00]four five\n' +
+  '[01:00.00]six seven\n';
+
 (async () => {
   const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
     defaultViewport: { width: 1512, height: 980 } });
@@ -117,14 +129,25 @@ const WANT_EN = HEAD +
      /<00:06\.00> eee/.test(text) && /^\[01:00\.00\] <01:00\.00> fff/m.test(text));
   ck('the last line ends a moment after its last word', /ggg <01:03\.75>$/m.test(text));
 
+  console.log('\nline by line');
+  const ln = await grab('exportLrcLine', '.lrc');
+  ck('the line-by-line button downloads its own file (' + (ln && ln.name) + ')', !!ln && ln.name === 'song_lines.lrc');
+  const lnt = ln ? ln.data.toString('utf8') : '';
+  ck('one time per line, the gap still cleared, no word times — exactly', lnt === WANT_LINES);
+  if (lnt !== WANT_LINES) console.log('       got:\n' + lnt.replace(/^/gm, '       '));
+
   console.log('\ninside the folder export');
   const z = await grab('exportZip', '.zip');
   ck('the folder export downloads', !!z);
   if (z) {
     const zp = path.join(DL, z.name);
     const list = execFileSync('unzip', ['-Z1', zp], { encoding: 'utf8' }).split('\n');
-    ck('it carries the eLRC, and the English one (' + list.filter(x => x.endsWith('.lrc')).join(', ') + ')',
-       list.includes('song/song.lrc') && list.includes('song/song_english.lrc'));
+    ck('it carries both kinds of LRC, in both languages (' + list.filter(x => x.endsWith('.lrc')).join(', ') + ')',
+       ['song/song.lrc', 'song/song_lines.lrc', 'song/song_english.lrc', 'song/song_english_lines.lrc']
+         .every(f => list.includes(f)));
+    ck('the line-by-line ones as the buttons give them',
+       execFileSync('unzip', ['-p', zp, 'song/song_lines.lrc'], { encoding: 'utf8' }) === WANT_LINES &&
+       execFileSync('unzip', ['-p', zp, 'song/song_english_lines.lrc'], { encoding: 'utf8' }) === WANT_EN_LINES);
     const gj = execFileSync('unzip', ['-p', zp, 'song/song.lrc'], { encoding: 'utf8' });
     const en = execFileSync('unzip', ['-p', zp, 'song/song_english.lrc'], { encoding: 'utf8' });
     ck('the same eLRC as the button gives', gj === WANT_GJ);
