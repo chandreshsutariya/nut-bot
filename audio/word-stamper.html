@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (9254bd8) by tools/make-share.js — do not edit
+  Generated from stamper.html (a3a1f6e) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1740,6 +1740,7 @@
   let lineCount = 0;
   let cursor = 0;              // index of next word to stamp
   let activeIdx = -1;          // currently highlighted word during playback
+  let activeEnEl = null;       // ...and the English word lit with it
   let audioName = '';
   let audioBlob = null;        // the loaded audio file, kept for save-with-audio
   let undoStack = [];          // [{idx, prevStart, line?, prevEnd?}]
@@ -3453,7 +3454,7 @@
         }
       }
       if (idx !== activeIdx) {
-        document.querySelectorAll('.word.active, .enw.active, .line-en.active')
+        document.querySelectorAll('.word.active, .line-en.active')
           .forEach(el => el.classList.remove('active'));
         activeIdx = idx;
         if (activeIdx >= 0 && words[activeIdx].el) {
@@ -3464,15 +3465,23 @@
             if (enEl) enEl.classList.add('active');
           } else {
             words[activeIdx].el.classList.add('active');
-            // the English word lights on its OWN stamp, which is not always
-            // the Gujarati word above it
-            const k = enActiveK(l, t);
-            const enw = k < 0 ? null
-              : wordsArea.querySelector('.enw[data-line="' + l + '"][data-k="' + k + '"]');
-            if (enw) enw.classList.add('active');
           }
           words[activeIdx].el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
+      }
+      // The English word lights on its OWN stamp, which is not always the
+      // Gujarati word above it and often comes part way through one ("pār"
+      // inside અપરંપાર) — so it is looked up every frame, not only when the
+      // Gujarati word changes, or it would wait for the next Gujarati word.
+      let enw = null;
+      if (idx >= 0 && !lineMode()) {
+        const l = words[idx].line, k = enActiveK(l, t);
+        if (k >= 0) enw = wordsArea.querySelector('.enw[data-line="' + l + '"][data-k="' + k + '"]');
+      }
+      if (enw !== activeEnEl) {
+        if (activeEnEl) activeEnEl.classList.remove('active');
+        if (enw) enw.classList.add('active');
+        activeEnEl = enw;
       }
     }
     if (previewing) drawPreviewOverlay();
@@ -3511,7 +3520,13 @@
     // grouped lines are read together, so the preview shows the whole group
     const ui = ln < 0 ? -1 : vidUnitOf(ln);
     const grp = ui < 0 ? [] : vidUnitInfo().units[ui];
-    const sig = ui + '|' + active + '|' + (lineMode() ? 'L' : 'W');
+    // The English word lights on its own stamp, often part way through a
+    // Gujarati word ("pār" inside અપરંપાર), so it decides a redraw too —
+    // keyed on the Gujarati word alone, the English waited for the next one.
+    // Only the line being sung lights one: a line above it in its group has
+    // every stamp in the past.
+    const enK = ln >= 0 && !lineMode() ? enActiveK(ln, now) : -1;
+    const sig = ui + '|' + active + '|' + ln + ':' + enK + '|' + (lineMode() ? 'L' : 'W');
     if (sig === previewSig) return;             // nothing changed since last frame
     previewSig = sig;
 
@@ -3535,16 +3550,14 @@
     });
     // each English word on its own stamp, across the whole group
     const enList = [];
-    grp.forEach((l, gi) => enLineWords(l).forEach((w, k) => enList.push({ w, br: gi && !k })));
-    let activeK = -1;
-    enList.forEach((x, k) => { if (x.w.start !== null && x.w.start <= now) activeK = k; });
-    enList.forEach(({ w, br }, k) => {
+    grp.forEach((l, gi) => enLineWords(l).forEach((w, k) => enList.push({ w, l, k, br: gi && !k })));
+    enList.forEach(({ w, l, k, br }, n) => {
       if (br) en.appendChild(document.createElement('br'));
       const sp = document.createElement('span');
-      sp.className = 'pw' + ((lineMode() || k === activeK) ? ' on' : '');
+      sp.className = 'pw' + ((lineMode() || (l === ln && k === enK)) ? ' on' : '');
       sp.textContent = w.text;
       en.appendChild(sp);
-      if (k < enList.length - 1) en.appendChild(document.createTextNode(' '));
+      if (n < enList.length - 1) en.appendChild(document.createTextNode(' '));
     });
   }
 
@@ -4966,7 +4979,7 @@
         const toks = enLineWords(l).map((e, k) => ({ text: e.text, k, e }));
         if (toks.length) { ctx.font = enFace; eRows = vidWrap(ctx, toks, maxW); }
       }
-      segs.push({ gjRows, enRows: eRows });
+      segs.push({ l, gjRows, enRows: eRows });
     }
     if (!segs.length) return null;
     // the space between the lines of a group, from the same control that sets
@@ -5053,12 +5066,13 @@
           enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
           enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
           top, sg.enRows.length * enRowH);
-        // each English word lights on its own stamp, within its own line
-        let enActive = -1;
-        if (!lineLit) {
-          for (const row of sg.enRows) for (const tk of row)
-            if (tk.e && tk.e.start !== null && tk.e.start <= t) enActive = tk.k;
-        }
+        // Each English word lights on its own stamp — on the line being sung
+        // and nowhere else. A line already sung has every stamp in the past,
+        // so lit by time alone, the lines scrolled up above and the first
+        // line of a couplet while the second is sung each kept their last
+        // English word lit.
+        const enActive = !lineLit && isCurrent && activeWord >= 0 &&
+          words[activeWord].line === sg.l ? enActiveK(sg.l, t) : -1;
         ctx.font = enFace;
         const enSpaceW = ctx.measureText(' ').width;
         for (const row of sg.enRows) {
@@ -6978,6 +6992,7 @@
     document.querySelectorAll('.word.active, .enw.active, .line-en.active')
       .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
+    activeEnEl = null;
   });
 
   $('loadWordsBtn').addEventListener('click', loadWords);
@@ -7033,6 +7048,7 @@
     document.querySelectorAll('.word.active, .enw.active, .line-en.active')
       .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
+    activeEnEl = null;
     saveLocal();
     toast(endMode() ? 'Start + end mode: 1st Space = line start, 2nd = line end'
         : lineMode() ? 'Line-by-line mode: one stamp per line' : 'Word-by-word mode');
@@ -7042,6 +7058,7 @@
     document.querySelectorAll('.word.active, .enw.active, .line-en.active')
       .forEach(el => el.classList.remove('active'));
     activeIdx = -1;
+    activeEnEl = null;
     if (e.target.checked) {
       // fully-stamped projects park the cursor at the end — start from the top
       updateCursor(cursor >= words.length ? 0 : cursor);
