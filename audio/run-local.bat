@@ -40,9 +40,18 @@ if not exist .venv\.requirements-done (
   echo done > .venv\.requirements-done
 )
 
+REM the Chromium that draws videos on this machine (see stamper_render.py)
+if not exist .venv\.chromium-done (
+  python -c "import playwright" 2>nul || python -m pip install playwright
+  echo.
+  echo Fetching the Chromium that draws the videos ^(one time^)...
+  python -m playwright install chromium && echo done > .venv\.chromium-done
+)
+
 echo.
 echo Starting. Open the address below in Chrome.
 echo   Stamping, SRT and video export need no server at all - you can also
-echo   just double-click stamper.html. This is here for Auto stamp.
+echo   just double-click stamper.html. This is here for Auto stamp, and to
+echo   make the videos with x264 here, the same from any device.
 echo.
 python stamper_server.py --no-auth %*

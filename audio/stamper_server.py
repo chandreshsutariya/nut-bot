@@ -25,10 +25,21 @@ API (used by stamper.html; same-origin only):
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
     GET  /api/job/<id>    → {status, progress, result?, error?}
+    POST /api/render      → {job}     body: {project, audioName, bgVideo}
+    PUT  /api/render/<id>/audio|bg   → the song / background video, as is
+    POST /api/render/<id>/start|cancel
+    GET  /api/render/<id> → {status, frames, total, ahead?, eta?, error?}
+    GET  /api/render/<id>/file       → the finished MP4 (?download=1)
+    GET  /fonts/<file>    → the fonts every device draws with
     POST /api/login|signup|logout, /api/admin/*  → auth (stamper_auth.py)
 
 Jobs run one at a time (alignment is CPU-heavy); the whisper model stays
 loaded between jobs.
+
+Video export: when ffmpeg (with libx264) and Playwright's Chromium are
+installed, the page has the server draw and encode its videos, so they come
+out the same from any device (stamper_render.py). Without them the page
+exports in the browser, as the shared copy always does.
 
 Authentication (default ON):
   * signup needs a one-time invite code created in the admin panel (/admin);
@@ -49,6 +60,7 @@ cert (certbot) plugs into the same --cert/--key flags without the warning.
 import argparse
 import base64
 import json
+import re
 import ssl
 import sys
 import tempfile
@@ -57,9 +69,11 @@ import traceback
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 import align_lyrics as al
 import stamper_auth as auth
+import stamper_render as render
 
 # Where stamper.html and friends live. A frozen build (PyInstaller, used by
 # the desktop app) unpacks to a temp directory and rewrites __file__, so it
@@ -200,7 +214,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(401, {"error": "login required"})
                 return
             self._json(200, {"ok": True, "model": ARGS.model,
-                             "language": ARGS.language, "user": s["username"]})
+                             "language": ARGS.language, "user": s["username"],
+                             "render": render.available(), "renderWhy": render.reason(),
+                             "fonts": render.fonts()})
         elif path == "/api/admin/me":
             s = self._session()
             ok = bool(not ARGS.no_auth and s and s["role"] == "admin")
@@ -211,6 +227,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/admin/users":
             if self._require_admin():
                 self._json(200, {"users": auth.list_users()})
+        elif path.startswith("/fonts/"):
+            render.serve_font(self, path)
+        elif path.startswith("/api/render/"):
+            self._render_get(path)
         elif path.startswith("/api/job/"):
             if not self._session():
                 self._json(401, {"error": "login required"})
@@ -228,9 +248,136 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json(404, {"error": "not found"})
 
+    # ---- video export, drawn and encoded on the server ----
+    def _render_job(self, path):
+        """The job named in /api/render/<id>[/...], if it is this user's."""
+        s = self._session()
+        if not s:
+            self._json(401, {"error": "login required"})
+            return None, None
+        parts = path.split("/")            # '', api, render, id, [what]
+        job = render.get(parts[3] if len(parts) > 3 else "", s["username"])
+        if not job:
+            self._json(404, {"error": "unknown video job"})
+            return None, None
+        return job, (parts[4] if len(parts) > 4 else "")
+
+    def _render_get(self, path):
+        job, what = self._render_job(path)
+        if not job:
+            return
+        if what == "":
+            self._json(200, render.describe(job))
+        elif what == "file" and job.status == "done":
+            self._send_file(job.out, job.spec.get("name", "video.mp4"),
+                            "download=1" in (self.path.split("?") + [""])[1])
+        else:
+            self._json(404, {"error": "not ready"})
+
+    def _send_file(self, path, name, attach):
+        """The video, with byte ranges so a player can seek in it."""
+        size = path.stat().st_size
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if attach:
+            safe = name.encode("ascii", "replace").decode().replace('"', "")
+            self.send_header("Content-Disposition",
+                             f"attachment; filename=\"{safe}\"; filename*=UTF-8''{quote(name)}")
+        self.end_headers()
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            try:
+                while left:
+                    chunk = f.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass                       # a player that seeks drops connections
+
+    def do_PUT(self):
+        path = self.path.split("?")[0]
+        if not path.startswith("/api/render/"):
+            self._json(404, {"error": "not found"})
+            return
+        job, what = self._render_job(path)
+        if not job:
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        if what not in ("audio", "bg"):
+            self._json(404, {"error": "not found"})
+            return
+        try:
+            render.receive(job, what, self.rfile, length)
+        except ValueError as e:
+            self.close_connection = True
+            self._json(400, {"error": str(e)})
+            return
+        self._json(200, {"ok": True})
+
     def do_POST(self):
         path = self.path.split("?")[0]
         ip = self.client_address[0]
+
+        if path == "/api/render":
+            s = self._session()
+            if not s:
+                self._json(401, {"error": "login required"})
+                return
+            if not render.available():
+                self._json(503, {"error": "video rendering is not available: " + render.reason()})
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > render.MAX_PROJECT:
+                self._json(413, {"error": "project missing or too large"})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                job = render.create(s["username"], payload)
+            except Exception as e:
+                self._json(400, {"error": str(e) or "invalid project"})
+                return
+            self._json(202, {"job": job.id})
+            return
+        if path.startswith("/api/render/"):
+            job, what = self._render_job(path)
+            if not job:
+                return
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            try:
+                if what == "start":
+                    render.start(job)
+                elif what == "cancel":
+                    render.cancel(job)
+                else:
+                    self._json(404, {"error": "not found"})
+                    return
+            except ValueError as e:
+                self._json(400, {"error": str(e)})
+                return
+            self._json(200, {"ok": True})
+            return
 
         if path == "/api/align":
             if not self._session():
@@ -327,7 +474,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):  # quieter logs, no per-poll spam
-        if "/api/job/" not in (args[0] if args else ""):
+        line = str(args[0]) if args else ""
+        if "/api/job/" not in line and not re.search(r"GET /api/render/\w+ ", line):
             print(f"{self.address_string()} {fmt % args}")
 
 
@@ -382,6 +530,8 @@ def main():
             print("=" * 56)
 
     threading.Thread(target=worker, daemon=True).start()
+    # each server its own work folder: it is emptied when the server starts
+    render.setup(ROOT, Path(tempfile.gettempdir()) / f"stamper-renders-{ARGS.port}")
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     scheme = "http"
     if ARGS.cert:

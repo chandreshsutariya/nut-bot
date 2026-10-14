@@ -3441,6 +3441,10 @@
         $('autoStampBtn').style.display = '';
       }
       /* #auto-end */
+      /* #server */
+      if (d && d.fonts && Object.keys(d.fonts).length) vidUseServedFonts(d.fonts);
+      if (d && d.render) vidServerReady();
+      /* #server-end */
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
         $('logoutBtn').textContent = '🚪 Logout — ' + d.user;
@@ -4625,6 +4629,8 @@
   ];
   const VID_FONT = VID_FONT_LIST[0].stack;
   let vidCustomFonts = [];        // {id, name, family, data} — uploaded, travels with the project
+  let vidServedFaces = [];        // the fonts the hosted app's server hands every device
+  let vidServedOnly = false;      // true once they are in: device-only fonts are then not offered
   // fonts load asynchronously; these hold a requested choice until it exists
   let vidWantFont = '', vidWantEnFont = '', vidWantOtherFont = '';
   const vidFontIdsUsed = {};      // ids handed out this session, never reused
@@ -4633,7 +4639,8 @@
     const built = VID_FONT_LIST.find(f => f.id === id);
     if (built) return built.stack;
     const custom = vidCustomFonts.find(f => f.id === id);
-    return custom ? '"' + custom.family + '",' + VID_FONT : VID_FONT;
+    const auto = VID_FONT_LIST[0].stack;
+    return custom ? '"' + custom.family + '",' + auto : auto;
   }
 
   // the family + weight each line is drawn with
@@ -4650,10 +4657,13 @@
         o.value = v; o.textContent = label;
         sel.appendChild(o);
       };
-      VID_FONT_LIST.forEach(f => add(f.id, f.name));
+      VID_FONT_LIST.forEach(f => { if (!(vidServedOnly && f.device)) add(f.id, f.name); });
       vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
       const want = (id === 'vidFont' ? vidWantFont
                  : id === 'vidEnFont' ? vidWantEnFont : vidWantOtherFont) || keep;
+      const gone = vidServedOnly && VID_FONT_LIST.find(f => f.device && f.id === want);
+      if (gone) toast(gone.name + ' is only on some devices, so it cannot be used here — ' +
+                      'the video uses Automatic. Add a font file to choose another.', true);
       const has = v => v && [...sel.options].some(o => o.value === v);
       sel.value = has(want) ? want : (has(keep) ? keep : 'auto');
       if (id === 'vidFont' && has(vidWantFont)) vidWantFont = '';
@@ -4753,6 +4763,8 @@
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
   let vidRendering = false;           // an offline frame-by-frame render is running
+  let vidBgUnder = false;             // a background video goes underneath later, on the server
+  let vidServerRender = null;         // set when the server can draw and encode the video
   let vidRenderStats = null;          // how the last offline render went
   let vidScroll = null;               // smoothed continuous scroll position, in lines
   let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
@@ -5380,7 +5392,8 @@
 
   function drawVidFrame(c, ctx, st, roll, bright, t) {
     let bgDone = false;
-    if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
+    if (vidBgUnder) { ctx.clearRect(0, 0, c.width, c.height); bgDone = true; }
+    else if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
     if (!bgDone) {
       ctx.fillStyle = $('vidBg').value === 'green' ? '#00FF00' : '#000000';
       ctx.fillRect(0, 0, c.width, c.height);
@@ -6137,6 +6150,9 @@
 
   // everything the frame draws with, fully loaded before the first one
   async function vidAssetsReady() {
+    // a canvas does not wait for a font: whatever has not arrived is drawn in
+    // a stand-in. So every served face is fetched first, the fallbacks too.
+    await Promise.all(vidServedFaces.map(f => f.load().catch(() => {})));
     try { await document.fonts.ready; } catch (e) {}
     const faces = [[$('vidWeight').value, vidGjFont()], [$('vidEnWeight').value, vidEnFont()],
                    [$('vidOtherWeight').value, vidFontStack($('vidOtherFont').value)],
@@ -6285,13 +6301,21 @@
   // A failed render is said out loud, with the real-time recorder offered as a
   // choice rather than started behind the user's back: it needs the window in
   // front for the whole song, and it drops frames on a slow machine.
-  function showVidFailure(msg) {
+  function showVidFailure(msg, onServer) {
     const box = $('vidResult');
     box.innerHTML = '';
     const p = document.createElement('div');
     p.className = 'hint warn';
-    p.textContent = '⚠ The frame-by-frame render failed: ' + msg;
+    p.textContent = '⚠ ' + (onServer ? 'Making the video on the server failed: '
+                                     : 'The frame-by-frame render failed: ') + msg;
     box.appendChild(p);
+    if (onServer && vidCanUseOffline()) {
+      const b = document.createElement('button');
+      b.textContent = '🎬 Make it in this browser instead';
+      b.style.cssText = 'width:100%;margin-top:6px;';
+      b.addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; startOfflineRender(); });
+      box.appendChild(b);
+    }
     if (window.MediaRecorder) {
       const b = document.createElement('button');
       b.textContent = '⏺ Record in real time instead';
@@ -6302,6 +6326,204 @@
     box.style.display = 'block';
     toast('Render failed — ' + msg, true);
   }
+
+  /* #server */
+  // ---------- the server's fonts ----------
+  // The hosted app hands every device the same font files, under names of
+  // their own, so no font installed on a phone or a laptop can stand in for
+  // them. The preview and the server then draw the very same letters. A font
+  // only some devices have is not offered: the server could not draw it.
+  // Each choice falls back to the other served fonts — Arimo has every
+  // transliteration letter — before anything on the device.
+  function vidUseServedFonts(map) {
+    if (vidServedFaces.length) return;
+    for (const [family, files] of Object.entries(map))
+      for (const [weight, file] of Object.entries(files)) {
+        const face = new FontFace('Stamper ' + family, 'url("/fonts/' + encodeURI(file) + '")', { weight });
+        document.fonts.add(face);
+        vidServedFaces.push(face);
+      }
+    const S = fam => map[fam] ? '"Stamper ' + fam + '",' : '';
+    const guj = S('Mukta Vaani') + S('Noto Sans Gujarati') + S('Arimo');
+    const use = (id, first, name) => {
+      const f = VID_FONT_LIST.find(x => x.id === id);
+      if (!f || !first) return;
+      f.stack = first + f.stack;
+      if (name) f.name = name;
+    };
+    use('auto', guj, 'Automatic (Mukta Vaani)');
+    use('mukta', guj);
+    use('noto', S('Noto Sans Gujarati') + S('Mukta Vaani') + S('Arimo'));
+    use('serif', map.Gelasio && S('Gelasio') + guj, 'Serif (Gelasio)');
+    use('sans', map.Arimo && S('Arimo') + guj, 'Sans (Arimo)');
+    use('display', map['Fira Sans'] && S('Fira Sans') + guj, 'Display (Fira Sans)');
+    use('mono', map['Noto Sans Mono'] && S('Noto Sans Mono') + guj, 'Monospace (Noto Sans Mono)');
+    for (const f of VID_FONT_LIST)
+      if (/^(sangam|kohinoor|shruti|nirmala)$/.test(f.id)) f.device = true;
+    vidServedOnly = true;
+    refreshFontSelects();
+  }
+
+  // ---------- made on the server ----------
+  // The hosted app has the server draw and encode its videos. This browser
+  // packs the project, uploads it with the song (and a background video, as
+  // it is), follows the job and downloads the result, so the video comes out
+  // the same whichever device asked for it. The shared copy has none of this
+  // and always makes the video in the browser.
+  function vidServerReady() {
+    vidServerRender = startServerRender;
+    const opt = $('vidEngine').querySelector('option[value="auto"]');
+    if (opt) opt.textContent = 'Export: on the server — best quality';
+    refreshQualityUI();
+  }
+
+  // an upload as it is, not as text, with its progress on the bar
+  function srvUpload(url, blob, label) {
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      const watch = setInterval(() => { if (vidCancelled) x.abort(); }, 300);
+      const done = () => clearInterval(watch);
+      x.open('PUT', url);
+      x.upload.onprogress = e => {
+        if (!e.lengthComputable) return;
+        const pct = e.loaded / e.total * 100;
+        $('vidProgressFill').style.width = pct + '%';
+        $('vidStatus').textContent = 'uploading ' + label + ' ' + Math.floor(pct) + '%';
+      };
+      x.onload = () => {
+        done();
+        if (x.status < 300) return res();
+        let why = '';
+        try { why = JSON.parse(x.responseText).error; } catch (e) {}
+        rej(new Error(why || 'the upload failed (' + x.status + ')'));
+      };
+      x.onabort = () => { done(); rej(new Error('cancelled')); };
+      x.onerror = () => { done(); rej(new Error('the upload failed — is the server reachable?')); };
+      x.send(blob);
+    });
+  }
+
+  async function srvJson(url, body) {
+    const r = await fetch(url, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'server error ' + r.status);
+    return d;
+  }
+
+  async function startServerRender() {
+    if (!audioBlob) { toast('Load an audio file first', true); return; }
+    vidRendering = true;
+    vidCancelled = false;
+    vidRenderStats = null;
+    $('vidRecordBtn').style.display = 'none';
+    $('vidProgressRow').style.display = 'flex';
+    $('vidProgressFill').style.width = '0';
+    $('vidResult').style.display = 'none';
+    $('vidResult').innerHTML = '';
+    ['vidFormat', 'vidQuality', 'vidFps', 'vidCodec', 'vidEngine', 'vidSeek']
+      .forEach(id => { $(id).disabled = true; });
+    let job = null, failure = null;
+    try {
+      $('vidStatus').textContent = 'packing…';
+      const project = await packProject({ audio: false, fonts: true, logo: true, bg: vidBgKind === 'image' });
+      const bgVideo = vidBgKind === 'video' && vidBgBlob ? (vidBgName || 'background.mp4') : null;
+      job = (await srvJson('/api/render', { project, audioName, bgVideo })).job;
+      await srvUpload('/api/render/' + job + '/audio', audioBlob, 'the song');
+      if (bgVideo) await srvUpload('/api/render/' + job + '/bg', vidBgBlob, 'the background video');
+      if (vidCancelled) throw new Error('cancelled');
+      await srvJson('/api/render/' + job + '/start', {});
+      let s;
+      for (;;) {
+        await new Promise(r => setTimeout(r, 1000));
+        if (vidCancelled) throw new Error('cancelled');
+        s = await srvJson('/api/render/' + job);
+        if (s.status === 'done') break;
+        if (s.status === 'error') throw new Error(s.error || 'the render failed');
+        if (s.status === 'cancelled') throw new Error('cancelled');
+        const pct = s.total ? s.frames / s.total * 100 : 0;
+        $('vidProgressFill').style.width = pct + '%';
+        $('vidStatus').textContent =
+          s.status === 'queued' ? (s.ahead ? 'waiting — ' + s.ahead + ' ahead' : 'starting…')
+        : s.status === 'preparing' ? 'reading the song…'
+        : s.status === 'finishing' ? 'finishing the file…'
+        : Math.floor(pct) + '%' + (s.eta ? ' • ' + s.eta + 's left' : '');
+      }
+      const file = '/api/render/' + job + '/file';
+      const line = ['MP4', s.video, s.audio + ' ' + s.kbps + ' kbps ' + (s.rate / 1000) + ' kHz',
+                    s.width + '×' + s.height, s.fps + ' fps', s.quality,
+                    Math.round(s.bytes / 1048576 * 10) / 10 + ' MB',
+                    'made on the server in ' + Math.round(s.seconds) + 's'].join(' · ');
+      showVidResult(null, s.name, { url: file, download: file + '?download=1', line });
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      if (msg === 'cancelled') {
+        if (job) fetch('/api/render/' + job + '/cancel', { method: 'POST' }).catch(() => {});
+        toast('Render cancelled', true);
+      } else failure = msg;
+    } finally {
+      finishOfflineRender();
+    }
+    if (failure) showVidFailure(failure, true);
+  }
+
+  // ---- the server's side: this page, opened by the server to draw ----
+  // It loads the project, draws every frame with exactly the code the preview
+  // uses, and streams the pixels back to the server, which encodes them. A
+  // background video is left out — transparent — and laid underneath by the
+  // server, frame for frame.
+  async function serverRenderMain(job) {
+    const post = (what, body) => fetch(job.base + '/' + what, { method: 'POST', body })
+      .catch(e => { throw new Error(what + ': ' + e.message); });
+    try {
+      if (job.fonts) vidUseServedFonts(job.fonts);
+      const d = await (await fetch(job.base + '/project')).json();
+      loadProject(d, true);
+      await vidAssetsLoading;
+      vidBgUnder = !!job.bgUnder;
+      await vidAssetsReady();
+      const size = vidExportSize(), fps = vidFps(), total = job.frames;
+      const r = await post('begin', JSON.stringify({ width: size.w, height: size.h, fps }));
+      if (!r.ok) throw new Error('the server would not start (' + r.status + ' ' + await r.text() + ')');
+      const canvas = document.createElement('canvas');
+      canvas.width = size.w; canvas.height = size.h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const frameBytes = size.w * size.h * 4;
+      const per = Math.max(1, Math.floor(67108864 / frameBytes));      // about 64 MB a request
+      const batch = new Uint8Array(frameBytes * per);
+      // Frames go up as a Blob: Chrome sends a typed array at about 25 MB/s
+      // and a Blob at over 400. The next batch is drawn while this one
+      // travels; one request at a time keeps them in order. A Blob's bytes
+      // are only let go once the page collects its garbage, and a 4K song
+      // makes a gigabyte of them in seconds — so the server starts this
+      // browser with gc() available, and each batch is let go as it lands.
+      let inflight = null;
+      const send = async b => {
+        const res = await post('frames', b);
+        if (!res.ok) throw new Error('the server stopped taking frames (' + res.status + ' ' + await res.text() + ')');
+      };
+      vidResetState();
+      const off = offsetVal();
+      let k = 0;
+      for (let i = 0; i < total; i++) {
+        const t = i / fps - off;
+        const fr = vidAdvance(t, i * 1000 / fps, 1000 / fps);
+        drawVidFrame(canvas, ctx, fr.st, fr.roll, fr.bright, t);
+        batch.set(ctx.getImageData(0, 0, size.w, size.h).data, k * frameBytes);
+        if (++k === per || i === total - 1) {
+          if (inflight) await inflight;
+          if (typeof gc === 'function') gc();
+          inflight = send(new Blob([batch.subarray(0, k * frameBytes)]));
+          k = 0;
+        }
+      }
+      if (inflight) await inflight;
+      await post('end', '');
+    } catch (e) {
+      await post('fail', String((e && e.message) || e)).catch(() => {});
+    }
+  }
+  /* #server-end */
 
   function finishOfflineRender() {
     vidRendering = false;
@@ -6417,7 +6639,10 @@
   // resolution / frame rate / codec explained in one line, plus the warnings
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
-    $('vidFooterNote').textContent = vidOfflineChoice()
+    const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
+    $('vidFooterNote').textContent = onServer
+      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab.'
+      : vidOfflineChoice()
       ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
     const s = vidExportSize(), fps = vidFps();
@@ -6425,13 +6650,17 @@
     const h265 = $('vidCodec').value === 'h265';
     let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
                (h265 ? 'H.265' : 'H.264') + '.';
-    if (vidOfflineChoice()) {
+    if (onServer) {
+      note += ' The server draws every frame and encodes it with x264 at one constant, visually lossless' +
+              ' quality, with the sound in step to the sample — the same video whichever device asks.';
+    } else if (vidOfflineChoice()) {
       note += ' Every frame is drawn and encoded at one constant, visually lossless quality, with the sound in step to the sample.';
       if (vidBgKind === 'video')
         note += ' The background video is stepped frame by frame too, which takes longer than the song.';
     } else if (uhd)
       note += ' Recorded in real time; on a slower machine 4K can drop frames.';
-    if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
+    if (h265 && onServer) note += ' The server makes H.264, which every player opens.';
+    else if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
   }
 
@@ -6736,8 +6965,9 @@
     return { line: bits.join(' · '), warn };
   }
 
-  function showVidResult(blob, filename) {
-    const url = URL.createObjectURL(blob);
+  // remote: a video made on the server — { url, download, line }
+  function showVidResult(blob, filename, remote) {
+    const url = remote ? remote.url : URL.createObjectURL(blob);
     const box = $('vidResult');
     box.innerHTML = '';
     const v = document.createElement('video');
@@ -6750,7 +6980,7 @@
     row.className = 'btn-row';
     row.style.marginTop = '6px';
     const dl = document.createElement('a');
-    dl.href = url;
+    dl.href = remote ? remote.download : url;
     dl.download = filename;
     dl.textContent = '⬇ Download';
     dl.className = 'filelabel';
@@ -6761,7 +6991,7 @@
     x.addEventListener('click', () => {
       box.style.display = 'none';
       box.innerHTML = '';
-      URL.revokeObjectURL(url);
+      if (!remote) URL.revokeObjectURL(url);
     });
     row.appendChild(x);
     box.appendChild(row);
@@ -6777,7 +7007,8 @@
     spec.className = 'hint';
     spec.style.marginTop = '6px';
     box.appendChild(spec);
-    vidInspect(blob).then(codecs => {
+    if (remote) spec.textContent = remote.line;
+    else vidInspect(blob).then(codecs => {
       const s = vidResultSummary(blob, codecs);
       spec.textContent = s.line;
       for (const w of s.warn) {
@@ -7049,7 +7280,8 @@
     if (vidRendering || vidRecording) return;
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
-    if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
+    if (vidServerRender && $('vidEngine').value !== 'realtime') vidServerRender();
+    else if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
   });
   $('vidCancelBtn').addEventListener('click', () => {
     if (vidRendering) { vidCancelled = true; return; }
@@ -7155,6 +7387,7 @@
   });
 
   // unpack fonts, logo and background that travelled inside a project file
+  let vidAssetsLoading = Promise.resolve();   // the last project's fonts, logo and background
   async function restoreProjectAssets(d) {
     const a = d && d.assets;
     if (a && Array.isArray(a.fonts)) {
@@ -7248,7 +7481,7 @@
       for (const g of d.displayGroups)
         for (let k = 0; k + 1 < g.length; k++) lineJoin[g[k] - 1] = true;
     vidUnitsDirty();
-    restoreProjectAssets(d);
+    vidAssetsLoading = restoreProjectAssets(d);
     applyVidSettings(d.video);
     words = d.words.map(w => withLetters(
       { text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) },
@@ -8109,6 +8342,9 @@
   tlSyncHeight();
   if (tlWantOpen) openTimeline();
   restoreLocal();
+  /* #server */
+  if (window.__stamperRender) serverRenderMain(window.__stamperRender);
+  /* #server-end */
 })();
 </script>
 </body>

@@ -11,6 +11,9 @@ falls back, an export that reports a frame rate it did not achieve.
     node timeline.test.js          # or just one
 
 Point it at a different browser with `CHROME=/path/to/chrome node video-export.test.js`.
+`render-server` needs a Python that can make videos — Playwright and its Chromium,
+and ffmpeg with libx264 — given as `STAMPER_PYTHON=/path/to/python`; without one
+it says what is missing and skips.
 Exit code is non-zero if anything fails, so it drops straight into CI.
 
 A suite cannot pass by staying quiet: `run-all.js` reads each one's
@@ -25,6 +28,8 @@ asynchronous and exiting outright can drop that very line.
 |---|---|
 | `video-export` | the export panel, rendering, and a real recording |
 | `export` | the exported file itself: every frame, sound in step to the sample, lyrics that glide, background video frame-exact, 4 GB+ files |
+| `server-export` | opened from the server, export goes there: upload, queue, progress, result, failure, cancel — and the server's fonts |
+| `render-server` | the real server makes a real video, measured: frames, sync, colours, glide, picture, background video, cancel |
 | `timeline` | dragging lines and words, zoom, the word row |
 | `theme` | light/dark, measured contrast, and that the video ignores the theme |
 | `shortcuts` | every key the shortcuts dialog promises actually works |

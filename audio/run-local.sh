@@ -50,8 +50,19 @@ if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$NOW" ]; then
   echo "$NOW" > "$STAMP"
 fi
 
+# The Chromium that draws videos on this machine (see stamper_render.py).
+if [ ! -f "$VENV/.chromium-done" ]; then
+  say "Fetching the Chromium that draws the videos (one time)…"
+  if python3 -m playwright install chromium; then
+    touch "$VENV/.chromium-done"
+  else
+    echo "  No Chromium — videos will be made in the browser instead."
+  fi
+fi
+
 say "Starting. Open the address below in Chrome."
 echo "  Stamping, SRT and video export need no server at all — you can also"
-echo "  just double-click stamper.html. This is here for 🤖 Auto stamp."
+echo "  just double-click stamper.html. This is here for 🤖 Auto stamp, and to"
+echo "  make the videos with x264 here, the same from any device."
 echo
 exec python3 stamper_server.py $AUTH "${ARGS[@]}"

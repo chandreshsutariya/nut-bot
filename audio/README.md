@@ -14,7 +14,7 @@ hosted machine is a file you are reading right now.
 |---|---|
 | Stamping by hand, editing, the timeline | **No** |
 | SRT export (word, line, per language) | **No** |
-| Video export, up to 4K / 60fps / H.265 | **No** |
+| Video export, up to 4K / 60fps / H.265 | **No** — but the hosted app has the server make it, so it is the same from any device |
 | Saving and loading projects, fonts, backgrounds | **No** |
 | 🤖 Auto stamp | **Yes** — Whisper and demucs cannot run in a browser |
 
@@ -83,6 +83,8 @@ a machine that has already run it:
 | `tools/make-share.js` | builds that copy; never edit it by hand |
 | `align_lyrics.py` | forced alignment (Whisper + MMS, optional demucs) |
 | `stamper_server.py` | serves the app and exposes the alignment API |
+| `stamper_render.py` | makes the videos on the server: headless Chromium draws, x264 encodes |
+| `fonts/` | the fonts the server hands every device (all SIL Open Font License) |
 | `stamper_auth.py` | accounts, invite codes, sessions |
 | `setup_https.sh` | one-time nginx + certbot setup on a public host |
 | `requirements.txt` | the Python side; ffmpeg must also be on PATH |
@@ -98,6 +100,41 @@ a machine that has already run it:
 
 The admin password is generated and printed on the **first** run. Invite codes
 are created at `/admin`. Behind nginx with a certificate, see `setup_https.sh`.
+
+## Videos made on the server
+
+When the app is opened from the server, **Export** sends the project there
+instead of encoding in the visitor's browser. A phone, an iPad and a laptop
+then get the very same video: the server opens `stamper.html` in a headless
+Chromium, draws every frame with the code the preview uses, and encodes them
+with x264. `word-stamper.html` has none of this and makes videos in the browser.
+
+It needs ffmpeg with libx264 (the Debian/Ubuntu and Homebrew builds have it)
+and Playwright's Chromium:
+
+    pip install -r requirements.txt
+    python -m playwright install --with-deps chromium     # Linux, as root
+    python -m playwright install chromium                 # macOS, Windows
+
+The server prints `video rendering: on` when it finds both. Without them it
+says why, and the page makes videos in the browser as before.
+
+What comes out, measured against exactly the frames that were drawn:
+
+- every frame, at a constant 60 (or 30) fps, at its exact moment;
+- the sound in step with the picture to the sample — ffmpeg writes the edit
+  list that skips the AAC encoder's run-in;
+- x264 at one constant quality (CRF 8, no B-frames): 55.8 dB and up for
+  lyrics on black, 54 over a photo, 53 over a moving background video;
+- the song as 320 kbps AAC at its own sample rate;
+- a background video stepped frame for frame and looped from the song's start;
+- the letters drawn from `fonts/`, which the server also hands every visitor's
+  preview, so nothing installed on a device can change them.
+
+It takes longer than the song: on an M4 Mac, 1080p60 runs at about 1.3× the
+song's length and 4K at about 5×. Speed depends only on the server's CPU, never
+on the device that asked, and never changes the result. Videos are made one at
+a time and kept for 12 hours.
 
 ## Tests
 

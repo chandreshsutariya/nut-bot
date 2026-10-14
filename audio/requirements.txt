@@ -1,8 +1,10 @@
-# Auto stamping — the alignment stack behind stamper_server.py.
+# Auto stamping — the alignment stack behind stamper_server.py — and the
+# server's video maker.
 #
 # Nothing here is needed to STAMP BY HAND or to export SRTs or video: open
 # stamper.html (or word-stamper.html) in Chrome and all of that works with no
-# Python at all. This file is only for the 🤖 Auto stamp button.
+# Python at all. This file is for the 🤖 Auto stamp button, and for making the
+# videos on the server so they come out the same from any device.
 #
 #   python3 -m venv .venv && . .venv/bin/activate
 #   pip install -r requirements.txt
@@ -27,3 +29,11 @@ soundfile>=0.12
 # Vocal separation. Optional, and slow, but instruments are what make an
 # aligner lose its place in the middle of a bhajan — leave it in.
 demucs>=4.0
+
+# Videos made on the server (stamper_render.py): a headless Chromium draws
+# every frame and ffmpeg's x264 encodes them. Fetch its Chromium once:
+#   python -m playwright install --with-deps chromium   (Linux; needs root)
+#   python -m playwright install chromium               (macOS, Windows)
+# ffmpeg must have libx264 — the Debian/Ubuntu and Homebrew builds do.
+# Without either, the server still runs and the page makes videos itself.
+playwright>=1.40

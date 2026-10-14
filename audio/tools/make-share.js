@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Builds word-stamper.html — the shareable copy of stamper.html with AI auto
- * stamping taken out.
+ * stamping, and everything else that needs the server, taken out: it makes
+ * its videos in the browser.
  *
  *   node tools/make-share.js            write it
  *   node tools/make-share.js --check    fail if the file on disk is stale
@@ -13,8 +14,10 @@
  * Two mechanisms, both of which fail loudly rather than quietly produce a
  * wrong file:
  *   CUTS   whole regions between /* #auto *​/ … /* #auto-end *​/ markers
- *          (or the <!-- --> form). Anything added inside a marked region
- *          later is dropped automatically.
+ *          (or the <!-- --> form), and the same with #server for what only
+ *          the hosted app does — making videos on the server, its fonts.
+ *          Anything added inside a marked region later is dropped
+ *          automatically.
  *   SWAPS  sentences that merely MENTION auto stamping. Each must match
  *          exactly once, so a reworded line breaks the build instead of
  *          leaving a dangling reference to a feature that isn't there.
@@ -47,12 +50,16 @@ const SWAPS = [
 
 function build(src) {
   // drop each marked region, markers included
-  const cut = /^[ \t]*(?:\/\* #auto \*\/|<!-- #auto -->)[\s\S]*?(?:\/\* #auto-end \*\/|<!-- #auto-end -->)[ \t]*\n/gm;
-  const before = (src.match(/#auto-end/g) || []).length;
-  if (!before) throw new Error('no #auto markers in stamper.html — has the source changed?');
-  let out = src.replace(cut, '');
-  const left = (out.match(/#auto\b/g) || []).length;
-  if (left) throw new Error(left + ' #auto marker(s) left unmatched — check the pairs');
+  let out = src;
+  for (const tag of ['auto', 'server']) {
+    const cut = new RegExp('^[ \\t]*(?:\\/\\* #' + tag + ' \\*\\/|<!-- #' + tag + ' -->)[\\s\\S]*?' +
+      '(?:\\/\\* #' + tag + '-end \\*\\/|<!-- #' + tag + '-end -->)[ \\t]*\\n', 'gm');
+    const before = (out.match(new RegExp('#' + tag + '-end', 'g')) || []).length;
+    if (!before) throw new Error('no #' + tag + ' markers in stamper.html — has the source changed?');
+    out = out.replace(cut, '');
+    const left = (out.match(new RegExp('#' + tag + '\\b', 'g')) || []).length;
+    if (left) throw new Error(left + ' #' + tag + ' marker(s) left unmatched — check the pairs');
+  }
 
   for (const [from, to] of SWAPS) {
     const n = out.split(from).length - 1;
@@ -64,6 +71,8 @@ function build(src) {
   // longer in the file
   const stray = out.match(/autoStamp|autoSection|autoVocals|autoStatus|auto[- ]stamp|Auto stamp/gi);
   if (stray) throw new Error('auto stamping still referenced: ' + [...new Set(stray)].join(', '));
+  const srv = out.match(/serverRenderMain|startServerRender|vidUseServedFonts|vidServerReady|\/api\/render/g);
+  if (srv) throw new Error('server rendering still referenced: ' + [...new Set(srv)].join(', '));
 
   let rev = 'unknown';
   try {

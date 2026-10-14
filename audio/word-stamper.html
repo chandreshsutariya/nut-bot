@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (a530925) by tools/make-share.js — do not edit
+  Generated from stamper.html (9b55846) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -4472,6 +4472,8 @@
   ];
   const VID_FONT = VID_FONT_LIST[0].stack;
   let vidCustomFonts = [];        // {id, name, family, data} — uploaded, travels with the project
+  let vidServedFaces = [];        // the fonts the hosted app's server hands every device
+  let vidServedOnly = false;      // true once they are in: device-only fonts are then not offered
   // fonts load asynchronously; these hold a requested choice until it exists
   let vidWantFont = '', vidWantEnFont = '', vidWantOtherFont = '';
   const vidFontIdsUsed = {};      // ids handed out this session, never reused
@@ -4480,7 +4482,8 @@
     const built = VID_FONT_LIST.find(f => f.id === id);
     if (built) return built.stack;
     const custom = vidCustomFonts.find(f => f.id === id);
-    return custom ? '"' + custom.family + '",' + VID_FONT : VID_FONT;
+    const auto = VID_FONT_LIST[0].stack;
+    return custom ? '"' + custom.family + '",' + auto : auto;
   }
 
   // the family + weight each line is drawn with
@@ -4497,10 +4500,13 @@
         o.value = v; o.textContent = label;
         sel.appendChild(o);
       };
-      VID_FONT_LIST.forEach(f => add(f.id, f.name));
+      VID_FONT_LIST.forEach(f => { if (!(vidServedOnly && f.device)) add(f.id, f.name); });
       vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
       const want = (id === 'vidFont' ? vidWantFont
                  : id === 'vidEnFont' ? vidWantEnFont : vidWantOtherFont) || keep;
+      const gone = vidServedOnly && VID_FONT_LIST.find(f => f.device && f.id === want);
+      if (gone) toast(gone.name + ' is only on some devices, so it cannot be used here — ' +
+                      'the video uses Automatic. Add a font file to choose another.', true);
       const has = v => v && [...sel.options].some(o => o.value === v);
       sel.value = has(want) ? want : (has(keep) ? keep : 'auto');
       if (id === 'vidFont' && has(vidWantFont)) vidWantFont = '';
@@ -4600,6 +4606,8 @@
   let vidLastFrame = 0, vidDt = 16;   // frame delta, for frame-rate-free easing
   let vidSeeking = false;             // true while the scrub bar is being dragged
   let vidRendering = false;           // an offline frame-by-frame render is running
+  let vidBgUnder = false;             // a background video goes underneath later, on the server
+  let vidServerRender = null;         // set when the server can draw and encode the video
   let vidRenderStats = null;          // how the last offline render went
   let vidScroll = null;               // smoothed continuous scroll position, in lines
   let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
@@ -5227,7 +5235,8 @@
 
   function drawVidFrame(c, ctx, st, roll, bright, t) {
     let bgDone = false;
-    if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
+    if (vidBgUnder) { ctx.clearRect(0, 0, c.width, c.height); bgDone = true; }
+    else if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
     if (!bgDone) {
       ctx.fillStyle = $('vidBg').value === 'green' ? '#00FF00' : '#000000';
       ctx.fillRect(0, 0, c.width, c.height);
@@ -5984,6 +5993,9 @@
 
   // everything the frame draws with, fully loaded before the first one
   async function vidAssetsReady() {
+    // a canvas does not wait for a font: whatever has not arrived is drawn in
+    // a stand-in. So every served face is fetched first, the fallbacks too.
+    await Promise.all(vidServedFaces.map(f => f.load().catch(() => {})));
     try { await document.fonts.ready; } catch (e) {}
     const faces = [[$('vidWeight').value, vidGjFont()], [$('vidEnWeight').value, vidEnFont()],
                    [$('vidOtherWeight').value, vidFontStack($('vidOtherFont').value)],
@@ -6132,13 +6144,21 @@
   // A failed render is said out loud, with the real-time recorder offered as a
   // choice rather than started behind the user's back: it needs the window in
   // front for the whole song, and it drops frames on a slow machine.
-  function showVidFailure(msg) {
+  function showVidFailure(msg, onServer) {
     const box = $('vidResult');
     box.innerHTML = '';
     const p = document.createElement('div');
     p.className = 'hint warn';
-    p.textContent = '⚠ The frame-by-frame render failed: ' + msg;
+    p.textContent = '⚠ ' + (onServer ? 'Making the video on the server failed: '
+                                     : 'The frame-by-frame render failed: ') + msg;
     box.appendChild(p);
+    if (onServer && vidCanUseOffline()) {
+      const b = document.createElement('button');
+      b.textContent = '🎬 Make it in this browser instead';
+      b.style.cssText = 'width:100%;margin-top:6px;';
+      b.addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; startOfflineRender(); });
+      box.appendChild(b);
+    }
     if (window.MediaRecorder) {
       const b = document.createElement('button');
       b.textContent = '⏺ Record in real time instead';
@@ -6149,6 +6169,7 @@
     box.style.display = 'block';
     toast('Render failed — ' + msg, true);
   }
+
 
   function finishOfflineRender() {
     vidRendering = false;
@@ -6264,7 +6285,10 @@
   // resolution / frame rate / codec explained in one line, plus the warnings
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
-    $('vidFooterNote').textContent = vidOfflineChoice()
+    const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
+    $('vidFooterNote').textContent = onServer
+      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab.'
+      : vidOfflineChoice()
       ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
     const s = vidExportSize(), fps = vidFps();
@@ -6272,13 +6296,17 @@
     const h265 = $('vidCodec').value === 'h265';
     let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
                (h265 ? 'H.265' : 'H.264') + '.';
-    if (vidOfflineChoice()) {
+    if (onServer) {
+      note += ' The server draws every frame and encodes it with x264 at one constant, visually lossless' +
+              ' quality, with the sound in step to the sample — the same video whichever device asks.';
+    } else if (vidOfflineChoice()) {
       note += ' Every frame is drawn and encoded at one constant, visually lossless quality, with the sound in step to the sample.';
       if (vidBgKind === 'video')
         note += ' The background video is stepped frame by frame too, which takes longer than the song.';
     } else if (uhd)
       note += ' Recorded in real time; on a slower machine 4K can drop frames.';
-    if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
+    if (h265 && onServer) note += ' The server makes H.264, which every player opens.';
+    else if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
   }
 
@@ -6583,8 +6611,9 @@
     return { line: bits.join(' · '), warn };
   }
 
-  function showVidResult(blob, filename) {
-    const url = URL.createObjectURL(blob);
+  // remote: a video made on the server — { url, download, line }
+  function showVidResult(blob, filename, remote) {
+    const url = remote ? remote.url : URL.createObjectURL(blob);
     const box = $('vidResult');
     box.innerHTML = '';
     const v = document.createElement('video');
@@ -6597,7 +6626,7 @@
     row.className = 'btn-row';
     row.style.marginTop = '6px';
     const dl = document.createElement('a');
-    dl.href = url;
+    dl.href = remote ? remote.download : url;
     dl.download = filename;
     dl.textContent = '⬇ Download';
     dl.className = 'filelabel';
@@ -6608,7 +6637,7 @@
     x.addEventListener('click', () => {
       box.style.display = 'none';
       box.innerHTML = '';
-      URL.revokeObjectURL(url);
+      if (!remote) URL.revokeObjectURL(url);
     });
     row.appendChild(x);
     box.appendChild(row);
@@ -6624,7 +6653,8 @@
     spec.className = 'hint';
     spec.style.marginTop = '6px';
     box.appendChild(spec);
-    vidInspect(blob).then(codecs => {
+    if (remote) spec.textContent = remote.line;
+    else vidInspect(blob).then(codecs => {
       const s = vidResultSummary(blob, codecs);
       spec.textContent = s.line;
       for (const w of s.warn) {
@@ -6896,7 +6926,8 @@
     if (vidRendering || vidRecording) return;
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
-    if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
+    if (vidServerRender && $('vidEngine').value !== 'realtime') vidServerRender();
+    else if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
   });
   $('vidCancelBtn').addEventListener('click', () => {
     if (vidRendering) { vidCancelled = true; return; }
@@ -7002,6 +7033,7 @@
   });
 
   // unpack fonts, logo and background that travelled inside a project file
+  let vidAssetsLoading = Promise.resolve();   // the last project's fonts, logo and background
   async function restoreProjectAssets(d) {
     const a = d && d.assets;
     if (a && Array.isArray(a.fonts)) {
@@ -7095,7 +7127,7 @@
       for (const g of d.displayGroups)
         for (let k = 0; k + 1 < g.length; k++) lineJoin[g[k] - 1] = true;
     vidUnitsDirty();
-    restoreProjectAssets(d);
+    vidAssetsLoading = restoreProjectAssets(d);
     applyVidSettings(d.video);
     words = d.words.map(w => withLetters(
       { text: w.t, line: w.l, start: (w.s === undefined ? null : w.s) },

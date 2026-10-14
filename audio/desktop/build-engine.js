@@ -77,6 +77,9 @@ for (const h of HIDDEN) args.push('--hidden-import', h);
 for (const f of ['stamper.html', 'stamper_auth.py', 'align_lyrics.py']) {
   args.push('--add-data', path.join(REPO, f) + (WIN ? ';.' : ':.'));
 }
+// the fonts every device draws the video with — the same files the hosted
+// app hands out, so a video looks the same whichever of them made it
+args.push('--add-data', path.join(REPO, 'fonts') + (WIN ? ';fonts' : ':fonts'));
 
 say('Freezing the engine — this takes a while…');
 run(PY, args);
