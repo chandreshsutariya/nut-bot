@@ -13,7 +13,7 @@ hosted machine is a file you are reading right now.
 | What | Needs the server? |
 |---|---|
 | Stamping by hand, editing, the timeline | **No** |
-| SRT export (word, line, per language) | **No** |
+| SRT and eLRC export (word, line, per language) | **No** |
 | Video export, up to 4K / 60fps / H.265 | **No** — but the hosted app has the server make it, so it is the same from any device |
 | Saving and loading projects, fonts, backgrounds | **No** |
 | 🤖 Auto stamp | **Yes** — Whisper and demucs cannot run in a browser |
