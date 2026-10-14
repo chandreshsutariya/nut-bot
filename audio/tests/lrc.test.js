@@ -64,8 +64,17 @@ const WANT_EN = HEAD +
   '[00:05.00] <00:05.00> four <00:05.50> five <01:00.00>\n' +
   '[01:00.00] <01:00.00> six <01:01.30> seven <01:03.75>\n';
 
-// the plain kind: one time per line, the same cleared gap, no word times
+// the plain kind: one time per line, the same cleared gap, no word times —
+// each Gujarati line with its English at the same time
 const WANT_LINES = HEAD +
+  '[00:01.00]aaa bbb ccc\n' +
+  '[00:01.00]one two three\n' +
+  '[00:03.20]\n' +
+  '[00:05.00]ddd eee\n' +
+  '[00:05.00]four five\n' +
+  '[01:00.00]fff ggg\n' +
+  '[01:00.00]six seven\n';
+const WANT_GJ_LINES = HEAD +
   '[00:01.00]aaa bbb ccc\n' +
   '[00:03.20]\n' +
   '[00:05.00]ddd eee\n' +
@@ -134,6 +143,9 @@ const WANT_EN_LINES = HEAD +
   ck('the line-by-line button downloads its own file (' + (ln && ln.name) + ')', !!ln && ln.name === 'song_lines.lrc');
   const lnt = ln ? ln.data.toString('utf8') : '';
   ck('one time per line, the gap still cleared, no word times — exactly', lnt === WANT_LINES);
+  const pairs = lnt.split('\n').filter(l => /^\[\d/.test(l) && l.length > 10);
+  ck('both languages: each Gujarati line, then its English at the same time',
+     pairs.length === 6 && [0, 2, 4].every(i => pairs[i].slice(0, 10) === pairs[i + 1].slice(0, 10)));
   if (lnt !== WANT_LINES) console.log('       got:\n' + lnt.replace(/^/gm, '       '));
 
   console.log('\ninside the folder export');
@@ -143,10 +155,11 @@ const WANT_EN_LINES = HEAD +
     const zp = path.join(DL, z.name);
     const list = execFileSync('unzip', ['-Z1', zp], { encoding: 'utf8' }).split('\n');
     ck('it carries both kinds of LRC, in both languages (' + list.filter(x => x.endsWith('.lrc')).join(', ') + ')',
-       ['song/song.lrc', 'song/song_lines.lrc', 'song/song_english.lrc', 'song/song_english_lines.lrc']
-         .every(f => list.includes(f)));
-    ck('the line-by-line ones as the buttons give them',
+       ['song/song.lrc', 'song/song_lines.lrc', 'song/song_gujarati_lines.lrc', 'song/song_english.lrc',
+        'song/song_english_lines.lrc'].every(f => list.includes(f)));
+    ck('line by line with both, as the button gives it, and each language on its own',
        execFileSync('unzip', ['-p', zp, 'song/song_lines.lrc'], { encoding: 'utf8' }) === WANT_LINES &&
+       execFileSync('unzip', ['-p', zp, 'song/song_gujarati_lines.lrc'], { encoding: 'utf8' }) === WANT_GJ_LINES &&
        execFileSync('unzip', ['-p', zp, 'song/song_english_lines.lrc'], { encoding: 'utf8' }) === WANT_EN_LINES);
     const gj = execFileSync('unzip', ['-p', zp, 'song/song.lrc'], { encoding: 'utf8' });
     const en = execFileSync('unzip', ['-p', zp, 'song/song_english.lrc'], { encoding: 'utf8' });
@@ -179,6 +192,8 @@ const WANT_EN_LINES = HEAD +
 
   console.log('\na song with no English');
   await load({ ...PROJECT, english: '', enPins: [] });
+  const solo = await grab('exportLrcLine', '.lrc');
+  ck('line by line is the Gujarati alone', !!solo && solo.data.toString('utf8') === WANT_GJ_LINES);
   const none = await grab('exportLrcEn', '.lrc');
   const said = await page.evaluate(() => document.getElementById('toast') ? document.getElementById('toast').textContent : '');
   ck('the English button says so instead of writing an empty file (' + said + ')', !none && /no English/.test(said));

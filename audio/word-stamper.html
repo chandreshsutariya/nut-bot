@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (1d9f473) by tools/make-share.js — do not edit
+  Generated from stamper.html (cd324d8) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1019,7 +1019,7 @@
         <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
         <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
         <button id="exportLrc" class="primary" title="Enhanced LRC (eLRC): every line and every word timed — for music players and karaoke apps that light word by word">⬇ Export LRC — word by word</button>
-        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line — what every lyrics player reads">⬇ Export LRC — line by line</button>
+        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line, each Gujarati line with its English at the same time — the way players show a translation">⬇ Export LRC — line by line</button>
         <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
         <button id="exportLrcEn" title="The English line as its own LRC, every English word at its own time">⬇ LRC — English, word by word</button>
         <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together">⬇ Lyrics .json — kirtan format</button>
@@ -4220,7 +4220,9 @@
 
   // kind 'en' writes the English line, with the English words' own times.
   // perWord false writes the plain kind every LRC reader understands: one
-  // time per line, the same lines and the same cleared gaps, no word times.
+  // time per line, the same lines and the same cleared gaps, no word times —
+  // and with kind 'both', each Gujarati line followed by its English at the
+  // same time, the pairing players show as a translation under the line.
   function buildElrc(kind, perWord = true) {
     const off = $('applyOffsetExport').checked ? offsetVal() : 0;
     const dur = isFinite(player.duration) && player.duration > 0 ? player.duration : null;
@@ -4256,6 +4258,8 @@
         out.push('[' + fmtLrc(start + off) + ']' + body + ' <' + fmtLrc(Math.max(end, start) + off) + '>');
       } else {
         out.push('[' + fmtLrc(start + off) + ']' + toks.map(t => t.text).join(' '));
+        const en = kind === 'both' ? enLineWords(ln).map(t => t.text).join(' ') : '';
+        if (en) out.push('[' + fmtLrc(start + off) + ']' + en);
       }
       const next = k + 1 < lines.length ? lines[k + 1].s : null;
       if (lineEnds[ln] != null && (next === null || next - lineEnds[ln] > 0.01))
@@ -7767,8 +7771,9 @@
   });
   $('exportLrcLine').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildElrc(undefined, false), baseName() + '_lines.lrc');
-    toast('LRC exported — line by line');
+    download(buildElrc('both', false), baseName() + '_lines.lrc');
+    toast(enLines().some(l => l) ? 'LRC exported — line by line, Gujarati and English'
+                                 : 'LRC exported — line by line');
   });
   $('exportLrcEn').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
@@ -7790,11 +7795,13 @@
       { name: folder + '/' + folder + '_word_by_word.srt', data: enc.encode(buildWordSrt()) },
     ];
     files.push({ name: folder + '/' + folder + '.lrc', data: enc.encode(buildElrc()) });
-    files.push({ name: folder + '/' + folder + '_lines.lrc', data: enc.encode(buildElrc(undefined, false)) });
+    files.push({ name: folder + '/' + folder + '_lines.lrc', data: enc.encode(buildElrc('both', false)) });
     if (enLines().some(l => l)) {
       files.push({ name: folder + '/' + folder + '_gujarati.srt', data: enc.encode(buildLineSrt('gj')) });
       files.push({ name: folder + '/' + folder + '_english.srt', data: enc.encode(buildLineSrt('en')) });
       files.push({ name: folder + '/' + folder + '_english.lrc', data: enc.encode(buildElrc('en')) });
+      // each language on its own too, for players that show one line at a time
+      files.push({ name: folder + '/' + folder + '_gujarati_lines.lrc', data: enc.encode(buildElrc(undefined, false)) });
       files.push({ name: folder + '/' + folder + '_english_lines.lrc', data: enc.encode(buildElrc('en', false)) });
     }
     files.push({ name: folder + '/' + folder + '_lyrics.json',
