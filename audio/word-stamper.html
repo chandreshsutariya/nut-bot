@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (6aeefff) by tools/make-share.js — do not edit
+  Generated from stamper.html (e89621f) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1736,7 +1736,7 @@
   // the wrong word from the first mismatch to the end of the line, with no way
   // to correct a single one. `auto` means the stamp is derived from the
   // Gujarati underneath and follows it; false means someone placed it.
-  let enWords = [];            // { text, line, start, auto, extra }
+  let enWords = [];            // { text, line, start, auto }
   let lineCount = 0;
   let cursor = 0;              // index of next word to stamp
   let activeIdx = -1;          // currently highlighted word during playback
@@ -2123,51 +2123,257 @@
     return first == null ? out : out.map(s => (s === null ? first : s));
   }
 
+  // ---------- matching the English to the Gujarati by sound ----------
+  // The English is the Gujarati written in Latin letters, so the letters
+  // themselves say which Gujarati word each English word is sung in, and how
+  // far into it. Pairing by position cannot: પુરુષોત્તમરૂપ બનીને is two
+  // words, "purushottam rup bani ne" is four, and position put "rup" under
+  // બનીને and left "bani" and "ne" past the end of the line. Matching the
+  // sounds puts "rup" four syllables into પુરુષોત્તમરૂપ and "ne" two into
+  // બનીને — and a line whose counts agree comes out one to one, exactly as
+  // before. Only the stamps the Gujarati does not already give move.
+  const GU_VOWEL = { 'અ': 'a', 'આ': 'a', 'ઇ': 'i', 'ઈ': 'i', 'ઉ': 'u', 'ઊ': 'u', 'ઋ': 'ru',
+    'ઌ': 'lu', 'ઍ': 'e', 'એ': 'e', 'ઐ': 'ai', 'ઑ': 'o', 'ઓ': 'o', 'ઔ': 'au', 'ૠ': 'ru' };
+  const GU_SIGN = { 'ા': 'a', 'િ': 'i', 'ી': 'i', 'ુ': 'u', 'ૂ': 'u', 'ૃ': 'ru', 'ૄ': 'ru',
+    'ૅ': 'e', 'ે': 'e', 'ૈ': 'ai', 'ૉ': 'o', 'ો': 'o', 'ૌ': 'au', 'ૢ': 'lu' };
+  const GU_CONS = { 'ક': 'k', 'ખ': 'kh', 'ગ': 'g', 'ઘ': 'gh', 'ઙ': 'n', 'ચ': 'ch', 'છ': 'chh',
+    'જ': 'j', 'ઝ': 'jh', 'ઞ': 'n', 'ટ': 't', 'ઠ': 'th', 'ડ': 'd', 'ઢ': 'dh', 'ણ': 'n', 'ત': 't',
+    'થ': 'th', 'દ': 'd', 'ધ': 'dh', 'ન': 'n', 'પ': 'p', 'ફ': 'ph', 'બ': 'b', 'ભ': 'bh', 'મ': 'm',
+    'ય': 'y', 'ર': 'r', 'લ': 'l', 'ળ': 'l', 'વ': 'v', 'શ': 'sh', 'ષ': 'sh', 'સ': 's', 'હ': 'h' };
+  const GU_VIRAMA = '\u0ACD', GU_NASAL = new Set(['\u0A81', '\u0A82']), GU_VISARGA = '\u0A83';
+  const isGuLetter = c => !!(GU_CONS[c] || GU_VOWEL[c] || GU_SIGN[c]) ||
+    c === GU_VIRAMA || GU_NASAL.has(c) || c === GU_VISARGA;
+
+  // A Gujarati word in plain Latin letters — only good enough to line the two
+  // up, which is all it is for. `soft` marks letters spellings disagree about
+  // (the inherent a, an anusvara) so leaving them out costs little.
+  function guRoman(word) {
+    const ch = [...word.normalize('NFC')]
+      .filter(c => c !== '\u0ABC' && c !== '\u200C' && c !== '\u200D');
+    let last = -1;
+    ch.forEach((c, q) => { if (isGuLetter(c)) last = q; });
+    let s = '';
+    const soft = [];
+    const add = (t, sf) => { for (const x of t) { s += x; soft.push(!!sf); } };
+    for (let q = 0; q < ch.length; q++) {
+      const c = ch[q];
+      if (GU_CONS[c]) {
+        const alone = !s.length && q === last;
+        add(GU_CONS[c]);
+        const nx = ch[q + 1];
+        if (nx === GU_VIRAMA) { q++; continue; }
+        if (GU_SIGN[nx]) { add(GU_SIGN[nx]); q++; continue; }
+        // the inherent vowel, which Gujarati does not sound at the end of a word
+        if (q < last || alone) add('a', true);
+      } else if (GU_VOWEL[c]) add(GU_VOWEL[c]);
+      else if (GU_NASAL.has(c)) add('n', true);
+      else if (c === GU_VISARGA) add('h', true);
+      else if (c === '\u0AD0') add('om');
+    }
+    return { s, soft };
+  }
+
+  // "Ghanshyām," -> "ghanshyam": diacritics, case and punctuation go
+  const enKey = t => t.normalize('NFD').replace(/[\u0300-\u036F]/g, '')
+    .toLowerCase().replace(/[^a-z]/g, '');
+
+  const EN_VOWELS = new Set(['a', 'e', 'i', 'o', 'u']);
+  const EN_NEAR = {};
+  for (const [p, c] of [['vw', .2], ['bv', .5], ['fp', .4], ['jz', .3], ['kq', .3], ['ck', .4],
+                        ['cs', .5], ['kx', .6], ['mn', .4], ['dt', .7], ['ln', .8], ['lr', .8],
+                        ['jy', .7]]) EN_NEAR[p] = EN_NEAR[p[1] + p[0]] = c;
+  // what it costs to read one letter as another: nothing for the same letter,
+  // little for two vowels (ā / a / aa are all "a" to whoever typed it) or for
+  // v and w, a full letter for anything else
+  function enSubCost(a, b) {
+    if (a === b) return 0;
+    const va = EN_VOWELS.has(a), vb = EN_VOWELS.has(b);
+    if (va && vb) return 0.4;
+    if (va || vb) {
+      const v = va ? a : b, c = va ? b : a;
+      return (v === 'i' && c === 'y') || (v === 'u' && (c === 'v' || c === 'w')) ? 0.5 : 1.2;
+    }
+    return EN_NEAR[a + b] || 1;
+  }
+  // and what it costs for one side to have a letter the other lacks: cheap for
+  // a vowel, for the h of kh / chh / sh, for a doubled letter (tt / t)
+  function enGapCost(S, q, soft) {
+    const c = S[q];
+    if (soft && soft[q]) return 0.25;
+    if (EN_VOWELS.has(c)) return 0.35;
+    if (c === 'h') return 0.3;
+    if (q > 0 && S[q - 1] === c) return 0.25;
+    if (c === 'y' || c === 'w' || c === 'v') return 0.5;
+    return 0.8;
+  }
+
+  // Line the two up letter by letter. Returns null where they are not the same
+  // words at all — a translation, or the two boxes out of step — and the line
+  // then pairs by position as it always did. Otherwise, for each English word,
+  // { g, k, n }: it begins in Gujarati word g, after k of the n syllables sung
+  // over that word.
+  function enSoundMatch(guT, enT) {
+    const G = [], gW = [], gFirst = [], gSoft = [];
+    guT.forEach((t, w) => {
+      const r = guRoman(t);
+      for (let q = 0; q < r.s.length; q++) {
+        G.push(r.s[q]); gW.push(w); gFirst.push(q === 0); gSoft.push(r.soft[q]);
+      }
+    });
+    const E = [], eW = [], eFirst = [];
+    enT.forEach((t, w) => {
+      const s = enKey(t);
+      for (let q = 0; q < s.length; q++) { E.push(s[q]); eW.push(w); eFirst.push(q === 0); }
+    });
+    const n = E.length, m = G.length;
+    if (!n || !m) return null;
+    const W = m + 1, D = new Float32Array((n + 1) * W), B = new Uint8Array((n + 1) * W);
+    for (let j = 1; j <= m; j++) { D[j] = D[j - 1] + enGapCost(G, j - 1, gSoft); B[j] = 2; }
+    for (let i = 1; i <= n; i++) {
+      const ins = enGapCost(E, i - 1, null);
+      D[i * W] = D[(i - 1) * W] + ins; B[i * W] = 1;
+      for (let j = 1; j <= m; j++) {
+        let sc = enSubCost(E[i - 1], G[j - 1]);
+        // Two words that start together probably are the same word. Strong
+        // enough to settle a tie: "tema aave" can read the first a of aave as
+        // a misheard i at the end of તેમાંથી for exactly the same cost.
+        if (sc < 1 && eFirst[i - 1] && gFirst[j - 1]) sc -= 0.5;
+        let best = D[(i - 1) * W + j - 1] + sc, b = 0;
+        const up = D[(i - 1) * W + j] + ins;
+        if (up < best) { best = up; b = 1; }
+        const left = D[i * W + j - 1] + enGapCost(G, j - 1, gSoft);
+        if (left < best) { best = left; b = 2; }
+        D[i * W + j] = best; B[i * W + j] = b;
+      }
+    }
+    // Real lines score below 0; the English of a different line of the same
+    // song scores 0.07 at the very least (refrains share words), and a
+    // translation around 0.5.
+    if (D[n * W + m] / Math.max(n, m) > 0.3) return null;
+    // Walk back along the cheapest path, one column per step: a letter on
+    // both sides, an English letter with nothing under it, or a Gujarati
+    // letter the English leaves out.
+    const cg = [], ce = [];
+    for (let i = n, j = m; i > 0 || j > 0;) {
+      const b = i && j ? B[i * W + j] : (i ? 1 : 2);
+      if (b === 0) { cg.push(--j); ce.push(--i); }
+      else if (b === 1) { cg.push(-1); ce.push(--i); }
+      else { cg.push(--j); ce.push(-1); }
+    }
+    cg.reverse(); ce.reverse();
+    const C = cg.length;
+    const opens = c => ce[c] >= 0 && eFirst[ce[c]];       // an English word starts here
+    // the Gujarati word each column is sung in. An English letter with nothing
+    // under it goes with the word before — a word typed in is sung after the
+    // one it follows...
+    const cw = new Int32Array(C);
+    for (let c = 0; c < C; c++) cw[c] = cg[c] >= 0 ? gW[cg[c]] : (c ? cw[c - 1] : 0);
+    // ...unless its English word then lands on the start of a Gujarati word,
+    // in which case it is that word with a letter more ("aave" for આવે)
+    for (let c = 0; c < C; c++) {
+      if (cg[c] >= 0 || !opens(c)) continue;
+      let q = c + 1;
+      while (q < C && cg[q] < 0 && !opens(q)) q++;
+      if (q < C && cg[q] >= 0 && ce[q] >= 0 && !opens(q) && gFirst[cg[q]]) {
+        for (let r = c; r < q; r++) cw[r] = gW[cg[q]];
+      }
+    }
+    // Where inside its Gujarati word each English word begins, by how much of
+    // the word is sung before it: a letter each, and half again for the last
+    // syllable, which is the one a singer holds. Checked against the aligner's
+    // own letter timings on four of these kirtans: by letters alone a split
+    // lands about 80 ms late on average, with the last syllable held it does
+    // not — 97 ms typical error, against 570 for taking a neighbour's stamp.
+    const cl = cg.map((g, c) => (g >= 0 ? G[g] : E[ce[c]]));
+    const wt = new Float32Array(C).fill(1);
+    for (let c0 = 0; c0 < C;) {
+      let c1 = c0;
+      while (c1 < C && cw[c1] === cw[c0]) c1++;           // one word's columns
+      let v = -1;                                         // its last vowel
+      for (let c = c0; c < c1; c++) {
+        if (EN_VOWELS.has(cl[c]) && (c === c0 || opens(c) || !EN_VOWELS.has(cl[c - 1]))) v = c;
+      }
+      if (v >= 0) {
+        // ...and the consonants before it, back to a vowel or a word break
+        while (v > c0 && !opens(v) && !EN_VOWELS.has(cl[v - 1])) v--;
+        for (let c = v; c < c1; c++) wt[c] = 1.5;
+      }
+      c0 = c1;
+    }
+    const total = new Float32Array(guT.length), before = new Float32Array(guT.length);
+    const taken = new Uint8Array(guT.length), out = [];
+    for (let c = 0; c < C; c++) total[cw[c]] += wt[c];
+    for (let c = 0; c < C; c++) {
+      const g = cw[c];
+      if (opens(c)) {
+        // The first English word in a Gujarati word starts with it, whatever
+        // letters the spelling drops off the front ("nant" for અનંત).
+        out[eW[ce[c]]] = { g, f: taken[g] && total[g] ? before[g] / total[g] : 0 };
+        taken[g] = 1;
+      }
+      before[g] += wt[c];
+    }
+    // a word with no letters at all (a dash, a number) sits with the one before
+    for (let k = 0; k < enT.length; k++) {
+      if (!out[k]) out[k] = k ? { ...out[k - 1] } : { g: 0, f: 0 };
+    }
+    return out;
+  }
+  // it depends on the text alone, and the stamps change far more often
+  const enMatchCache = new Map();
+  function enMatchLine(guT, enT) {
+    const key = guT.join(' ') + '\n' + enT.join(' ');
+    if (enMatchCache.has(key)) return enMatchCache.get(key);
+    const r = enSoundMatch(guT, enT);
+    if (enMatchCache.size > 500) enMatchCache.clear();
+    enMatchCache.set(key, r);
+    return r;
+  }
+
+  // The moment a fraction f of a Gujarati word has been sung, given its stamp
+  // S and the next stamp N after it — the next word's, or for the last word
+  // of a line the line's end (null when there is none).
+  function enSubTime(S, N, f) {
+    if (!f || N == null || N <= S) return S;
+    return +(S + (N - S) * f).toFixed(3);
+  }
+
   // Recompute every automatic English stamp. Called wherever the Gujarati
   // timings move, so the English keeps following them for free; words someone
   // placed by hand are left exactly where they were put.
   function refreshEnAuto() {
     if (!enWords.length) return;
-    const seen = new Set(enWords.map(e => e.line));
-    for (const ln of seen) {
-      const list = enLineWords(ln);
+    const guBy = [], enBy = [];
+    for (const w of words) (guBy[w.line] = guBy[w.line] || []).push(w);
+    for (const e of enWords) (enBy[e.line] = enBy[e.line] || []).push(e);
+    enBy.forEach((list, ln) => {
+      const gw = guBy[ln] || [];
       const gu = guLineStarts(ln);
-      // English word 1 is Gujarati word 1, and so on down the line. Words that
-      // carry their own stamp — ones you added, or placed in the timeline —
-      // sit between them and take up no Gujarati word, which is what keeps
-      // adding one word from shifting all the others along. Past the end of
-      // the Gujarati, each extra word repeats the last stamp.
-      let g = 0;
-      for (const e of list) {
-        // A word placed in the timeline still belongs to its Gujarati word and
-        // takes it up; only an EXTRA — a word added to the English and having
-        // no Gujarati word of its own — sits between two without pushing the
-        // rest of the line along.
-        if (!e.auto) { if (!e.extra) g++; continue; }
-        e.start = gu.length ? gu[Math.min(g, gu.length - 1)] : null;
-        g++;
+      const place = gw.length ? enMatchLine(gw.map(w => w.text), list.map(e => e.text)) : null;
+      if (!place) {
+        // not a transliteration of this line: English word 1 is Gujarati word
+        // 1 and so on, and past the end of the Gujarati the last stamp repeats
+        list.forEach((e, k) => {
+          if (e.auto) e.start = gu.length ? gu[Math.min(k, gu.length - 1)] : null;
+        });
+        return;
       }
-      // Added words start on the stamp of the word before them, which means
-      // they never light on their own — the highlight picks the LAST word at a
-      // given moment, so the word they were added after would be skipped. They
-      // are spread across the gap to the next word instead, so each one is sung
-      // at a moment of its own. Nothing but the added words moves.
-      for (let k = 0; k < list.length; k++) {
-        if (!list[k].extra) continue;
-        let j = k;
-        while (j + 1 < list.length && list[j + 1].extra) j++;   // the whole run
-        const before = k > 0 ? list[k - 1].start : null;
-        let after = (j + 1 < list.length) ? list[j + 1].start : lineEndTime(ln);
-        if (before === null) { k = j; continue; }
-        if (after == null || after <= before) {
-          for (let q = k; q <= j; q++) list[q].start = before;
-          k = j; continue;
+      const end = lineEndTime(ln);
+      list.forEach((e, k) => {
+        if (!e.auto) return;
+        const p = place[k];
+        const S = gu[p.g];
+        if (S == null) { e.start = null; return; }
+        // Inside a word only between two real stamps: in line mode the rest
+        // of the line has none, and the whole English line shares its start
+        // as it always has.
+        let N = null;
+        if (gw[p.g].start !== null) {
+          N = p.g + 1 < gw.length ? gw[p.g + 1].start : end;
         }
-        const step = (after - before) / (j - k + 2);
-        for (let q = k; q <= j; q++) list[q].start = +(before + step * (q - k + 1)).toFixed(3);
-        k = j;
-      }
-    }
+        e.start = enSubTime(S, N, p.f);
+      });
+    });
   }
 
   // Line up the words before and after an edit, so a word that was only split
@@ -2175,7 +2381,7 @@
   // from here on changed". Used for both languages, so a split does the same
   // thing whichever box — or which word on the page — it is typed into.
   //   { from }  this word was that old one
-  //   { added } this word is new — it inherits the stamp of the word before it
+  //   { added } this word is new
   function alignTokens(oldT, newT) {
     const out = [];
     let i = 0, j = 0;
@@ -2213,9 +2419,9 @@
 
   // Rebuild the track from the English box. A hand-placed stamp stays with its
   // word as long as that word is still in the same position — editing line 9
-  // must not disturb the English of line 30 — and a word you ADD takes the
-  // stamp of the word immediately before it, so splitting one word in a line
-  // leaves every other word in that line where it was.
+  // must not disturb the English of line 30. A word you add is placed by its
+  // sound like every other, so splitting one word in a line leaves every
+  // other word in that line where it was.
   function rebuildEnWords() {
     const byLine = [];
     for (const e of enWords) (byLine[e.line] = byLine[e.line] || []).push(e);
@@ -2224,28 +2430,12 @@
       const old = byLine[ln] || [];
       const toks = text.split(/\s+/).filter(Boolean);
       const map = alignTokens(old.map(o => o.text), toks);
-      const made = [];
       toks.forEach((t, k) => {
         const a = map[k] || {};
         const o = a.from === undefined ? null : old[a.from];
-        if (a.added) {
-          // the word before it — which is the word it was split from, when it
-          // came from a split. With nothing before it in the line there is
-          // nothing to inherit, so it falls back to following the Gujarati.
-          const prev = made[k - 1];
-          made.push(prev && prev.start !== null
-            ? { text: t, line: ln, start: prev.start, auto: false, extra: true }
-            : { text: t, line: ln, start: null, auto: true });
-        } else {
-          // Its old time rides along even when the Gujarati is about to
-          // recompute it, because the word after it may be a new one that
-          // has to inherit something.
-          const kept = !!(o && o.auto === false && o.text === t);
-          made.push({ text: t, line: ln, start: o ? o.start : null,
-                      auto: !kept, extra: kept ? !!o.extra : false });
-        }
+        const kept = !!(o && o.auto === false && o.text === t);
+        out.push({ text: t, line: ln, start: kept ? o.start : null, auto: !kept });
       });
-      made.forEach(m => out.push(m));
     });
     enWords = out;
     refreshEnAuto();
@@ -6242,8 +6432,7 @@
       words: words.map(w => ({ t: w.text, l: w.line, s: w.start })),
       // only the English stamps someone placed by hand are worth storing — the
       // rest are derived from the Gujarati and would go stale the moment it moved
-      enPins: enWords.map((e, i) => (e.auto ? null
-                : { i, l: e.line, t: e.text, s: e.start, x: !!e.extra }))
+      enPins: enWords.map((e, i) => (e.auto ? null : { i, l: e.line, t: e.text, s: e.start }))
                      .filter(Boolean)
     };
   }
@@ -6293,10 +6482,12 @@
     rebuildEnWords();
     if (Array.isArray(d.enPins)) {
       for (const pin of d.enPins) {
+        // x marked a word ADDED to the English, which older versions stored
+        // with the stamp of the word before it. Nobody placed it; it is
+        // placed by its sound now, like the rest.
+        if (pin.x) continue;
         const e = enWords[pin.i];
-        if (e && e.line === pin.l && e.text === pin.t) {
-          e.start = pin.s; e.auto = false; e.extra = !!pin.x;
-        }
+        if (e && e.line === pin.l && e.text === pin.t) { e.start = pin.s; e.auto = false; }
       }
     }
     cursor = words.findIndex(w => w.start === null);

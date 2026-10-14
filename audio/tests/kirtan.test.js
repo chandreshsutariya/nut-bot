@@ -75,15 +75,14 @@ const load = async (page, proj) => {
      out.lines[0].words[0].gu === 'તેમાંથી' && out.lines[0].words[0].start === 1);
   ck('a line whose counts match gets a one-to-one tr',
      out.lines[1].words[0].tr === 'hari' && out.lines[1].words[1].tr === 'prabhu');
-  // 3 English under 2 Gujarati, paired one for one: tema takes the first
-  // word, thi the second, and aave has no Gujarati word left so it repeats
+  // તેમાંથી is sung as "tema thi", so both go under it and aave under આવે
   ck('where they differ, tr holds what is sung over that word (' +
      JSON.stringify(out.lines[0].words.map(w => w.tr)) + ')',
-     out.lines[0].words[0].tr === 'tema' && out.lines[0].words[1].tr === 'thi aave');
+     out.lines[0].words[0].tr === 'tema thi' && out.lines[0].words[1].tr === 'aave');
   ck('and english[] carries the exact words and times (' +
      JSON.stringify(out.lines[0].english.map(e => e.t + '@' + e.start)) + ')',
      out.lines[0].english.length === 3 && out.lines[0].english[0].start === 1 &&
-     out.lines[0].english[1].start === 2 && out.lines[0].english[2].start === 2);
+     out.lines[0].english[1].start === 1.526 && out.lines[0].english[2].start === 2);
   ck('displayGroups records the grouping (' + JSON.stringify(out.displayGroups) + ')',
      JSON.stringify(out.displayGroups) === JSON.stringify([[1, 2], [3]]));
 
@@ -120,6 +119,26 @@ const load = async (page, proj) => {
   ck('its first stamp is kept exactly (' + real.d.words[0].s + 's)', real.d.words[0].s === 8.78);
   ck('its 24 couplets become 24 groups (' + real.d.joins.length + ' joins)',
      real.d.joins.length === 24);
+  // Every line of this song has as many English words as Gujarati ones, so
+  // matching them by sound must come out exactly as pairing by position did:
+  // each English word on the stamp of the Gujarati word above it.
+  const pairs = await page.evaluate(() => {
+    const bad = [];
+    let seen = 0;
+    document.querySelectorAll('#wordsArea .line').forEach((ln, i) => {
+      const gu = [...ln.querySelectorAll('.word .time')].map(t => t.textContent);
+      const en = [...ln.querySelectorAll('.enw')].map(e =>
+        e.firstChild.textContent + '@' + e.querySelector('.time').textContent);
+      en.forEach((x, k) => {
+        seen++;
+        if (x.split('@')[1] !== gu[k]) bad.push((i + 1) + ':' + x + '≠' + gu[k]);
+      });
+    });
+    return { bad, seen };
+  });
+  ck('each English word sits on the stamp of its Gujarati word (' + pairs.seen +
+     ' compared' + (pairs.bad.length ? ' — off: ' + pairs.bad.slice(0, 4).join(' ') : '') + ')',
+     pairs.seen === real.words && pairs.bad.length === 0);
   fs.rmSync(DL, { recursive: true, force: true });
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);

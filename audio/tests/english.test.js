@@ -75,12 +75,13 @@ const enState = page => page.evaluate(() =>
   ck('a line with matching counts pairs exactly, as it always did (' +
      en[3].time + ' / ' + en[4].time + ')',
      en[3].time === '3.00s' && en[4].time === '4.00s');
-  // 3 English under 2 Gujarati: positions 0, 2/3, 4/3 across [1.0, 2.0, 5.0]
-  // English word 1 is Gujarati word 1. Past the end of the Gujarati, each
-  // extra word repeats the last stamp — the same rule an added word follows.
-  ck('three English under two Gujarati pair off, then repeat the last (' +
-     en.slice(0, 3).map(x => x.time).join(', ') + ')',
-     en[0].time === '1.00s' && en[1].time === '2.00s' && en[2].time === '2.00s');
+  // તેમાંથી is sung as "tema thi". Its letters are t-e-m-a-n | t-h-i, the
+  // held last syllable counting half again: 5 of 9.5 are sung before "thi",
+  // so it starts 0.53 of the way from તેમાંથી (1.0) to આવે (2.0). Pairing
+  // by position put "thi" under આવે instead, and "aave" past the end.
+  ck('a word sung as two English ones: the second starts inside it, by how ' +
+     'much of it comes first (' + en.slice(0, 3).map(x => x.t + '@' + x.time).join(' ') + ')',
+     en[0].time === '1.00s' && en[1].time === '1.53s' && en[2].time === '2.00s');
   ck('none of them is pinned yet', en.every(x => !x.pinned));
 
   console.log('\nadding and removing English words');
@@ -91,8 +92,12 @@ const enState = page => page.evaluate(() =>
   await setEn('tema thi aave chhe\nhari prabhu');
   await sleep(700);
   en = await enState(page);
-  ck('a word added to a line becomes a token with its own stamp (' + en.length + ')',
-     en.length === 6 && en[3].t === 'chhe' && en[3].time !== '');
+  // nothing in the Gujarati sounds like "chhe", so it is sung after the word
+  // it follows, inside આવે: 4 of its 10 weighted letters in, before the next
+  // line at 3.0
+  ck('a word added to a line becomes a token with its own stamp (' +
+     en.slice(2, 4).map(x => x.t + '@' + x.time).join(' ') + ')',
+     en.length === 6 && en[3].t === 'chhe' && en[3].time === '2.40s');
   await setEn('tema aave\nhari prabhu');
   await sleep(700);
   en = await enState(page);
@@ -115,10 +120,10 @@ const enState = page => page.evaluate(() =>
   // not on top of it. Sharing a stamp would mean the first one never lights —
   // the highlight takes the last word at any moment.
   ck('the word it was split from keeps its stamp (' + en[2].time + ')', en[2].time === was[2]);
-  ck('and the piece split off sings after it, not at the same instant (' +
-     en[2].time + ' then ' + en[3].time + ')',
-     parseFloat(en[3].time) > parseFloat(en[2].time));
-  ck('the split piece carries its own stamp from then on', en[3].pinned && !en[2].pinned);
+  // a-a | v-e, the last syllable held: 2 of 5 come before "ve"
+  ck('and the piece split off is sung 0.4 of the way through આવે (' +
+     en[2].time + ' then ' + en[3].time + ')', en[3].time === '2.40s');
+  ck('both still follow the Gujarati — nobody placed them', !en[3].pinned && !en[2].pinned);
   ck('and the next line is untouched (' + en[4].time + ')', en[4].time === was[3]);
 
   // and a word simply typed in between
@@ -179,8 +184,7 @@ const enState = page => page.evaluate(() =>
   await page.keyboard.press('Escape'); await sleep(250);
 
   console.log('\nplacing an English stamp by hand');
-  // start from the project again: the edits above deleted and retyped words,
-  // and a retyped word is an added one, so it carries its own stamp now
+  // start from the project again, so the word indices are the original ones
   await page.evaluate(() => document.getElementById('menuPanel').classList.remove('open'));
   await page.evaluate(() => document.getElementById('menuBtn').click());
   await page.evaluate(() => document.getElementById('pasteDataBtn').click());
@@ -236,8 +240,11 @@ const enState = page => page.evaluate(() =>
   en = await enState(page);
   ck('restamping the Gujarati leaves a pinned English word alone (' + en[0].time + ')',
      en[0].time === pinnedAt);
-  ck('a word placed by hand still takes up its Gujarati word, so the rest of ' +
-     'the line does not shift (' + en[1].time + ')', en[1].time === '2.00s');
+  // the others are placed by their sound, which a pin does not change: thi
+  // is still 0.53 into તેમાંથી (now 1.1 -> 2.0), aave still on આવે
+  ck('pinning one word does not shift the rest of the line (' +
+     en.slice(1, 3).map(x => x.t + '@' + x.time).join(' ') + ')',
+     en[1].time === '1.57s' && en[2].time === '2.00s');
 
   // double-click hands a pinned word back
   await page.evaluate(() => {
@@ -264,6 +271,55 @@ const enState = page => page.evaluate(() =>
   const after = (await enState(page))[3];
   ck('the pin and its time come back after a reload (' + after.time + ')',
      after.pinned && after.time === want.time);
+
+  console.log('\nplaced by what they sound like, not where they stand');
+  // the line that showed the problem: four English words under two Gujarati
+  const S = {
+    app: 'word-stamper', v: 1,
+    lyrics: ['પુરુષોત્તમરૂપ બનીને;', 'તેમ થી', 'જય દિવ્ય મૂર્તિ ઘનશ્યામ, તમને', 'હરિ પ્રભુ',
+             'તેમાંથી આવે', 'પુરુષોત્તમરૂપ બનીને;'].join('\n'),
+    english: ['purushottam rup bani ne,', 'temathi', 'Jay murti Ghanshyam tamane',
+              'glory to the lord', 'tema thi aave', 'purushottam rup bani ne,'].join('\n'),
+    words: [{ t: 'પુરુષોત્તમરૂપ', l: 0, s: 160.62 }, { t: 'બનીને;', l: 0, s: 163.36 },
+            { t: 'તેમ', l: 1, s: 170 }, { t: 'થી', l: 1, s: 171 },
+            { t: 'જય', l: 2, s: 180 }, { t: 'દિવ્ય', l: 2, s: 181 }, { t: 'મૂર્તિ', l: 2, s: 182 },
+            { t: 'ઘનશ્યામ,', l: 2, s: 183 }, { t: 'તમને', l: 2, s: 184 },
+            { t: 'હરિ', l: 3, s: 190 }, { t: 'પ્રભુ', l: 3, s: 191 },
+            { t: 'તેમાંથી', l: 4, s: 200 }, { t: 'આવે', l: 4, s: 201 },
+            { t: 'પુરુષોત્તમરૂપ', l: 5, s: 210 }, { t: 'બનીને;', l: 5, s: null }],
+    ends: { '0': 165.5, '1': 172, '2': 185, '3': 192, '4': 202, '5': 215 },
+    // what an older version saved for a word added to the English: the stamp
+    // of the word before it, marked x — nobody placed it there
+    enPins: [{ i: 14, l: 4, t: 'thi', s: 201.5, x: true }]
+  };
+  await page.evaluate(() => document.getElementById('menuPanel').classList.remove('open'));
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, S);
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(700);
+  en = await enState(page);
+  const ofLine = l => en.filter(x => x.line === l);
+  const said = l => ofLine(l).map(x => x.t + '@' + x.time + (x.pinned ? '*' : '')).join(' ');
+  const times = l => ofLine(l).map(x => x.time).join(' ');
+  // purushottama | rup: 12 of 16.5 weighted letters come before "rup", so
+  // 0.727 of 160.62 -> 163.36; bani | ne: 4 of 7, of 163.36 -> the line end
+  ck('each word of a split lights at its own moment (' + said(0) + ')',
+     times(0) === '160.62s 162.61s 163.36s 164.58s');
+  ck('two Gujarati words sung as one English word take the first stamp (' + said(1) + ')',
+     times(1) === '170.00s');
+  // by position, murti would have gone under દિવ્ય and everything after it
+  // one word early
+  ck('a Gujarati word left out of the English shifts nothing after it (' + said(2) + ')',
+     times(2) === '180.00s 182.00s 183.00s 184.00s');
+  ck('a line that is not a transliteration pairs by position, as it always did (' +
+     said(3) + ')', times(3) === '190.00s 191.00s 191.00s 191.00s');
+  ck('a word an older version stored as added is placed by its sound (' + said(4) + ')',
+     times(4) === '200.00s 200.53s 201.00s' && !ofLine(4)[1].pinned);
+  // line mode: only the first word has a time, so nothing to place inside
+  ck('with only the line stamped, the English shares the line start (' + said(5) + ')',
+     times(5) === '210.00s 210.00s 210.00s 210.00s');
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
