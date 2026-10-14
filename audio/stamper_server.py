@@ -17,6 +17,7 @@ Run:
     python3 stamper_server.py                     # http://0.0.0.0:8080
     python3 stamper_server.py --port 9000
     python3 stamper_server.py --model medium --language gu
+    python3 stamper_server.py --render-max-memory 8  # stop a video past 8 GB in all
 
 API (used by stamper.html; same-origin only):
     GET  /                → stamper.html (302 to /login when not signed in)
@@ -249,6 +250,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not found"})
 
     # ---- video export, drawn and encoded on the server ----
+    def _owner(self, s):
+        """Whose video job this is: the account — or, with logins off, the
+        machine asking, so people sharing a network cannot stop each other's."""
+        return ("@" + self.client_address[0]) if ARGS.no_auth else s["username"]
+
     def _render_job(self, path):
         """The job named in /api/render/<id>[/...], if it is this user's."""
         s = self._session()
@@ -256,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(401, {"error": "login required"})
             return None, None
         parts = path.split("/")            # '', api, render, id, [what]
-        job = render.get(parts[3] if len(parts) > 3 else "", s["username"])
+        job = render.get(parts[3] if len(parts) > 3 else "", self._owner(s))
         if not job:
             self._json(404, {"error": "unknown video job"})
             return None, None
@@ -354,7 +360,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
-                job = render.create(s["username"], payload)
+                job = render.create(self._owner(s), payload)
+            except render.Busy as e:
+                self._json(409, {"error": str(e), "busy": e.job.id})
+                return
             except Exception as e:
                 self._json(400, {"error": str(e) or "invalid project"})
                 return
@@ -493,6 +502,9 @@ def main():
                     help="disable login entirely (trusted-network mode)")
     ap.add_argument("--set-admin-password", metavar="PW",
                     help="set/replace the admin password, then serve normally")
+    ap.add_argument("--render-max-memory", type=float, default=12, metavar="GB",
+                    help="stop a video being made if the whole application — this server and "
+                         "what it started — goes over this much memory (default: 12; 0 = no limit)")
     ap.add_argument("--cert", help="TLS certificate (PEM) — enables https")
     ap.add_argument("--key", help="TLS private key (PEM)")
     ARGS = ap.parse_args()
@@ -531,6 +543,7 @@ def main():
 
     threading.Thread(target=worker, daemon=True).start()
     # each server its own work folder: it is emptied when the server starts
+    render.MAX_MEMORY = int(max(0.0, ARGS.render_max_memory) * 1024 ** 3)
     render.setup(ROOT, Path(tempfile.gettempdir()) / f"stamper-renders-{ARGS.port}")
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     scheme = "http"

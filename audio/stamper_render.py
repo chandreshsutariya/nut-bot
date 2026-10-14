@@ -49,6 +49,11 @@ PRESET = "slow"
 AAC_RATES = (48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000)
 KEEP_HOURS = 12                      # finished videos are deleted after this
 IDLE_SECONDS = 180                   # the drawing browser silent this long = stuck
+ABANDON_SECONDS = 1800               # no word from the page that asked this long = it is gone
+# The most memory the whole application — this server and everything it has
+# started — may use while it makes a video. Past it, the video is stopped
+# rather than the machine running short. Set with --render-max-memory; 0 = none.
+MAX_MEMORY = 12 * 1024 ** 3
 MAX_PROJECT = 200 * 1024 * 1024      # the project JSON: fonts, logo, a background image
 MAX_UPLOAD = {"audio": 1024 ** 3, "bg": 4 * 1024 ** 3}
 # For measuring the encoder against what was drawn: STAMPER_RENDER_TAP=dir:120-130,2400
@@ -91,13 +96,28 @@ class Job:
         self.bg = None
         self.out = self.dir / "video.mp4"
         self.spec = {}
+        self.touched = time.time()                 # the asking page's last word
+        self.peak_mem = 0
 
     def fail(self, msg):
         if self.status not in ("done", "error", "cancelled"):
-            self.status = "error"
-            self.error = msg
-            print(f"video job {self.id} failed: {msg}", flush=True)
+            if self.cancelled:                     # stopped on purpose: not an error
+                self.status = "cancelled"
+            else:
+                self.status = "error"
+                self.error = msg
+                print(f"video job {self.id} failed: {msg}", flush=True)
         self.page_done.set()
+
+
+class Busy(Exception):
+    """This account already has a video in the making."""
+    def __init__(self, job):
+        super().__init__("a video you started is still being made")
+        self.job = job
+
+
+ACTIVE = ("uploading", "queued", "preparing", "drawing", "finishing")
 
 
 # ---------- what this machine can do ----------
@@ -158,6 +178,7 @@ def setup(root, work=None):
     WORK = Path(work) if work else Path(os.environ.get("TMPDIR", "/tmp")) / "stamper-renders"
     shutil.rmtree(WORK, ignore_errors=True)       # nothing survives a restart anyway
     WORK.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=_janitor_loop, daemon=True).start()
 
     def probe():
         _CAPS.update(_check())
@@ -178,16 +199,34 @@ def reason():
 # ---------- jobs, as the public API sees them ----------
 
 def _janitor():
-    cut = time.time() - KEEP_HOURS * 3600
+    now = time.time()
     for jid, j in list(JOBS.items()):
-        if j.created < cut and j.status in ("done", "error", "cancelled", "uploading"):
+        if j.status in ACTIVE and now - j.touched > ABANDON_SECONDS:
+            print(f"video job {j.id}: nobody has asked after it for "
+                  f"{ABANDON_SECONDS // 60} minutes — stopping it", flush=True)
+            cancel(j)
+        elif j.created < now - KEEP_HOURS * 3600 and j.status not in ACTIVE:
             JOBS.pop(jid, None)
             shutil.rmtree(j.dir, ignore_errors=True)
 
 
+def _janitor_loop():
+    while True:
+        time.sleep(60)
+        try:
+            _janitor()
+        except Exception:
+            traceback.print_exc()
+
+
 def create(owner, payload):
-    """payload: {project, audioName, bgVideo}. Returns the job, or raises."""
+    """payload: {project, audioName, bgVideo}. Returns the job, or raises
+    Busy when this account already has one in the making — one at a time
+    each, so a row of open tabs cannot stack up work."""
     _janitor()
+    for j in JOBS.values():
+        if j.owner == owner and j.status in ACTIVE:
+            raise Busy(j)
     project = payload.get("project")
     if not isinstance(project, dict) or not isinstance(project.get("words"), list):
         raise ValueError("not a project")
@@ -201,6 +240,7 @@ def get(job_id, owner):
     j = JOBS.get(job_id)
     if not j or j.owner != owner:
         return None
+    j.touched = time.time()                       # the page is still there
     return j
 
 
@@ -223,6 +263,7 @@ def receive(job, kind, rfile, length):
                 raise ValueError("upload cut short")
             f.write(chunk)
             left -= len(chunk)
+            job.touched = time.time()             # a slow upload is not an abandoned one
     setattr(job, kind, path)
 
 
@@ -240,12 +281,15 @@ def start(job):
 
 
 def cancel(job):
+    """Stop a job at once: the drawing browser and ffmpeg are killed, and
+    whatever it had made is deleted."""
     job.cancelled = True
     if job.status in ("uploading", "queued"):
         job.status = "cancelled"
         with CV:
             if job in QUEUE:
                 QUEUE.remove(job)
+        shutil.rmtree(job.dir, ignore_errors=True)
     job.page_done.set()
     if job.proc and job.proc.poll() is None:
         try:
@@ -405,6 +449,69 @@ def _serve_font(handler, path):
 
 def serve_font(handler, path):
     _serve_font(handler, path)
+
+
+# ---------- how much memory the application is using ----------
+
+def _proc_table():
+    """{pid: (ppid, rss bytes)} for every process — /proc on Linux, ps elsewhere."""
+    table = {}
+    if sys.platform.startswith("linux"):
+        for d in os.listdir("/proc"):
+            if not d.isdigit():
+                continue
+            try:
+                with open(f"/proc/{d}/stat", "rb") as f:
+                    st = f.read()
+                table[int(d)] = (int(st[st.rindex(b")") + 2:].split()[1]), 0)
+            except Exception:
+                continue
+        return table, "linux"
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss="], capture_output=True,
+                             text=True, timeout=10).stdout
+    except Exception:
+        return None, ""
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) == 3 and p[0].isdigit():
+            table[int(p[0])] = (int(p[1]), int(p[2]) * 1024)
+    return table, "ps"
+
+
+def _linux_mem(pid):
+    # PSS: memory shared between Chromium's processes is counted once, not once each
+    for name, key in (("smaps_rollup", "Pss:"), ("status", "VmRSS:")):
+        try:
+            with open(f"/proc/{pid}/{name}") as f:
+                for line in f:
+                    if line.startswith(key):
+                        return int(line.split()[1]) * 1024
+        except Exception:
+            pass
+    return 0
+
+
+def app_memory():
+    """Bytes in use by this server and every process it has started (the
+    drawing browser, ffmpeg) — or None where that cannot be measured."""
+    table, kind = _proc_table()
+    if not table:
+        return None
+    kids = {}
+    for pid, (ppid, _) in table.items():
+        kids.setdefault(ppid, []).append(pid)
+    todo, seen = [os.getpid()], set()
+    while todo:
+        p = todo.pop()
+        if p not in seen:
+            seen.add(p)
+            todo.extend(kids.get(p, []))
+    return sum(_linux_mem(p) if kind == "linux" else table.get(p, (0, 0))[1] for p in seen)
+
+
+def _gb(n):
+    return f"{n / 1024 ** 3:.1f} GB"
 
 
 # ---------- making the video ----------
@@ -616,10 +723,20 @@ def _draw(job):
                                                                " " + (r.failure or "")))
             page.on("crash", lambda *a: job.fail("the drawing browser crashed"))
             page.goto(url, wait_until="load", timeout=120000)
+            checked = 0.0
             while not job.page_done.is_set():
                 page.wait_for_timeout(1000)        # lets Playwright deliver the page's events
                 if job.cancelled:
                     return
+                if time.time() - checked >= 2:
+                    checked = time.time()
+                    used = app_memory()
+                    if used:
+                        job.peak_mem = max(job.peak_mem, used)
+                        if MAX_MEMORY and used > MAX_MEMORY:
+                            job.fail(f"stopped — the application was using {_gb(used)} of memory, "
+                                     f"over its limit of {_gb(MAX_MEMORY)}")
+                            return
                 if time.time() - job.last_seen > IDLE_SECONDS:
                     job.fail("the drawing browser stopped responding" +
                              (": " + problems[0] if problems else ""))
@@ -664,7 +781,8 @@ def _finish(job):
                 "kbps": round(int(a.get("bit_rate") or 0) / 1000),
                 "rate": int(a.get("sample_rate") or 0),
                 "quality": f"x264 constant quality (CRF {CRF})",
-                "seconds": round(time.time() - job.started, 1)}
+                "seconds": round(time.time() - job.started, 1),
+                "peakGB": round(job.peak_mem / 1024 ** 3, 1)}
     for f in job.dir.iterdir():                    # keep only the video
         if f.is_dir():
             shutil.rmtree(f, ignore_errors=True)
@@ -672,6 +790,8 @@ def _finish(job):
             f.unlink(missing_ok=True)
     job.status = "done"
     job.finished = time.time()
+    print(f"video job {job.id}: {job.width}x{job.height} at {job.fps} fps, {job.total} frames "
+          f"in {job.spec['seconds']} s; the application peaked at {_gb(job.peak_mem)}", flush=True)
 
 
 def _worker():

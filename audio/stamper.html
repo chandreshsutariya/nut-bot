@@ -1537,7 +1537,7 @@
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
-            <button id="vidCancelBtn" title="Stop and discard this export" class="danger">✖</button>
+            <button id="vidCancelBtn" title="Stop this export and discard it — on the server too" class="danger">✖ Stop</button>
           </div>
           <div id="vidResult" style="display:none;margin-top:10px;"></div>
           <div class="hint" id="vidFooterNote" style="margin-top:6px;"></div>
@@ -6407,9 +6407,20 @@
     const r = await fetch(url, body === undefined ? {} : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || 'server error ' + r.status);
+    if (!r.ok) {
+      const e = new Error(d.error || 'server error ' + r.status);
+      e.busy = d.busy;                  // the job this account already has going
+      throw e;
+    }
     return d;
   }
+
+  // The job this page is following. Closing the page stops it on the server —
+  // nobody would be there to collect it.
+  let srvJob = null;
+  window.addEventListener('pagehide', () => {
+    if (srvJob && navigator.sendBeacon) navigator.sendBeacon('/api/render/' + srvJob + '/cancel');
+  });
 
   async function startServerRender() {
     if (!audioBlob) { toast('Load an audio file first', true); return; }
@@ -6428,7 +6439,18 @@
       $('vidStatus').textContent = 'packing…';
       const project = await packProject({ audio: false, fonts: true, logo: true, bg: vidBgKind === 'image' });
       const bgVideo = vidBgKind === 'video' && vidBgBlob ? (vidBgName || 'background.mp4') : null;
-      job = (await srvJson('/api/render', { project, audioName, bgVideo })).job;
+      const ask = { project, audioName, bgVideo };
+      try {
+        job = (await srvJson('/api/render', ask)).job;
+      } catch (e) {
+        // one video at a time for each account: another tab may have one going
+        if (!e.busy) throw e;
+        if (!confirm('A video you started is still being made on the server — perhaps in another tab.\n\n' +
+                     'Stop that one, and make this one instead?')) throw new Error('kept');
+        await fetch('/api/render/' + e.busy + '/cancel', { method: 'POST' }).catch(() => {});
+        job = (await srvJson('/api/render', ask)).job;
+      }
+      srvJob = job;
       await srvUpload('/api/render/' + job + '/audio', audioBlob, 'the song');
       if (bgVideo) await srvUpload('/api/render/' + job + '/bg', vidBgBlob, 'the background video');
       if (vidCancelled) throw new Error('cancelled');
@@ -6453,15 +6475,19 @@
       const line = ['MP4', s.video, s.audio + ' ' + s.kbps + ' kbps ' + (s.rate / 1000) + ' kHz',
                     s.width + '×' + s.height, s.fps + ' fps', s.quality,
                     Math.round(s.bytes / 1048576 * 10) / 10 + ' MB',
-                    'made on the server in ' + Math.round(s.seconds) + 's'].join(' · ');
+                    'made on the server in ' + Math.round(s.seconds) + 's' +
+                    (s.peakGB ? ', ' + s.peakGB + ' GB of memory at most' : '')].join(' · ');
       showVidResult(null, s.name, { url: file, download: file + '?download=1', line });
     } catch (e) {
       const msg = (e && e.message) || String(e);
       if (msg === 'cancelled') {
         if (job) fetch('/api/render/' + job + '/cancel', { method: 'POST' }).catch(() => {});
-        toast('Render cancelled', true);
+        toast('Stopped — the server has let it go', true);
+      } else if (msg === 'kept') {
+        toast('The video already being made carries on', true);
       } else failure = msg;
     } finally {
+      srvJob = null;
       finishOfflineRender();
     }
     if (failure) showVidFailure(failure, true);
@@ -6641,7 +6667,7 @@
   function refreshQualityUI() {
     const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
     $('vidFooterNote').textContent = onServer
-      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab.'
+      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab; ✖ Stop, or closing the page, stops it there.'
       : vidOfflineChoice()
       ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';

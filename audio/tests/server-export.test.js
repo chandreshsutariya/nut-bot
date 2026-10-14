@@ -46,7 +46,8 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   const fontMap = JSON.parse(fs.readFileSync(path.join(ROOT, 'fonts', 'fonts.json'), 'utf8'));
   // what the stand-in server saw, and how it answers
   let render = true;
-  const seen = { projects: [], uploads: {}, starts: 0, cancels: 0, fonts: new Set(), renderPosts: 0 };
+  const seen = { projects: [], uploads: {}, starts: 0, cancels: 0, cancelIds: [], fonts: new Set(), renderPosts: 0 };
+  let busyOnce = false;                              // answer the next export with "already making one"
   let script = [];                                   // the statuses a job goes through, one a poll
   const srv = http.createServer((rq, rs) => {
     const json = (o, code = 200) => { rs.writeHead(code, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(o)); };
@@ -61,12 +62,19 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
     }
     if (u === '/api/render' && rq.method === 'POST') {
       seen.renderPosts++;
+      if (busyOnce) {
+        busyOnce = false;
+        return body().then(() => json({ error: 'a video you started is still being made', busy: 'j99' }, 409));
+      }
       return body().then(b => { seen.projects.push(JSON.parse(b)); json({ job: 'j' + seen.projects.length }, 202); });
     }
     let m = u.match(/^\/api\/render\/(j\d+)\/(audio|bg)$/);
     if (m && rq.method === 'PUT') return body().then(b => { seen.uploads[m[1] + m[2]] = b; json({ ok: true }); });
     m = u.match(/^\/api\/render\/(j\d+)\/(start|cancel)$/);
-    if (m) return body().then(() => { m[2] === 'start' ? seen.starts++ : seen.cancels++; json({ ok: true }); });
+    if (m) return body().then(() => {
+      if (m[2] === 'start') seen.starts++; else { seen.cancels++; seen.cancelIds.push(m[1]); }
+      json({ ok: true });
+    });
     m = u.match(/^\/api\/render\/(j\d+)$/);
     if (m) return json(script.length > 1 ? script.shift() : script[0]);
     m = u.match(/^\/api\/render\/(j\d+)\/file$/);
@@ -84,7 +92,8 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: TMP });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  page.on('dialog', d => d.accept());
+  let answer = true;                                 // how the next confirm() is answered
+  page.on('dialog', d => (answer ? d.accept() : d.dismiss()));
 
   const open = async () => {
     await page.goto(URL);
@@ -127,6 +136,8 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   ck('Automatic is the server\'s Mukta Vaani (' + ui.fonts[0] + ')', /Mukta Vaani/.test(ui.fonts[0]));
   ck('fonts only some devices have are not offered', !ui.fonts.some(f => /Sangam|Shruti|Nirmala|Kohinoor/.test(f)));
   await sleep(600);
+  ck('the stop button says what it does (' + await page.$eval('#vidCancelBtn', e => e.textContent) + ')',
+     /Stop/.test(await page.$eval('#vidCancelBtn', e => e.textContent)));
   ck('the preview draws with them — fetched from the server (' + [...seen.fonts].join(', ') + ')',
      [...seen.fonts].some(f => /MuktaVaani/.test(f)));
 
@@ -198,6 +209,37 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   const rc = await result();
   ck('the server is told to stop', seen.cancels === before + 1);
   ck('and the panel is ready for the next export', rc.idle && !rc.video);
+
+  console.log('\none video at a time for each account');
+  // another tab of the same account already has one going
+  busyOnce = true; answer = true;
+  script = [{ status: 'drawing', frames: 10, total: 240, eta: 30 }];
+  let posts0 = seen.renderPosts;
+  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await sleep(2500);
+  ck('asked, it stops the other one first', seen.cancelIds.includes('j99'));
+  ck('then makes this one', seen.renderPosts === posts0 + 2);
+  await page.evaluate(() => document.getElementById('vidCancelBtn').click());
+  await sleep(1500);
+  busyOnce = true; answer = false;
+  const cancels0 = seen.cancels;
+  posts0 = seen.renderPosts;
+  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await sleep(1500);
+  const kept = await result();
+  ck('told no, it leaves the other one alone', seen.cancels === cancels0 && seen.renderPosts === posts0 + 1 && kept.idle);
+
+  console.log('\nclosing the page');
+  answer = true;
+  script = [{ status: 'drawing', frames: 10, total: 240, eta: 30 }];
+  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await sleep(2500);
+  const ids0 = seen.cancelIds.length;
+  const live = 'j' + seen.projects.length;
+  await page.goto('about:blank');
+  await sleep(1200);
+  ck('stops the video on the server too (' + seen.cancelIds.slice(ids0).join(', ') + ')',
+     seen.cancelIds.slice(ids0).includes(live));
 
   console.log('\nwhen the server cannot make videos');
   render = false;

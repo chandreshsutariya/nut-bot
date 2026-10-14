@@ -73,6 +73,17 @@ const probe = f => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-of', 'js
   'stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,nb_frames,has_b_frames,' +
   'color_primaries,color_transfer,color_space,sample_rate', f], { encoding: 'utf8' })).streams;
 // the luma plane as coded — video range, not stretched to full the way gray would be
+// every process running under `pid` (the drawing browser, ffmpeg…), by name
+function under(pid) {
+  const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' }).trim().split('\n')
+    .map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean).map(m => ({ pid: +m[1], ppid: +m[2], name: m[3] }));
+  const out = [], todo = [pid];
+  while (todo.length) {
+    const p = todo.pop();
+    for (const r of rows) if (r.ppid === p) { out.push(path.basename(r.name)); todo.push(r.pid); }
+  }
+  return out;
+}
 const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', `select=eq(n\\,${n})`,
   '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], { maxBuffer: 1 << 26 }).subarray(0, w * h);
 
@@ -84,26 +95,40 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
   try { x264 = execFileSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' }); } catch (e) {}
   if (!/libx264/.test(x264)) return skip('no ffmpeg with libx264');
 
-  const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const server = spawn(PY, ['stamper_server.py', '--no-auth', '--host', '127.0.0.1', '--port', String(port)], {
-    cwd: ROOT, env: { ...process.env, PYTHONUNBUFFERED: '1', STAMPER_RENDER_TAP: TAP + ':120-180' },
-    stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  let log = '';
-  server.stdout.on('data', d => { log += d; });
-  server.stderr.on('data', d => { log += d; });
-  const stop = () => { try { process.kill(-server.pid, 'SIGKILL'); } catch (e) {} };
-  process.on('exit', stop);
-  const BASE = 'http://127.0.0.1:' + port;
-  const get = (u, asBuf) => new Promise((res, rej) => http.get(BASE + u, r => {
-    const c = []; r.on('data', d => c.push(d)); r.on('end', () => res(asBuf ? Buffer.concat(c) : JSON.parse(Buffer.concat(c))));
-  }).on('error', rej));
-  let health = null;
-  for (let i = 0; i < 120; i++) {
-    await sleep(1000);
-    try { health = await get('/api/health'); } catch (e) { continue; }
-    if (/video rendering/.test(log)) { health = await get('/api/health'); break; }
+  const servers = [];
+  process.on('exit', () => servers.forEach(x => x.stop()));
+  async function startServer(extra, env) {
+    const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const proc = spawn(PY, ['stamper_server.py', '--no-auth', '--host', '127.0.0.1', '--port', String(port), ...extra], {
+      cwd: ROOT, env: { ...process.env, PYTHONUNBUFFERED: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const srv = { proc, log: '', base: 'http://127.0.0.1:' + port,
+                  stop: () => { try { process.kill(-proc.pid, 'SIGKILL'); } catch (e) {} } };
+    proc.stdout.on('data', d => { srv.log += d; });
+    proc.stderr.on('data', d => { srv.log += d; });
+    servers.push(srv);
+    srv.get = (u, asBuf) => new Promise((res, rej) => http.get(srv.base + u, r => {
+      const c = []; r.on('data', d => c.push(d)); r.on('end', () => res(asBuf ? Buffer.concat(c) : JSON.parse(Buffer.concat(c))));
+    }).on('error', rej));
+    srv.post = (u, o) => new Promise((res, rej) => {
+      const b = Buffer.from(JSON.stringify(o));
+      const rq = http.request(srv.base + u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': b.length } }, r => {
+        const c = []; r.on('data', d => c.push(d)); r.on('end', () => res({ status: r.statusCode, body: JSON.parse(Buffer.concat(c) || '{}') }));
+      });
+      rq.on('error', rej); rq.end(b);
+    });
+    for (let i = 0; i < 120; i++) {
+      await sleep(1000);
+      if (/video rendering/.test(srv.log)) { try { srv.health = await srv.get('/api/health'); } catch (e) {} break; }
+    }
+    return srv;
   }
-  if (!health || !health.render) { stop(); return skip('the server cannot make videos here: ' + ((health && health.renderWhy) || log.slice(-300))); }
+  const main = await startServer([], { STAMPER_RENDER_TAP: TAP + ':120-180' });
+  if (!main.health || !main.health.render) {
+    servers.forEach(x => x.stop());
+    return skip('the server cannot make videos here: ' + ((main.health && main.health.renderWhy) || main.log.slice(-300)));
+  }
+  let BASE = main.base, get = main.get;
+  const stop = () => servers.forEach(x => x.stop());
 
   const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
     args: ['--autoplay-policy=no-user-gesture-required'], defaultViewport: { width: 1512, height: 980 } });
@@ -220,12 +245,25 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
     }
     const psnr = 10 * Math.log10(255 * 255 / Math.max(se / (W * H), 1e-9));
     ck('the picture is the one drawn, past what an eye can tell (' + psnr.toFixed(1) + ' dB)', psnr > 50);
+    const peak = (main.log.match(/peaked at ([\d.]+) GB/) || [])[1];
+    ck('the server reports what it used at its peak (' + peak + ' GB) — far under its 12 GB limit',
+       !!peak && +peak > 0 && +peak < 12);
   }
   await page.close();
 
   console.log('\ncancelled');
   page = await open(null);
+  let busy = null;
+  page.on('request', async rq => {
+    // while it is being made, the same account cannot start another
+    if (!busy && /\/api\/render\/\w+\/start/.test(rq.url())) {
+      await sleep(800);
+      busy = await main.post('/api/render', { project: PROJECT, audioName: 'x.wav' });
+    }
+  });
   const cj = await exportIt(page, 2500);
+  ck('one video at a time for each account (' + (busy && busy.status) + ', busy with ' + (busy && busy.body.busy) + ')',
+     !!busy && busy.status === 409 && busy.body.busy === cj);
   let cst = null;
   for (let i = 0; i < 30; i++) {
     await sleep(500);
@@ -233,6 +271,9 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
     if (cst === 'cancelled' || cst === undefined) break;
   }
   ck('a cancelled job stops (' + cst + ')', cst === 'cancelled' || cst === undefined);
+  await sleep(1500);
+  const left = under(main.proc.pid).filter(n => /chrom|headless|ffmpeg|node/i.test(n));
+  ck('and nothing it started is left running (' + (left.join(', ') || 'none') + ')', left.length === 0);
   await page.close();
 
   console.log('\nover a background video');
@@ -255,6 +296,23 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
     ck('every frame shows the background frame of its moment, across the loop (' +
        (wrong.length ? 'wrong ' + wrong.join(' ') : '14 checked') + ')', wrong.length === 0);
   }
+  await page.close();
+
+  console.log('\nover the memory limit');
+  const tight = await startServer(['--render-max-memory', '0.2'], {});
+  BASE = tight.base; get = tight.get;
+  page = await open(null);
+  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  let why = '';
+  for (let i = 0; i < 120 && !why; i++) {
+    await sleep(500);
+    why = await page.evaluate(() => (document.querySelector('#vidResult .warn') || {}).textContent || '');
+  }
+  ck('a video that takes the application past its limit is stopped, and says why (' + why.trim() + ')',
+     /memory/.test(why) && /limit/.test(why));
+  await sleep(1500);
+  const left2 = under(tight.proc.pid).filter(n => /chrom|headless|ffmpeg|node/i.test(n));
+  ck('and leaves nothing running (' + (left2.join(', ') || 'none') + ')', left2.length === 0);
   await page.close();
 
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);

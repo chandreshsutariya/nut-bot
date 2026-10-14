@@ -136,6 +136,24 @@ song's length and 4K at about 5×. Speed depends only on the server's CPU, never
 on the device that asked, and never changes the result. Videos are made one at
 a time and kept for 12 hours.
 
+Keeping it in bounds:
+
+- **✖ Stop** stops it on the server at once — the drawing browser and ffmpeg
+  are killed and what they made is deleted. Closing the page does the same,
+  and a job nobody has asked after for 30 minutes is stopped too.
+- **One video at a time for each account.** Exporting from a second tab asks
+  whether to stop the one already being made.
+- **A memory ceiling.** While a video is made the server measures what the
+  whole application uses — itself, the drawing browser and ffmpeg — and stops
+  the video if it goes past `--render-max-memory` (12 GB unless you say
+  otherwise; `0` turns it off). The page says why. A 1080p video peaked at
+  1.7 GB in testing. Auto stamping runs inside the server itself, so it
+  counts toward the total but cannot be stopped this way.
+
+For a hard ceiling the operating system enforces as well, run the server
+under one: `MemoryMax=12G` in a systemd unit, `docker run --memory=12g`, or
+pm2's `max_memory_restart` (which restarts the whole server).
+
 ## Tests
 
     cd tests

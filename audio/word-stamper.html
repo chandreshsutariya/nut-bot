@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (9b55846) by tools/make-share.js — do not edit
+  Generated from stamper.html (c3deca2) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1477,7 +1477,7 @@
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
-            <button id="vidCancelBtn" title="Stop and discard this export" class="danger">✖</button>
+            <button id="vidCancelBtn" title="Stop this export and discard it — on the server too" class="danger">✖ Stop</button>
           </div>
           <div id="vidResult" style="display:none;margin-top:10px;"></div>
           <div class="hint" id="vidFooterNote" style="margin-top:6px;"></div>
@@ -6287,7 +6287,7 @@
   function refreshQualityUI() {
     const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
     $('vidFooterNote').textContent = onServer
-      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab.'
+      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab; ✖ Stop, or closing the page, stops it there.'
       : vidOfflineChoice()
       ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
