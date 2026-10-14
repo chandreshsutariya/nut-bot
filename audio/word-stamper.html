@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (a3a1f6e) by tools/make-share.js — do not edit
+  Generated from stamper.html (ada6b04) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -4251,6 +4251,10 @@
       version: 2,
       title: baseName(),
       timingUnit: 'seconds',
+      // The offset the song is played with here. When it is applied to
+      // exports the times above already include it; reading the file back
+      // takes it out again, so the stamps return exactly as they were.
+      offset: { seconds: offsetVal(), inTimes: $('applyOffsetExport').checked },
       lines,
       displayGroups: units.map(u => u.map(l => l + 1))
     };
@@ -4263,17 +4267,23 @@
   function fromKirtanJson(d) {
     if (!d || d.format !== 'kirtan-lyrics' || !Array.isArray(d.lines)) return null;
     const lyrics = [], english = [], ws = [], ends = {}, pins = [];
+    // times that had the offset added on the way out have it taken off again
+    const off = d.offset && typeof d.offset === 'object' && Number.isFinite(d.offset.seconds)
+      ? d.offset : null;
+    const back = off && off.inTimes ? off.seconds : 0;
+    const un = v => (v == null || !Number.isFinite(v) ? v : +(v - back).toFixed(3));
     d.lines.forEach((L, ln) => {
       const gw = Array.isArray(L.words) && L.words.length
         ? L.words
         : String(L.gujarati || '').split(/\s+/).filter(Boolean).map(t => ({ gu: t, start: null }));
       lyrics.push(gw.map(w => w.gu).join(' '));
-      gw.forEach(w => ws.push(Object.assign({ t: w.gu, l: ln, s: (w.start == null ? null : w.start) },
-        Array.isArray(w.letterStarts) ? { r: w.letters, o: w.letterStarts, a: w.alignedStart } : null)));
-      if (L.end != null) ends[ln] = L.end;
+      gw.forEach(w => ws.push(Object.assign({ t: w.gu, l: ln, s: (w.start == null ? null : un(w.start)) },
+        Array.isArray(w.letterStarts)
+          ? { r: w.letters, o: w.letterStarts.map(un), a: un(w.alignedStart) } : null)));
+      if (L.end != null) ends[ln] = un(L.end);
       // the exact English if the file carries it, else the one-to-one tr
       const ew = Array.isArray(L.english) && L.english.length
-        ? L.english.map(e => ({ t: e.t, s: e.start, pinned: !!e.pinned }))
+        ? L.english.map(e => ({ t: e.t, s: un(e.start), pinned: !!e.pinned }))
         : gw.filter(w => w.tr).flatMap(w => String(w.tr).split(/\s+/).filter(Boolean)
             .map(t => ({ t, s: null, pinned: false })));
       english.push(ew.map(e => e.t).join(' '));
@@ -4294,7 +4304,8 @@
       app: 'word-stamper', v: 1,
       lyrics: lyrics.join('\n'),
       english: english.join('\n'),
-      offset: 0, mode: 'word',
+      offset: off ? off.seconds : 0, mode: 'word',
+      ...(off ? { offsetInExport: !!off.inTimes } : {}),
       ends, joins, enPins, words: ws
     };
   }
@@ -7159,13 +7170,14 @@
     }
     files.push({ name: folder + '/' + folder + '_lyrics.json',
                  data: enc.encode(JSON.stringify(buildKirtanJson(), null, 2)) });
-    const proj = projectData();
+    // The project file inside is the same one Save project writes, so that
+    // single file opens with everything — audio, fonts, logo, background —
+    // on any machine. It packs what the Save dialog packs unless told
+    // otherwise: all of it, bar a background video too large to carry.
+    const proj = await packProject(Object.fromEntries(saveBundleItems().map(it => [it.key, it.on])));
     if (audioBlob) {
       files.push({ name: folder + '/' + (audioName || folder + '.mp3'),
                    data: new Uint8Array(await audioBlob.arrayBuffer()) });
-      // embed the audio in the project json too, so that single file
-      // restores everything via "Load project / SRT"
-      try { proj.audio = await blobToDataURL(audioBlob); } catch (e) {}
     }
     files.push({ name: folder + '/' + folder + '_project.json',
                  data: enc.encode(JSON.stringify(proj, null, 2)) });
@@ -7246,6 +7258,16 @@
     $('saveList').querySelectorAll('input[type="checkbox"]').forEach(cb => { picked[cb.dataset.key] = cb.checked; });
     closeSaveModal();
     toast('Packing the project…');
+    const data = await packProject(picked);
+    download(JSON.stringify(data), baseName() + '_project.json', 'application/json');
+    toast('Project saved' + (data.missing.length ? ' (without ' + data.missing.join(', ') + ')' : ' with everything'));
+  }
+
+  // The project as one file that opens anywhere: everything the song is, and
+  // the files it uses — the audio, fonts, logo and background, each packed
+  // if `picked` says so. Whatever is left out is named in it, so whoever
+  // opens it is told why it looks different rather than left to wonder.
+  async function packProject(picked) {
     const data = projectData();
     data.assets = {};
     data.missing = [];
@@ -7269,8 +7291,7 @@
     if (vidBgBlob) await pack(picked.bg, 'background', async () => {
       data.assets.bg = { name: vidBgName, kind: vidBgKind, data: await blobToDataURL(vidBgBlob) };
     });
-    download(JSON.stringify(data), baseName() + '_project.json', 'application/json');
-    toast('Project saved' + (data.missing.length ? ' (without ' + data.missing.join(', ') + ')' : ' with everything'));
+    return data;
   }
 
   $('saveProject').addEventListener('click', openSaveModal);
