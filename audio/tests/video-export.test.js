@@ -171,7 +171,7 @@ async function load(page, project) {
     const out = []; const t0 = performance.now();
     while (performance.now() - t0 < 1500) {
       const d = window.__vidDebug || {};
-      out.push({ t: performance.now(), y: (d.scroll || 0) * (d.pitch || 1) });
+      out.push({ t: performance.now(), y: d.page || 0 });   // the page's position in pixels
       await new Promise(r => requestAnimationFrame(r));
     }
     return out;

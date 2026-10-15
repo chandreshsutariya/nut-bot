@@ -359,6 +359,53 @@ const saved = page => page.evaluate(() =>
   await page.evaluate(() => document.getElementById('videoClose').click());
   await sleep(400);
 
+  // A group takes the room of all its lines on the scrolling page. Every unit
+  // used to get one slot — the height of the line being sung — so a couplet
+  // read as one ran half a slot into the lines on either side of it.
+  console.log('\nthe scrolling page makes room for a group');
+  {
+    const S = ['aaa bbb', 'ccc ddd', 'eee fff ggg', 'hhh iii', 'jjj kkk', 'lll mmm'];
+    const SE = ['one two', 'three four', 'five six seven', 'eight nine', 'ten eleven', 'twelve thirteen'];
+    const SP = { app: 'word-stamper', v: 1, lyrics: S.join('\n'), english: SE.join('\n'), joins: [2],
+      words: S.flatMap((t, l) => t.split(' ').map((w, k) => ({ t: w, l, s: 1 + l * 1.4 + k * 0.4 }))) };
+    await page.evaluate(() => document.getElementById('menuBtn').click());
+    await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+    await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); }, SP);
+    await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+      .find(x => x.textContent.includes('Load now')).click());
+    await sleep(500);
+    await page.evaluate(() => document.getElementById('videoBtn').click());
+    await sleep(800);
+    await page.evaluate(() => {
+      const set = (id, v) => { const e = document.getElementById(id);
+        if (e.type === 'checkbox') e.checked = v; else e.value = v;
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+        e.dispatchEvent(new Event('change', { bubbles: true })); };
+      set('vidMotion', 'scroll'); set('vidEnglish', true); set('vidNextLine', true); set('vidVisible', 7);
+    });
+    await sleep(500);
+    // before the couplet, while it is sung, and after it
+    let closest = Infinity, most = 0, tallest = 0;
+    for (const t of [2.2, 3.0, 3.7, 4.5, 5.6, 6.9, 8.3]) {
+      const boxes = await page.evaluate(async tt => {
+        document.getElementById('player').currentTime = tt;
+        await new Promise(r => setTimeout(r, 900));
+        return (window.__vidDebug && window.__vidDebug.boxes) || [];
+      }, t);
+      const b = boxes.slice().sort((x, y) => x.top - y.top);
+      for (let i = 1; i < b.length; i++) closest = Math.min(closest, b[i].top - b[i - 1].bottom);
+      most = Math.max(most, b.length);
+      const hs = b.map(x => x.bottom - x.top);
+      if (hs.length > 1) tallest = Math.max(tallest, Math.max(...hs) / Math.min(...hs));
+    }
+    ck('the couplet stands as one block twice the height of a line (' + tallest.toFixed(2) + '×)',
+       tallest > 1.6);
+    ck('and at every moment nothing on the page overlaps (closest gap ' + closest + 'px, up to ' +
+       most + ' blocks on screen)', most >= 3 && closest >= 0);
+    await page.evaluate(() => document.getElementById('videoClose').click());
+    await sleep(400);
+  }
+
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(() => {}), sleep(5000)]);
