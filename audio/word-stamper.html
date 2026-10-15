@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (e8eedf4) by tools/make-share.js — do not edit
+  Generated from stamper.html (6151c5c) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -6325,6 +6325,8 @@
   // The song is encoded at the rate it was recorded at rather than resampled
   // to whatever the sound card runs at. Its header says what that is.
   const VID_AAC_RATES = [48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
+  // the rates an AAC header can name, at the index that names them
+  const VID_AAC_FREQS = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
   function vidSniffRate(u8) {
     const is = (o, s) => {
       if (o < 0 || o + s.length > u8.length) return false;
@@ -6363,7 +6365,7 @@
       if (u8[i] !== 0xFF || (u8[i + 1] & 0xE0) !== 0xE0) continue;
       const ver = (u8[i + 1] >> 3) & 3, layer = (u8[i + 1] >> 1) & 3;
       if (layer === 0 && (u8[i + 1] & 0xF6) === 0xF0) {             // ADTS
-        const r = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][(u8[i + 2] >> 2) & 15];
+        const r = VID_AAC_FREQS[(u8[i + 2] >> 2) & 15];
         if (r) return r;
         continue;
       }
@@ -6470,6 +6472,44 @@
     } catch (e) { return null; }
   }
 
+  // An MP4 carries AAC's AudioSpecificConfig: two bytes saying which AAC, at
+  // what rate, in how many channels. Chrome's encoder hands back just that.
+  // Safari's — on an iPad, every browser's — hands back the whole ES
+  // descriptor it would write, with the config inside it; written into the
+  // file as it came, the sound would not open and the video played silent.
+  // So the config is taken out of a descriptor, and anything that is still
+  // not an AAC-LC config gives way to the one that was asked for.
+  function vidAacAsc(desc, cfg) {
+    const d = desc instanceof ArrayBuffer ? new Uint8Array(desc)
+            : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
+    const asc = d[0] === 0x03 ? vidEsConfig(d) : d.slice();
+    if (asc && asc.length >= 2 && asc[0] >> 3 === 2) return asc;
+    const fi = VID_AAC_FREQS.indexOf(cfg.sampleRate);
+    return fi < 0 ? null
+      : new Uint8Array([0x10 | (fi >> 1), ((fi & 1) << 7) | (cfg.numberOfChannels << 3)]);
+  }
+
+  // the decoder's config inside an ES descriptor (ISO 14496-1), or null
+  function vidEsConfig(d) {
+    let i = 0;
+    const open = tag => {                        // a descriptor's tag and length; where it ends
+      if (d[i++] !== tag) return -1;
+      let n = 0, b;
+      do { b = d[i++]; n = n * 128 + (b & 127); } while (b & 128 && i < d.length);
+      return i + n;
+    };
+    if (open(0x03) < 0) return null;
+    const flags = d[i + 2];
+    i += 3;                                      // the stream's id, and flags
+    if (flags & 0x80) i += 2;                    // it depends on another stream
+    if (flags & 0x40) i += 1 + d[i];             // a URL
+    if (flags & 0x20) i += 2;                    // a clock stream
+    if (open(0x04) < 0) return null;
+    i += 13;                                     // object type, stream type, buffer, bitrates
+    const end = open(0x05);
+    return end <= i || end > d.length ? null : d.slice(i, end);
+  }
+
   async function vidEncodeAudio() {
     if (!audioBlob || typeof AudioEncoder !== 'function') return null;
     let bytes;
@@ -6523,6 +6563,8 @@
     }
     try { await enc.flush(); enc.close(); } catch (e) { return null; }
     if (failed || vidCancelled || !description || !chunks.length) return null;
+    description = vidAacAsc(description, cfg);
+    if (!description) return null;
     return { samples: chunks, description, sampleRate: rate, channels: ch, frameSize: 1024,
              // 2112 is what every AAC encoder Chrome uses puts in, should the
              // measurement ever fail

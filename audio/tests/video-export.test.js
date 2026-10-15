@@ -209,6 +209,64 @@ async function load(page, project) {
     ck('it reports its real resolution and frame rate', /1080×1920/.test(out.spec) && /fps/.test(out.spec));
   }
 
+  // The sound is in the file and plays: the video's own audio decodes back to
+  // the song. Nothing checked this, and every video made on an iPad was silent.
+  const heard = () => page.evaluate(async () => {
+    const v = document.querySelector('#vidResult video');
+    if (!v) return { error: 'no video' };
+    try {
+      const bytes = await fetch(v.src).then(r => r.arrayBuffer());
+      const buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes);
+      const d = buf.getChannelData(0);
+      let s = 0;
+      for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+      return { secs: buf.duration, rms: Math.sqrt(s / d.length) };
+    } catch (e) { return { error: (e && e.message) || String(e) }; }
+  });
+  const sounds = h => !h.error && Math.abs(h.secs - 3) < 0.15 && h.rms > 0.05;
+  const say = h => h.error || h.secs.toFixed(2) + 's, rms ' + h.rms.toFixed(2);
+  let snd = await heard();
+  ck('its sound plays back as the song (' + say(snd) + ')', sounds(snd));
+
+  // Safari's AudioEncoder — on an iPad, every browser's — hands back the whole
+  // ES descriptor where Chrome's hands back the AudioSpecificConfig inside it.
+  // Make Chrome's answer like Safari's, and then with that wrapped once more
+  // in an esds box — a wrapping no browser is known to use — and the sound
+  // must come through both times.
+  for (const how of ['as Safari does', 'in a wrapping never seen']) {
+    console.log('\nsound when the encoder hands back its config ' + how);
+    await page.evaluate(boxed => {
+      const Real = window.__RealAudioEncoder = window.__RealAudioEncoder || window.AudioEncoder;
+      window.AudioEncoder = class extends Real {
+        constructor(init) {
+          super({ error: init.error, output: (chunk, meta) => {
+            const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+            if (d) {
+              const asc = [...new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d)];
+              const dcd = [0x04, 0x80, 0x80, 0x80, 13 + 5 + asc.length,
+                           0x40, 0x14, 0, 0x18, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                           0x05, 0x80, 0x80, 0x80, asc.length, ...asc];
+              let w = [0x03, 0x80, 0x80, 0x80, 3 + dcd.length + 6, 0, 0, 0, ...dcd,
+                       0x06, 0x80, 0x80, 0x80, 1, 2];
+              if (boxed) w = [0, 0, 0, 12 + w.length, 0x65, 0x73, 0x64, 0x73, 0, 0, 0, 0, ...w];
+              meta = { ...meta, decoderConfig: { ...meta.decoderConfig, description: new Uint8Array(w) } };
+            }
+            init.output(chunk, meta);
+          } });
+        }
+      };
+    }, how !== 'as Safari does');
+    await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+    let again = false;
+    for (let i = 0; i < 60 && !again; i++) {
+      await sleep(1000);
+      again = await page.evaluate(() => !!document.querySelector('#vidResult video'));
+    }
+    snd = again ? await heard() : { error: 'no video' };
+    ck('its sound still plays back as the song (' + say(snd) + ')', sounds(snd));
+  }
+  await page.evaluate(() => { window.AudioEncoder = window.__RealAudioEncoder; });
+
   console.log('\nwrapping');
   // A line wider than the frame wraps between words already; a single WORD
   // wider than the frame had nothing to break on and ran off both edges.
