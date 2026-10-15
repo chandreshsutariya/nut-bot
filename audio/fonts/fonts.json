@@ -1,0 +1,24 @@
+{
+ "Mukta Vaani": {
+  "400": "MuktaVaani-Regular.woff2",
+  "600": "MuktaVaani-SemiBold.woff2",
+  "700": "MuktaVaani-Bold.woff2"
+ },
+ "Noto Sans Gujarati": {
+  "100 900": "NotoSansGujarati.woff2"
+ },
+ "Arimo": {
+  "400 700": "Arimo.woff2"
+ },
+ "Gelasio": {
+  "400 700": "Gelasio.woff2"
+ },
+ "Fira Sans": {
+  "400": "FiraSans-Regular.woff2",
+  "600": "FiraSans-SemiBold.woff2",
+  "700": "FiraSans-Bold.woff2"
+ },
+ "Noto Sans Mono": {
+  "100 900": "NotoSansMono.woff2"
+ }
+}

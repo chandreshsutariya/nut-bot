@@ -20,3 +20,4 @@ audio/desktop/.build/
 # these are source, not data
 !audio/desktop/package.json
 !audio/tests/package.json
+!audio/fonts/fonts.json
