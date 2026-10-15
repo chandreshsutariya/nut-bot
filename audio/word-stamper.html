@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (cd324d8) by tools/make-share.js — do not edit
+  Generated from stamper.html (a4bbfad) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -13,73 +13,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Word Stamper — MP3 word/line timing & SRT export</title>
 <style>
+  /* ---------- tokens ----------
+     The look follows what people already know from a Mac: a quiet grey
+     sidebar beside a white page, settings grouped on cards, one blue for
+     everything that can be pressed, and colour otherwise kept for meaning.
+     Green is the exception to the blue — it means "stamped" or "being sung"
+     everywhere in the app, so it is never spent on anything else. */
+
+  /* Dark. Surfaces get lighter as they come forward — page, sidebar, card,
+     popover — which is how the Mac's dark appearance tells them apart,
+     rather than by drawing borders round everything. */
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #10141c;
-    --panel: #181e2a;
-    --panel2: #1f2736;
-    --border: #2c3752;
-    --text: #e8ecf4;
-    --dim: #8b95ab;
-    --accent: #4ade80;
-    --blue: #60a5fa;
-    --danger: #f87171;
+    --bg: #161618;
+    --sidebar: #1e1e21;
+    --panel: #252528;            /* cards and dialogs */
+    --panel2: #1b1b1e;           /* a well sunk into a card */
+    --raised: #5b5b60;           /* the chosen segment of a segmented control */
+    --material: rgba(42, 42, 46, .86);   /* menus, over a blur */
+    --fill: rgba(120, 120, 128, .24);    /* a control's own ground */
+    --fill-hover: rgba(120, 120, 128, .32);
+    --fill-press: rgba(120, 120, 128, .42);
+    --field: #1b1b1e;
+    --switch-off: #3a3a3e;
+    --border: rgba(255, 255, 255, .09);
+    /* the edge of anything you type into: 3:1 against the sidebar */
+    --border-strong: #6e6e73;
+    --text: #f5f5f7;
+    --text-2: #d1d1d6;           /* headings and labels: below --text, above --dim */
+    --dim: #98989d;
+    --accent: #30d158;
     /* text that sits ON the accent colour */
-    --on-accent: #06220f;
-    --primary-bg: #14532d; --primary-fg: #d9ffe6; --primary-hover: #166534;
-    --btn-hover-bg: #273349; --btn-hover-border: #3d4d73;
-    --danger-border: #6b2f34; --danger-fg: #ffb4b4;
-    --danger-bg: #57272b; --danger-bg-fg: #ffe2e2;
-    --scrim: rgba(8, 10, 16, .92);
-    --shadow: rgba(0, 0, 0, .55);
-    --shadow-strong: rgba(0, 0, 0, .6);
-    --bar-bg: rgba(7, 11, 20, .82);
-    --border-strong: #606d97;
-    --focus: #60a5fa;
+    --on-accent: #032b10;
+    --blue: #0a84ff;
+    --tint: #3d9bff;             /* blue as text, on these grounds */
+    --tint-bg: rgba(10, 132, 255, .2);
+    --primary-bg: #0071e3; --primary-fg: #ffffff;
+    --primary-hover: #0a7bec; --primary-press: #0062c4;
+    --danger: #ff453a; --danger-fg: #ff6961;
+    --danger-bg: rgba(255, 69, 58, .16);
+    --scrim: rgba(0, 0, 0, .5);
+    --shadow-strong: rgba(0, 0, 0, .62);
+    --bar-bg: rgba(22, 22, 24, .78);
+    --hud: rgba(70, 70, 75, .9);
+    --focus: #0a84ff; --focus-ring: rgba(10, 132, 255, .6);
     --grip: #ffffff;
-    --num-bg: #2a3040; --num-fg: #aab4c8; --num-stamped-bg: #1e3a5f;
+    --badge-fg: #111113;
+    --num-bg: #3a3a3e; --num-fg: #d1d1d6; --num-stamped-bg: #173a63;
     /* the word canvas: three states you must read peripherally, while your
        eyes are on the music rather than the screen */
-    --text-2: #b9c2d6;         /* headings and labels: below --text, above --dim */
-    --word-idle: #6d7897;      /* not yet stamped — present but receding */
-    --line-hover: rgba(255,255,255,.025);
-    --line-current: rgba(96,165,250,.07);
+    --word-idle: #77777c;        /* not yet stamped — present but receding */
+    --line-hover: rgba(255, 255, 255, .03);
+    --line-current: rgba(10, 132, 255, .1);
+    --line-current-edge: rgba(10, 132, 255, .36);
     /* Group colours. Deliberately NOT green — green means "stamped" all over
        this app, and a group that looks stamped would be a lie. Kept faint:
        the lyrics are read off this surface. */
-    --g0: rgba(129,140,248,.14); --g0e: #818cf8;
-    --g1: rgba(167,139,250,.14); --g1e: #a78bfa;
-    --g2: rgba(34,211,238,.13);  --g2e: #22d3ee;
-    --g3: rgba(251,146,60,.13);  --g3e: #fb923c;
-    --g4: rgba(244,114,182,.13); --g4e: #f472b6;
-    --g5: rgba(56,189,248,.13);  --g5e: #38bdf8;
-    --line-current-edge: rgba(96,165,250,.20);
-    --cursor-line: rgba(96, 165, 250, .08);
-    --dash: #3d4d73;
-    --check-a: #15181f; --check-b: #1b1f28;
-    --tl-ruler-bg: #0f1219; --tl-tick: #39415a; --tl-tick-faint: #242a38;
-    --tl-label: #8b93a7; --tl-wave-bg: #121722; --tl-wave: #3f7dd6;
-    --tl-wave-text: rgba(255, 255, 255, .75);
-    --tl-playhead: #ffb020;
-    --tl-playhead-glow: rgba(255,176,32,.45);
-    --tl-wave-fill: rgba(96,165,250,.30);
+    --g0: rgba(125, 122, 255, .15); --g0e: #7d7aff;
+    --g1: rgba(191, 90, 242, .15);  --g1e: #bf5af2;
+    --g2: rgba(64, 200, 224, .13);  --g2e: #40c8e0;
+    --g3: rgba(255, 159, 10, .13);  --g3e: #ff9f0a;
+    --g4: rgba(255, 55, 95, .14);   --g4e: #ff375f;
+    --g5: rgba(100, 210, 255, .13); --g5e: #64d2ff;
+    --stage: #0d0d0e;
+    --chevrons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398989d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    --tl-ruler-bg: #1e1e21; --tl-tick: #4a4a4f; --tl-tick-faint: #2e2e32;
+    --tl-label: #98989d; --tl-wave-bg: #161618; --tl-wave: #0a84ff;
+    --tl-wave-text: rgba(255, 255, 255, .72);
+    --tl-playhead: #ff453a;
+    --tl-playhead-glow: rgba(255, 69, 58, .45);
+    --tl-wave-fill: rgba(10, 132, 255, .28);
   }
   :root {
-    --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-               "Helvetica Neue", Arial, sans-serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text",
+               "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Display",
+               "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
     /* Gujarati named FIRST for the lyrics: leaving it at the end of a Latin
        stack means whichever face the system happens to substitute, which
        varies by machine. These are the faces that set the script well. */
     --font-gu: "Noto Sans Gujarati", "Mukta Vaani", "Gujarati Sangam MN",
                "Shruti", "Nirmala UI", var(--font-ui);
 
-    /* type: a fifth-based scale, so sizes relate instead of drifting */
+    /* type: the Mac's own sizes — 13px for controls and body copy */
     --t-micro: 10.5px;  /* badges, ruler figures */
-    --t-label: 11px;    /* section labels, all-caps */
-    --t-small: 12.5px;  /* hints, secondary controls */
-    --t-body:  13.5px;  /* buttons, inputs, body copy */
+    --t-label: 11px;    /* menu section labels */
+    --t-small: 12px;    /* hints, secondary controls */
+    --t-body:  13px;    /* buttons, inputs, body copy */
     --t-lead:  15px;    /* dialog titles, emphasis */
-    --t-head:  19px;    /* the app title */
+    --t-head:  17px;    /* the app title */
     --word-size: 24px;  /* the lyrics themselves */
 
     /* Gujarati carries vowel marks above and below the baseline, so it needs
@@ -91,68 +114,86 @@
     /* spacing: 4px base. Every gap and padding should land on this */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
 
-    /* radii */
-    --r-sm: 7px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+    /* radii: controls, cards, dialogs — each step rounder as it gets bigger */
+    --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
 
-    /* elevation: page → panel → docked → dialog. Two-layer shadows, because a
+    /* elevation: page → card → menu → dialog. Two-layer shadows, because a
        single blur reads as fog rather than lift */
-    --e1: 0 1px 2px rgba(9,14,26,.06), 0 1px 1px rgba(9,14,26,.04);
-    --e2: 0 2px 4px rgba(9,14,26,.06), 0 6px 16px rgba(9,14,26,.10);
-    --e3: 0 8px 20px rgba(9,14,26,.12), 0 24px 48px rgba(9,14,26,.16);
+    --e1: 0 1px 2px rgba(0, 0, 0, .06), 0 0 0 1px rgba(0, 0, 0, .04);
+    --e2: 0 10px 32px rgba(0, 0, 0, .16), 0 2px 8px rgba(0, 0, 0, .08);
+    --e3: 0 28px 70px rgba(0, 0, 0, .22), 0 8px 22px rgba(0, 0, 0, .1);
+
+    /* the app is used in time with music: easing that starts fast and settles
+       reads as responsive, where a symmetric ease reads as sluggish */
+    --ease: cubic-bezier(.22, .61, .36, 1); --fast: .13s; --base: .2s;
+
+    /* drawn shapes the controls need, as masks so they take any colour */
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --disclose: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+    /* the one brand mark: the app icon, and the welcome screen's */
+    --brand: linear-gradient(160deg, #4aa6ff 0%, #2e6cff 48%, #5d4fe2 100%);
   }
   :root[data-theme="dark"] {
     /* dark surfaces need deeper, tighter shadows or they vanish */
-    --e1: 0 1px 2px rgba(0,0,0,.40);
-    --e2: 0 2px 6px rgba(0,0,0,.44), 0 10px 24px rgba(0,0,0,.34);
-    --e3: 0 10px 28px rgba(0,0,0,.52), 0 30px 60px rgba(0,0,0,.44);
+    --e1: 0 1px 2px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
+    --e2: 0 10px 32px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .35);
+    --e3: 0 28px 70px rgba(0, 0, 0, .6), 0 8px 22px rgba(0, 0, 0, .4);
   }
 
-  /* Light theme. The ground is a soft off-white rather than pure white, and the
-     accent darkens so it still reads as green against it. */
+  /* Light theme, and the default before the script has run. */
   :root, :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #f3f5fa;
+    --bg: #ffffff;
+    --sidebar: #f5f5f7;
     --panel: #ffffff;
-    --panel2: #eef1f7;
-    --border: #ccd5e4;
-    --text: #131923;
-    --dim: #55607a;
-    --accent: #127538;
-    --blue: #1d4ed8;
-    --danger: #c0392f;
+    --panel2: #f5f5f7;
+    --raised: #ffffff;
+    --material: rgba(250, 250, 252, .86);
+    --fill: rgba(120, 120, 128, .12);
+    --fill-hover: rgba(120, 120, 128, .2);
+    --fill-press: rgba(120, 120, 128, .28);
+    --field: #ffffff;
+    --switch-off: #e3e3e8;
+    --border: rgba(0, 0, 0, .1);
+    --border-strong: #8a8a8f;
+    --text: #1d1d1f;
+    --text-2: #424245;
+    --dim: #6e6e73;
+    --accent: #248a3d;
     --on-accent: #ffffff;
-    --primary-bg: #127538; --primary-fg: #ffffff; --primary-hover: #0d5e2b;
-    --btn-hover-bg: #e3e9f3; --btn-hover-border: #a8b6cd;
-    --danger-border: #e0a5a0; --danger-fg: #a02b22;
-    --danger-bg: #fbe3e0; --danger-bg-fg: #7b1f18;
-    --scrim: rgba(26, 34, 50, .55);
-    --shadow: rgba(24, 34, 56, .16);
-    --shadow-strong: rgba(24, 34, 56, .22);
-    --bar-bg: rgba(243, 245, 250, .92);
-    --border-strong: #7a88a3;
-    --focus: #1d4ed8;
+    --blue: #0071e3;
+    --tint: #0066cc;
+    --tint-bg: rgba(0, 113, 227, .1);
+    --primary-bg: #0071e3; --primary-fg: #ffffff;
+    --primary-hover: #0077ed; --primary-press: #0062c4;
+    --danger: #d70015; --danger-fg: #d70015;
+    --danger-bg: rgba(215, 0, 21, .08);
+    --scrim: rgba(0, 0, 0, .24);
+    --shadow-strong: rgba(0, 0, 0, .22);
+    --bar-bg: rgba(255, 255, 255, .8);
+    --hud: rgba(36, 36, 38, .88);
+    --focus: #0071e3; --focus-ring: rgba(0, 113, 227, .45);
     --grip: #ffffff;
-    --num-bg: #dde3ee; --num-fg: #4d5870; --num-stamped-bg: #d6e4fb;
-    --text-2: #39445c;
-    --word-idle: #7d879e;
-    --line-hover: rgba(19,25,35,.028);
-    --line-current: rgba(29,78,216,.055);
-    --g0: #eef2ff; --g0e: #6366f1;
-    --g1: #f5f3ff; --g1e: #8b5cf6;
-    --g2: #ecfeff; --g2e: #0891b2;
-    --g3: #fff7ed; --g3e: #ea580c;
-    --g4: #fdf2f8; --g4e: #db2777;
-    --g5: #f0f9ff; --g5e: #0284c7;
-    --line-current-edge: rgba(29,78,216,.18);
-    --cursor-line: rgba(29, 78, 216, .07);
-    --dash: #9aabc6;
-    --check-a: #e7ebf3; --check-b: #f2f5fa;
-    --tl-ruler-bg: #e9eef7; --tl-tick: #a9b5cc; --tl-tick-faint: #d5dcea;
-    --tl-label: #55607a; --tl-wave-bg: #f1f4fa; --tl-wave: #2c68c4;
-    --tl-wave-text: rgba(19, 25, 35, .72);
-    --tl-playhead: #c2410c;
-    --tl-playhead-glow: rgba(194,65,12,.32);
-    --tl-wave-fill: rgba(44,104,196,.22);
+    --badge-fg: #ffffff;
+    --num-bg: #e8e8ed; --num-fg: #424245; --num-stamped-bg: #e3eefc;
+    --word-idle: #8e8e93;
+    --line-hover: rgba(0, 0, 0, .025);
+    --line-current: rgba(0, 113, 227, .06);
+    --line-current-edge: rgba(0, 113, 227, .24);
+    --g0: #f2f2fc; --g0e: #5856d6;
+    --g1: #f9f1fc; --g1e: #8944ab;
+    --g2: #eaf7f9; --g2e: #008299;
+    --g3: #fff4e6; --g3e: #c93400;
+    --g4: #ffeef1; --g4e: #d30f45;
+    --g5: #ebf7fd; --g5e: #0071a4;
+    --stage: #e8e8ed;
+    --chevrons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    --tl-ruler-bg: #f5f5f7; --tl-tick: #c7c7cc; --tl-tick-faint: #e5e5ea;
+    --tl-label: #6e6e73; --tl-wave-bg: #fbfbfd; --tl-wave: #0071e3;
+    --tl-wave-text: rgba(0, 0, 0, .55);
+    --tl-playhead: #ff3b30;
+    --tl-playhead-glow: rgba(255, 59, 48, .3);
+    --tl-wave-fill: rgba(0, 113, 227, .16);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -161,6 +202,7 @@
     font-size: var(--t-body);
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     background: var(--bg);
     color: var(--text);
@@ -168,139 +210,330 @@
     overflow: hidden;
   }
 
+  /* Line icons, drawn from the sprite at the top of <body>. They take the
+     colour of the text they sit in and scale with its size. */
+  .i {
+    width: 1.2em; height: 1.2em; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+    vertical-align: -.24em;
+  }
+  .i.f { fill: currentColor; }   /* play and pause are solid, as on any transport */
+
   /* ---------- Sidebar ---------- */
   #sidebar {
     width: 330px;
     min-width: 330px;
-    transition: margin-left .18s ease;
+    transition: margin-left .26s var(--ease);
     height: 100vh;
     overflow-y: auto;
-    background: var(--panel);
+    background: var(--sidebar);
     border-right: 1px solid var(--border);
-    padding: var(--s4) var(--s4) var(--s6);
+    padding: 14px 14px var(--s6);
     display: flex;
     flex-direction: column;
-    gap: var(--s4);
+    gap: var(--s3);
   }
-  h1 { font-size: var(--t-head); font-weight: 650; letter-spacing: -.2px; }
-  #topRow { display: flex; justify-content: space-between; align-items: center; position: relative; }
-  #menuBtn { padding: 3px 12px; font-size: 18px; line-height: 1.2; border-radius: 9px; }
+  h1 {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-display);
+    font-size: var(--t-head); font-weight: 650; letter-spacing: -.015em;
+  }
+  /* the app's mark, drawn rather than borrowed from an emoji font */
+  .app-icon {
+    width: 28px; height: 28px; flex: none; border-radius: 7px;
+    display: grid; place-items: center; color: #fff;
+    background: var(--brand);
+    box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .14), inset 0 1px 0 rgba(255, 255, 255, .28),
+                0 1px 2px rgba(0, 0, 0, .18);
+  }
+  .app-icon .i { width: 17px; height: 17px; stroke-width: 2.5; }
+  #topRow {
+    display: flex; justify-content: space-between; align-items: center;
+    position: relative; padding: 2px 2px 2px 4px;
+  }
+  #menuBtn { background: var(--fill); }
+  #menuBtn:hover, #topRow:has(#menuPanel.open) #menuBtn { background: var(--fill-hover); }
+  /* a popover, the way a Mac menu is: translucent over a blur, rows that
+     light up in blue under the pointer */
   #menuPanel {
     display: none;
     position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;
-    width: 296px; max-height: 74vh; overflow-y: auto;
-    background: var(--panel2); border: 1px solid var(--border);
-    border-radius: var(--r-lg); padding: var(--s4);
+    width: 296px; max-height: min(74vh, calc(100vh - var(--tl-h, 0px) - 70px)); overflow-y: auto;
+    background: var(--material);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg); padding: 6px;
     box-shadow: var(--e2);
+    transform-origin: top right;
   }
-  #menuPanel.open { display: block; }
+  #menuPanel.open { display: block; animation: popIn .16s var(--ease); }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(-4px) scale(.97) }
+    to   { opacity: 1; transform: none }
+  }
+  #menuPanel .btn-col, #menuPanel .btn-row { gap: 1px; }
+  #menuPanel .btn-row { flex-direction: column; }
   /* buttons never wrap by default — in a 296px panel these have to */
-  #menuPanel button, #menuPanel .filelabel { white-space: normal; }
+  #menuPanel button, #menuPanel .filelabel {
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+    width: 100%; text-align: left; white-space: normal;
+    background: transparent; color: var(--text); box-shadow: none;
+    font-weight: 400; border-radius: 7px; padding: 5px 10px;
+  }
+  #menuPanel button .i, #menuPanel .filelabel .i { color: var(--tint); margin: 0; }
+  #menuPanel button:hover, #menuPanel .filelabel:hover {
+    background: var(--primary-bg); color: var(--primary-fg);
+  }
+  #menuPanel button:hover .i, #menuPanel .filelabel:hover .i { color: inherit; }
+  #menuPanel button.danger, #menuPanel button.danger .i { color: var(--danger-fg); }
+  #menuPanel button.danger:hover { background: var(--danger); color: #fff; }
+  #menuPanel button.danger:hover .i { color: #fff; }
+  #menuPanel h2 {
+    font-size: var(--t-label); font-weight: 600; color: var(--dim);
+    letter-spacing: 0; margin: 8px 10px 3px;
+  }
+  .menu-sep { height: 1px; background: var(--border); margin: 5px 10px; }
+  #menuPanel .hint { margin: 8px 10px 6px; font-size: 11.5px; line-height: 1.45; }
+  #menuPanel select { margin-bottom: 4px; }
   #helpBody {
-    max-height: 68vh; overflow-y: auto;
-    font-size: 13.5px; line-height: 1.65; color: var(--text);
+    max-height: 68vh; overflow-y: auto; padding-right: 8px;
+    font-size: 13.5px; line-height: 1.62; color: var(--text-2);
   }
-  #helpBody p { margin-bottom: 7px; }
+  #helpBody p { margin-bottom: 9px; }
+  #helpBody b { color: var(--text); font-weight: 600; }
+  #helpBody h3 {
+    font-family: var(--font-display); font-size: var(--t-lead); font-weight: 650;
+    letter-spacing: -.01em; color: var(--text); margin: 20px 0 6px;
+  }
+  #helpBody h3:first-child { margin-top: 0; }
   h2 {
-    font-size: var(--t-small); font-weight: 650; text-transform: uppercase;
-    letter-spacing: .085em; color: var(--text-2); margin-bottom: var(--s2);
+    font-family: var(--font-display);
+    font-size: var(--t-body); font-weight: 650; letter-spacing: -.005em;
+    color: var(--text); margin-bottom: 10px;
   }
-  section { border-top: 1px solid var(--border); padding-top: var(--s4); }
+  /* the settings sit on cards, grouped the way System Settings groups them */
+  #sidebar section {
+    background: var(--panel); border-radius: var(--r-lg);
+    padding: 14px; box-shadow: var(--e1);
+  }
 
-  button {
-    font: inherit; font-size: var(--t-body); font-weight: 500;
+  /* ---------- controls ----------
+     Filled, borderless, rounded: the ground says "press me", so no outline
+     is needed to find one. Blue is kept for the action that matters. */
+  button, .filelabel {
+    font: inherit; font-size: var(--t-body); font-weight: 500; line-height: 18px;
     color: var(--text);
-    background: var(--panel2);
-    border: 1px solid var(--border-strong);
+    background: var(--fill);
+    border: none;
     border-radius: var(--r-sm);
-    padding: 8px 12px;
+    padding: 6px 12px;
     cursor: pointer;
-    transition: background .14s ease, border-color .14s ease, box-shadow .14s ease;
+    transition: background-color .15s var(--ease), color .15s var(--ease),
+                box-shadow .15s var(--ease), opacity .15s var(--ease);
     white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
   }
-  button:hover { background: var(--btn-hover-bg); border-color: var(--btn-hover-border); }
-  button:focus-visible, input:focus-visible, select:focus-visible,
-  textarea:focus-visible, .filelabel:focus-within, [tabindex]:focus-visible {
-    outline: 2px solid var(--focus); outline-offset: 2px;
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  button:hover, .filelabel:hover { background: var(--fill-hover); }
+  button:active, .filelabel:active { background: var(--fill-press); }
+  :focus-visible, .filelabel:focus-within {
+    outline: 3px solid var(--focus-ring); outline-offset: 1px;
   }
-  button:active { transform: translateY(1px); }
   /* a toggle that is currently on — engaged, not a call to action */
-  button.on {
-    background: var(--line-current); border-color: var(--accent); color: var(--text);
+  button.on { background: var(--tint-bg); color: var(--tint); }
+  button.primary, .filelabel.primary {
+    background: var(--primary-bg); color: var(--primary-fg); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .12);
   }
-  button.primary {
-    background: var(--primary-bg); border-color: var(--primary-bg);
-    color: var(--primary-fg); font-weight: 600;
-    box-shadow: var(--e1);
-  }
-  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  button.primary:hover, .filelabel.primary:hover { background: var(--primary-hover); }
+  button.primary:active, .filelabel.primary:active { background: var(--primary-press); }
   /* tertiary: present, but never competing with the action above it */
-  button.quiet {
-    background: transparent; border-color: transparent; color: var(--dim);
-    font-weight: 500;
-  }
-  button.quiet:hover { background: var(--panel2); border-color: var(--border); color: var(--text); }
-  button.danger { border-color: var(--danger-border); color: var(--danger-fg); }
-  button.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
+  button.quiet { background: transparent; color: var(--tint); }
+  button.quiet:hover { background: var(--fill); }
+  button.danger { color: var(--danger-fg); }
+  button.danger:hover { background: var(--danger-bg); }
   button:disabled { opacity: .4; cursor: not-allowed; }
+  /* an icon on its own: round, and only filled once the pointer is on it */
+  .icon-btn {
+    width: 30px; height: 30px; padding: 0; flex: none;
+    border-radius: var(--r-pill); background: transparent; color: var(--text-2);
+  }
+  .icon-btn:hover { background: var(--fill); color: var(--text); }
+  .icon-btn .i { width: 18px; height: 18px; }
+  /* a dialog's close button */
+  .x-btn {
+    width: 26px; height: 26px; padding: 0; flex: none;
+    border-radius: var(--r-pill); background: var(--fill); color: var(--dim);
+  }
+  .x-btn:hover { background: var(--fill-hover); color: var(--text); }
+  .x-btn .i { width: 13px; height: 13px; stroke-width: 2.8; }
+  /* a key named inside a button */
+  .key {
+    font-size: var(--t-micro); font-weight: 600; line-height: 15px;
+    padding: 1px 6px; border-radius: 5px;
+    background: var(--fill); color: var(--dim);
+  }
+  .primary .key { background: rgba(0, 0, 0, .2); color: inherit; }
 
   .btn-row { display: flex; gap: 8px; }
   /* flex-basis 0, not auto: a long label used to push its button wider than
      its share and run off the panel's right edge */
   .btn-row button { flex: 1 1 0; min-width: 0; }
+  .btn-row .icon-btn { flex: none; }
   .btn-col { display: flex; flex-direction: column; gap: 8px; }
 
   input[type="file"] { display: none; }
+  /* a label standing in for a file picker: it looks like any other button */
   .filelabel {
-    display: block; text-align: center;
-    background: var(--panel2); border: 1px dashed var(--border);
-    border-radius: var(--r-sm); padding: 10px; cursor: pointer;
-    color: var(--dim); font-size: var(--t-body);
+    display: block; text-align: center; text-decoration: none;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .filelabel:hover { border-color: var(--blue); color: var(--text); }
-  .filelabel.loaded { color: var(--accent); border-style: solid; }
+  .filelabel .i { margin-right: 6px; }
+  .filelabel.loaded .i { color: var(--accent); }
 
   #lyrics, #lyricsEn, #lyricsBig, #lyricsEnBig { font-family: var(--font-gu); }
   textarea {
     width: 100%; min-height: 110px; resize: vertical;
-    font: inherit; font-size: 14px;
-    background: var(--panel2); color: var(--text);
-    border: 1px solid var(--border-strong); border-radius: 10px;
-    padding: 8px;
-  }
-  input[type="number"], input[type="text"], select {
-    width: 100%; font: inherit;
-    background: var(--panel2); color: var(--text);
-    border: 1px solid var(--border-strong); border-radius: 10px;
+    font: inherit; font-size: 14px; line-height: 1.55;
+    background: var(--field); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: var(--r-md);
     padding: 8px 10px;
+    transition: border-color .15s var(--ease);
   }
-  input[type="range"] { width: 100%; accent-color: var(--blue); }
-  .hint { font-size: var(--t-small); color: var(--dim); line-height: var(--lh-body); margin-top: var(--s1); }
-  .hint.warn { color: var(--danger-fg); }
+  input[type="number"], input[type="text"] {
+    width: 100%; font: inherit; font-size: var(--t-body); line-height: 18px;
+    background: var(--field); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+    padding: 6px 10px;
+    transition: border-color .15s var(--ease);
+  }
+  /* a field shows it has the caret whether it was reached by mouse or key */
+  textarea:focus, input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--blue);
+    outline: 3px solid var(--focus-ring); outline-offset: 0;
+  }
+  ::placeholder { color: var(--dim); opacity: .8; }
+  /* a pop-up button: filled like a button, with the up-and-down chevrons that
+     say it opens a list */
+  select {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; font: inherit; font-size: var(--t-body); line-height: 18px;
+    color: var(--text);
+    background: var(--fill) var(--chevrons) no-repeat right 9px center / 14px 14px;
+    border: none; border-radius: var(--r-sm);
+    padding: 6px 30px 6px 10px;
+    cursor: pointer; text-overflow: ellipsis;
+    transition: background-color .15s var(--ease);
+  }
+  select:hover { background-color: var(--fill-hover); }
+  input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; border-radius: var(--r-pill); }
+  /* a tick box: rounded, blue when ticked, a white check drawn inside */
+  input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; flex: none; margin: 0;
+    display: inline-grid; place-content: center; vertical-align: -3px;
+    background: var(--field);
+    border: 1px solid var(--border-strong); border-radius: 4.5px;
+    cursor: pointer;
+    transition: background-color .12s var(--ease), border-color .12s var(--ease);
+  }
+  input[type="checkbox"]::before {
+    content: ""; width: 10px; height: 10px; background: #fff;
+    -webkit-mask: var(--check) center / contain no-repeat; mask: var(--check) center / contain no-repeat;
+    transform: scale(0); transition: transform .14s var(--ease);
+  }
+  input[type="checkbox"]:checked { background: var(--primary-bg); border-color: var(--primary-bg); }
+  input[type="checkbox"]:checked::before { transform: scale(1); }
+  /* a setting that is simply on or off is a switch */
+  input[type="checkbox"][role="switch"] {
+    width: 36px; height: 21px; position: relative;
+    display: inline-block; border: none; border-radius: var(--r-pill);
+    background: var(--switch-off);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .05);
+    transition: background-color .22s var(--ease);
+  }
+  input[type="checkbox"][role="switch"]::before {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: #fff; -webkit-mask: none; mask: none; transform: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(0, 0, 0, .04);
+    transition: transform .22s var(--ease);
+  }
+  input[type="checkbox"][role="switch"]:checked { background: var(--primary-bg); }
+  input[type="checkbox"][role="switch"]:checked::before { transform: translateX(15px); }
+  /* a labelled switch: what it does on the left, the switch on the right */
+  .toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 12px; cursor: pointer;
+    font-size: var(--t-body); color: var(--text); line-height: 1.4;
+  }
+  .toggle > span { min-width: 0; }
+  .toggle small { display: block; font-size: var(--t-small); color: var(--dim); margin-top: 2px; }
+  .toggle small b { color: var(--text-2); font-weight: 600; }
+  h2 + .toggle { margin-top: 0; }
+  .btn-col .toggle { margin-top: 4px; }
+  input[type="color"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 30px; padding: 3px; cursor: pointer;
+    border: none; border-radius: var(--r-sm); background: var(--fill);
+  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type="color"]::-webkit-color-swatch {
+    border: none; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14);
+  }
+  input[type="color"]::-moz-color-swatch { border: none; border-radius: 5px; }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  /* a disclosure: the chevron turns to point at what it opened */
+  summary.disclose { display: flex; align-items: center; gap: 7px; }
+  summary.disclose::before {
+    content: ""; width: 11px; height: 11px; flex: none; background: var(--dim);
+    -webkit-mask: var(--disclose) center / contain no-repeat; mask: var(--disclose) center / contain no-repeat;
+    transition: transform .2s var(--ease);
+  }
+  details[open] > summary.disclose::before { transform: rotate(90deg); }
+  #enDetails { margin-top: 14px; }
+  #enDetails > summary { font-weight: 500; color: var(--text); }
+  #enDetails > summary .i { color: var(--tint); }
+  .opt { color: var(--dim); font-weight: 400; }
+  .hint { font-size: var(--t-small); color: var(--dim); line-height: var(--lh-body); margin-top: 6px; }
+  .hint b { color: var(--text-2); font-weight: 600; }
+  .hint.warn, .hint.warn b { color: var(--danger-fg); }
+  .hint .i { width: 1.15em; height: 1.15em; }
 
   audio { width: 100%; height: 36px; }
 
+  /* the time, set the way a Mac sets a timecode: tabular figures that hold
+     still while they count */
   #clock {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 15px; font-weight: 700; color: var(--accent);
+    font-family: var(--font-display); font-variant-numeric: tabular-nums;
+    font-size: 15px; font-weight: 600; letter-spacing: .01em; line-height: 20px;
+    color: var(--text); background: var(--panel2);
+    padding: 5px 12px; border-radius: var(--r-pill);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   /* The app's one main action, so it lives in the bar rather than the panel:
      it has to be there while you are watching the words, and it used to
      disappear entirely when the settings panel was collapsed. */
   #stampBtn {
-    font-weight: 650; letter-spacing: .01em;
-    padding: 8px 16px;
-    background: var(--primary-bg); border: 1px solid var(--accent); color: var(--primary-fg);
-    box-shadow: var(--e1);
+    font-weight: 650; letter-spacing: .03em;
+    padding: 6px 16px;
+    background: var(--primary-bg); color: var(--primary-fg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .14);
   }
-  #stampBtn:hover { background: var(--primary-hover); border-color: var(--accent); }
-  /* the shortcut hint reads as secondary, but it is still 13.5px body text —
-     .74 measured 3.93:1 in light mode, under the 4.5:1 it needs */
-  #stampBtn .k { opacity: .86; font-weight: 500; margin-left: 3px; }
+  #stampBtn:hover { background: var(--primary-hover); }
+  #stampBtn:active { background: var(--primary-press); }
+  /* the shortcut is a key cap: secondary by its size and its ground, not by
+     fading the text — fading measured under the 4.5:1 body copy needs */
+  #stampBtn .k {
+    font-size: var(--t-micro); font-weight: 600; letter-spacing: .02em; line-height: 15px;
+    padding: 1px 7px; margin: 0 -8px 0 2px; border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, .2);
+  }
   /* the button keeps a name at every width — it just shortens, because an
-     icon alone here would be a second ⏱ two buttons along from STAMP */
+     icon alone here would be a second clock two buttons along from STAMP */
   #timesBtn .short { display: none; }
   @media (max-width: 1320px) {
     #timesBtn .full { display: none; }
@@ -312,19 +545,16 @@
      audio duration was already on the transport. */
   #hdrStats {
     display: flex; align-items: center; gap: var(--s2);
-    margin-left: auto; padding: 5px 10px;
-    background: var(--panel2); border: 1px solid var(--border);
-    border-radius: var(--r-sm); white-space: nowrap;
+    margin-left: auto; padding: 5px 12px;
+    background: var(--panel2); box-shadow: inset 0 0 0 1px var(--border);
+    border-radius: var(--r-pill); white-space: nowrap;
   }
   #hdrStats .n { font-size: var(--t-small); font-variant-numeric: tabular-nums; color: var(--text-2); }
   #hdrStats b { font-weight: 650; color: var(--text); }
-  #hdrStats .lab {
-    font-size: var(--t-micro); color: var(--dim);
-    text-transform: uppercase; letter-spacing: .06em;
-  }
+  #hdrStats .lab { font-size: var(--t-small); color: var(--dim); }
   #hdrStats .bar {
-    width: 52px; height: 4px; border-radius: var(--r-pill);
-    background: var(--border-strong); overflow: hidden;
+    width: 52px; height: 5px; border-radius: var(--r-pill);
+    background: var(--fill-hover); overflow: hidden;
   }
   #hdrStats .bar i {
     display: block; height: 100%; width: 0;
@@ -336,18 +566,24 @@
     position: fixed; inset: 0; z-index: 90; display: none;
     align-items: center; justify-content: center;
     background: var(--bar-bg); pointer-events: none;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
   #dropOverlay.show { display: flex; }
   #dropOverlay .box {
-    border: 3px dashed var(--blue); border-radius: 20px;
-    background: var(--panel); padding: 44px 64px;
-    font-size: 22px; font-weight: 700; text-align: center; line-height: 2;
+    border: 2px dashed var(--blue); border-radius: 24px;
+    background: var(--panel); padding: 40px 72px;
+    font-family: var(--font-display); font-size: 22px; font-weight: 700;
+    letter-spacing: -.01em; text-align: center; line-height: 1.4;
+    box-shadow: var(--e3);
   }
-  #dropOverlay .box span { font-size: 13.5px; font-weight: 400; color: var(--dim); }
-
-  /* the app is used in time with music: easing that starts fast and settles
-     reads as responsive, where a symmetric ease reads as sluggish */
-  :root { --ease: cubic-bezier(.22,.61,.36,1); --fast: .13s; --base: .2s; }
+  #dropOverlay .box .i {
+    display: block; width: 46px; height: 46px; margin: 0 auto 12px;
+    color: var(--blue); stroke-width: 1.7;
+  }
+  #dropOverlay .box span {
+    display: block; margin-top: 6px;
+    font: 400 13px/1.5 var(--font-ui); color: var(--dim); letter-spacing: 0;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -356,53 +592,64 @@
     }
   }
 
+  /* a heads-up message: a dark capsule in the middle, above the player, the
+     way the Mac shows a passing notice */
   #toast {
-    position: fixed; left: 16px; bottom: 16px; z-index: 500;   /* above every dialog */
-    background: var(--primary-bg); border: 1px solid var(--accent);
-    color: var(--primary-fg); padding: 10px 16px; border-radius: var(--r-md);
-    font-size: var(--t-body); opacity: 0; pointer-events: none;
-    transform: translateY(6px);
+    position: fixed; left: 50%; bottom: calc(var(--tl-h, 0px) + 18px);
+    z-index: 500;   /* above every dialog */
+    width: max-content; max-width: min(560px, calc(100vw - 32px));
+    background: var(--hud); color: #fff;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    padding: 9px 18px; border-radius: var(--r-pill);
+    font-size: var(--t-body); font-weight: 500; text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .22), inset 0 0 0 .5px rgba(255, 255, 255, .1);
+    opacity: 0; pointer-events: none;
+    transform: translate(-50%, 8px) scale(.98);
     transition: opacity var(--base) var(--ease), transform var(--base) var(--ease);
-    box-shadow: var(--e2);
   }
-  #toast.show { opacity: 1; transform: translateY(0); }
-  #toast.err { background: var(--danger-bg); border-color: var(--danger); color: var(--danger-bg-fg); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: #d70015; }
+  /* the edit hint already holds that spot while words are being edited */
+  body.editing-text #toast { bottom: calc(var(--tl-h, 0px) + 66px); }
 
   /* ---------- Main word area ---------- */
+  /* The gutters are variables so the bar can bleed through them to the
+     window's edges, the way a Mac toolbar spans its window. */
   #main {
+    --gx-l: 48px; --gx-r: 48px;
     flex: 1; height: 100vh; overflow-y: auto;
-    padding: 0 48px 50vh 48px;
+    padding: 0 var(--gx-r) 50vh var(--gx-l);
   }
   /* collapsed: slide the panel out of the way and give its width to the words */
   body.side-hidden #sidebar { margin-left: -330px; }
   #sideBtn { flex: none; }
 
-  /* audio bar pinned above the words; the player stretches wide for easy scrubbing */
+  /* the bar stays pinned above the words, which pass under it, blurred */
   #audioBar {
     position: sticky; top: 0; z-index: 10;
-    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
-    background: var(--bg);
-    padding: 14px 0 12px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin: 0 calc(var(--gx-r) * -1) 28px calc(var(--gx-l) * -1);
+    padding: 10px var(--gx-r) 10px var(--gx-l);
+    background: var(--bar-bg);
+    -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px);
     border-bottom: 1px solid var(--border);
-    margin-bottom: 28px;
   }
-  #audioBar .filelabel {
-    padding: 8px 14px; min-width: 0; max-width: 220px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
+  #audioBar button, #audioBar .filelabel { border-radius: var(--r-pill); padding: 6px 14px; }
+  #audioBar .icon-btn { padding: 0; margin-left: -6px; }
+  #audioBar .filelabel { min-width: 0; max-width: 220px; }
   #audioBar audio { flex-basis: 100%; order: 3; }
   /* Lyric size is the setting you reach for constantly while stamping — in
-     the ⋮ menu it cost three clicks every time. A 34px strip of the right
+     the ⋯ menu it cost three clicks every time. A 34px strip of the right
      edge holds it permanently, and only appears once there are words. */
   #sizeRail {
     position: fixed; right: 0; top: 0; bottom: var(--tl-h, 0px);
     z-index: 9; width: 34px; display: none;
     flex-direction: column; align-items: center; justify-content: center;
     gap: var(--s3); padding: var(--s4) 0;
-    background: var(--panel); border-left: 1px solid var(--border);
+    background: var(--sidebar); border-left: 1px solid var(--border);
   }
   body.has-words #sizeRail { display: flex; }
-  body.has-words #main { padding-right: 82px; }
+  body.has-words #main { --gx-r: 82px; }
   #sizeRail .cap { color: var(--dim); font-weight: 650; line-height: 1; user-select: none; }
   #sizeVal {
     font-size: var(--t-micro); color: var(--dim); font-variant-numeric: tabular-nums;
@@ -414,9 +661,9 @@
     -webkit-appearance: slider-vertical;          /* older WebKit */
     /* deliberately not the app green: green means "stamped" everywhere else,
        and the rail is a preference, not progress */
-    accent-color: var(--text-2); cursor: ns-resize;
+    accent-color: var(--dim); cursor: ns-resize;
   }
-  #sizeSlider:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-pill); }
+  #sizeSlider:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; border-radius: var(--r-pill); }
 
   @media (max-width: 1460px) {
     #stampBtn .k, #hdrStats .lab, #timelineBtn .k, #editTextBtn .k { display: none; }
@@ -427,28 +674,49 @@
     /* the bar tightens before it is allowed to wrap: a second row costs more
        than a few pixels of breathing room between the buttons */
     #audioBar { gap: 8px; }
-    #audioBar button, #audioBar .filelabel { padding-left: 10px; padding-right: 10px; }
+    #audioBar button, #audioBar .filelabel { padding-left: 11px; padding-right: 11px; }
+    #audioBar .icon-btn { padding: 0; }
     /* last to go, and the only readout you can get back by collapsing the
        settings panel: keeping the bar one row is worth more here */
     #hdrStats { display: none; }
   }
 
-  #placeholder { color: var(--dim); font-size: 15px; line-height: 1.8; max-width: 560px; }
+  /* a first visit: the app's mark, a welcome, and the two things to do */
+  #placeholder {
+    max-width: 520px; margin: 10vh auto 0; text-align: center;
+    color: var(--dim); font-size: var(--t-lead); line-height: 1.6;
+  }
+  #placeholder .ph-icon {
+    width: 76px; height: 76px; margin: 0 auto 20px; border-radius: 19px;
+    display: grid; place-items: center; color: #fff;
+    background: var(--brand);
+    box-shadow: 0 14px 34px rgba(46, 108, 255, .3), inset 0 1px 0 rgba(255, 255, 255, .28);
+  }
+  #placeholder .ph-icon .i { width: 40px; height: 40px; stroke-width: 2.3; }
+  #placeholder .ph-title {
+    font-family: var(--font-display); font-size: 28px; font-weight: 700;
+    letter-spacing: -.02em; line-height: 1.2; color: var(--text); margin-bottom: 12px;
+  }
+  #placeholder p { margin-bottom: 10px; }
+  #placeholder b { color: var(--text); font-weight: 600; }
+  #placeholder .ph-sub { font-size: var(--t-body); margin-top: 18px; }
   kbd {
-    background: var(--panel2); border: 1px solid var(--border);
-    border-radius: 5px; padding: 1px 7px; font-size: 12px;
-    font-family: inherit; white-space: nowrap;
+    display: inline-block; min-width: 1.8em; text-align: center;
+    font: 600 11px/1.6 var(--font-ui); color: var(--text-2);
+    background: var(--panel); padding: 0 5px; border-radius: 5px;
+    border: 1px solid var(--border); border-bottom-width: 2px;
+    white-space: nowrap;
   }
 
-  .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .sc-table td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .sc-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); }
+  .sc-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
   .sc-table td:first-child { white-space: nowrap; text-align: right; width: 40%; }
   .sc-table tr.sc-group td {
-    border-bottom: none; padding-top: 12px;
-    font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 1px; color: var(--dim); text-align: left;
+    border-bottom: none; padding-top: 18px; text-align: left;
+    font-family: var(--font-display); font-size: var(--t-body); font-weight: 650; color: var(--text);
   }
-  .modal-hint { font-size: 11px; color: var(--dim); text-align: center; margin-top: 10px; line-height: 1.7; }
+  .sc-table tr.sc-group:first-child td { padding-top: 0; }
+  .modal-hint { font-size: var(--t-label); color: var(--dim); text-align: center; margin-top: 12px; line-height: 1.9; }
 
   .line {
     display: flex; flex-wrap: wrap; align-items: baseline;
@@ -460,36 +728,37 @@
     transition: background-color .15s ease, border-color .15s ease;
   }
   .line:hover { background: var(--line-hover); }
-  /* the line being worked on is stated by a solid rail and a tinted ground,
+  /* the line being worked on is stated by a tinted ground and a fine edge,
      not by a dashed outline that shifts the layout */
   .line.cursor-line {
     background: var(--line-current); border-color: var(--line-current-edge);
   }
 
   .line-head {
-    flex-basis: 100%; display: flex; align-items: center; gap: var(--s2);
-    margin-bottom: var(--s2); min-height: 24px;
+    flex-basis: 100%; display: flex; align-items: center; gap: 6px;
+    margin-bottom: var(--s2); min-height: 26px;
   }
   .line-head button {
-    padding: 3px 9px; font-size: var(--t-small); border-radius: var(--r-sm);
-    opacity: 0; transition: opacity .13s ease;
+    padding: 3px 10px; font-size: var(--t-small); border-radius: var(--r-pill);
+    opacity: 0; transition: opacity .13s ease, background-color .15s var(--ease);
   }
+  .line-head button .i { width: 14px; height: 14px; }
   /* the controls appear when you go looking for them */
   .line:hover .line-head button,
   .line.cursor-line .line-head button,
   .line-head button:focus-visible { opacity: 1; }
   .line-head .stampline { opacity: 1; }   /* the state chip always shows */
-  .line-head .delline { border-color: var(--danger-border); }
-  .line-head .delline:hover { background: var(--danger-bg); border-color: var(--danger); }
+  .line-head .delline { color: var(--danger-fg); padding: 3px 8px; }
+  .line-head .delline:hover { background: var(--danger-bg); }
   /* the chip states whether the line is done; quiet when it is, since a page
      of green ticks is just noise once you are past them */
   .line-head .stampline.stamped {
-    background: transparent; border-color: transparent;
+    background: transparent;
     color: var(--accent); font-weight: 600; padding-left: 0;
   }
   .line-badge {
-    margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px; color: var(--dim); white-space: nowrap;
+    margin-left: auto; font-variant-numeric: tabular-nums;
+    font-size: var(--t-label); color: var(--dim); white-space: nowrap;
   }
 
   /* ---------- Overlays & modals ---------- */
@@ -499,47 +768,61 @@
   }
   .overlay.show { display: flex; }
   /* dialogs arrive rather than blink into place */
-  .overlay.show { animation: scrimIn .16s var(--ease); }
-  .overlay.show > .modal { animation: modalIn .19s var(--ease); }
+  .overlay.show { animation: scrimIn .18s var(--ease); }
+  .overlay.show > .modal { animation: modalIn .24s var(--ease); }
   @keyframes scrimIn { from { opacity: 0 } to { opacity: 1 } }
   @keyframes modalIn {
-    from { opacity: 0; transform: translateY(8px) scale(.985) }
+    from { opacity: 0; transform: translateY(10px) scale(.97) }
     to   { opacity: 1; transform: none }
   }
   .modal {
-    background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg);
-    padding: var(--s5); width: 92%; max-width: 430px;
-    box-shadow: var(--e3);
+    background: var(--panel); border-radius: var(--r-xl);
+    padding: 20px 22px 22px; width: 92%; max-width: 440px;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+    box-shadow: var(--e3), 0 0 0 1px var(--border);
   }
   .modal-head {
     display: flex; justify-content: space-between; align-items: center;
-    gap: 8px; margin-bottom: 12px;
+    gap: 8px; margin-bottom: 16px;
   }
-  .modal-linetext {
-    background: var(--bg); border: 1px dashed var(--border); border-radius: 10px;
-    padding: 8px; font-size: 14px; text-align: center; line-height: 1.5; margin-bottom: 12px;
+  .modal-head > b {
+    font-family: var(--font-display); font-size: var(--t-lead); font-weight: 650;
+    letter-spacing: -.01em;
   }
-  input#editLineText { width: 100%; font-family: inherit; color: var(--text); font-size: 15px; }
-  .input-group { margin-bottom: 12px; }
-  .input-group label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 5px; }
+  #helpModal .modal { max-width: 640px; }
+  #shortcutsModal .modal { max-width: 560px; }
+  input#editLineText {
+    width: 100%; color: var(--text); font-size: var(--t-lead);
+    font-family: var(--font-gu); font-weight: 400;
+    text-align: center; line-height: 1.5; padding: 8px 10px; margin-bottom: 14px;
+  }
+  .input-group { margin-bottom: 14px; }
+  .input-group label {
+    display: block; font-size: var(--t-small); font-weight: 500;
+    color: var(--dim); margin-bottom: 6px;
+  }
   .input-group input {
-    text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: var(--accent); font-size: 16px;
+    text-align: center; font-family: var(--font-display);
+    font-variant-numeric: tabular-nums; font-weight: 600;
+    color: var(--text); font-size: 17px; padding: 7px 10px;
   }
-  .ms-row { display: flex; gap: 6px; margin-top: 6px; }
-  .ms-row button { flex: 1; padding: 6px 2px; font-size: 12px; }
+  .ms-row { display: flex; gap: 6px; margin-top: 8px; }
+  .ms-row button {
+    flex: 1; padding: 4px 2px; font-size: var(--t-small);
+    font-variant-numeric: tabular-nums;
+  }
   #dataText {
-    height: 200px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px; color: var(--accent); margin-bottom: 10px;
+    height: 220px; font-family: var(--font-mono);
+    font-size: 12px; color: var(--text-2); margin-bottom: 12px;
   }
 
   .modal.big {
     width: 94vw; max-width: 1100px; height: 90vh;
     display: flex; flex-direction: column;
   }
-  #bigCols { flex: 1; min-height: 0; display: flex; gap: 12px; margin-bottom: 12px; }
+  #bigCols { flex: 1; min-height: 0; display: flex; gap: 12px; margin-bottom: 14px; }
   .bigcol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bigcol .hint { margin-bottom: 5px; }
+  .bigcol > label.hint { display: block; margin: 0 0 6px; line-height: 18px; }
   #lyricsBig, #lyricsEnBig {
     flex: 1; min-height: 0; resize: none;
     font-size: 19px; line-height: 1.9; padding: 14px;
@@ -557,17 +840,17 @@
     flex: 0 0 auto; display: flex; flex-direction: column;
     overflow: hidden; user-select: none;
   }
-  #lyricsNums .pad { height: calc(var(--t-body) * var(--lh-body) + 5px); flex: none; }
+  #lyricsNums .pad { height: 24px; flex: none; }   /* the label above each column */
   #lyricsNumsInner {
     flex: 1; min-height: 0; overflow: hidden;
-    padding: 14px 0;                       /* matches the textareas' padding */
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 15px 0;                       /* the textareas' border and padding */
+    font-variant-numeric: tabular-nums;
     font-size: 12px; line-height: calc(19px * 1.9);   /* the rows they sit beside */
     color: var(--dim); text-align: center;
   }
   #lyricsNumsInner div { min-width: 2.4ch; }
   /* the row the caret is on, on either side */
-  #lyricsNumsInner div.here { color: var(--accent); font-weight: 700; }
+  #lyricsNumsInner div.here { color: var(--tint); font-weight: 700; }
   @media (max-width: 760px) { #bigCols { flex-direction: column; } }
 
   #previewOverlay { background: #000; z-index: 200; flex-direction: column; }
@@ -576,6 +859,7 @@
     line-height: 1.5; max-width: 90%; text-shadow: 2px 2px 8px rgba(0,0,0,.8);
     overflow-wrap: anywhere;      /* a word wider than the screen still fits */
   }
+  #previewText > .i { width: 56px; height: 56px; color: rgba(255, 255, 255, .3); stroke-width: 1.6; }
   /* the sung word lights up here exactly as it does on the stamping page */
   #previewText .pw, #previewTextEn .pw { padding: 0 2px; }
   #previewText .pw.on {
@@ -598,7 +882,7 @@
     font-family: var(--font-gu); font-size: var(--word-size); color: var(--dim);
     line-height: var(--lh-gujarati); margin-top: var(--s2);
   }
-  .line-en .globe { font-size: var(--t-body); opacity: .55; }
+  .line-en .globe { font-size: var(--t-body); opacity: .55; align-self: center; }
   .line-en.active { color: var(--text-2); }
   /* Lines read together: one bracket down the side of the group. Two groups
      running back to back have to be visibly two — a bracket that just carries
@@ -631,20 +915,20 @@
   .line.group-top::before {
     content: attr(data-group); position: absolute;
     left: 0; top: calc(var(--s3) * -1 + 2px); transform: translateX(-9px);
-    background: var(--group-edge); color: #fff;
+    background: var(--group-edge); color: var(--badge-fg);
     font-size: var(--t-micro); font-weight: 650; line-height: 1;
-    padding: 3px 7px; border-radius: var(--r-pill); white-space: nowrap;
+    padding: 4px 8px; border-radius: var(--r-pill); white-space: nowrap;
     font-family: var(--font-ui);
   }
   /* a joined line keeps its chain showing — the other controls stay on hover,
      but this one is state, not an action */
   .line-head .joinline { font-weight: 500; }
   .line-head .joinline.on {
-    color: var(--group-edge, var(--blue)); border-color: var(--group-edge, var(--blue));
-    opacity: 1; background: var(--panel);
+    color: var(--group-edge, var(--tint)); opacity: 1;
+    background: var(--panel); box-shadow: inset 0 0 0 1px var(--group-edge, var(--tint));
   }
-  /* hovering ⛓ outlines the two lines it would join, so which pair it affects
-     is never a guess — that off-by-one is the whole difficulty of the control */
+  /* hovering the chain outlines the two lines it would join, so which pair it
+     affects is never a guess — that off-by-one is the whole difficulty */
   .line.join-preview { outline: 2px dashed var(--blue); outline-offset: 2px; }
   .enw {
     position: relative; border-radius: var(--r-sm);
@@ -659,6 +943,7 @@
   .enw .time {
     position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
     font-size: 9.5px; color: var(--dim); white-space: nowrap;
+    font-family: var(--font-ui); font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity .15s; pointer-events: none;
   }
   .enw:hover .time, body.show-times .enw .time { opacity: 1; }
@@ -677,112 +962,126 @@
   }
   body.editing-text .word, body.editing-text .enw { cursor: text; }
   body.editing-text .line-head button { opacity: 1; }
-  #editTextBtn.on { background: var(--line-current); border-color: var(--accent); }
   #editHint {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(var(--tl-h, 0px) + 14px); z-index: 40;
-    background: var(--panel); border: 1px solid var(--accent);
-    border-radius: var(--r-pill); padding: 7px 16px;
-    font-size: var(--t-small); color: var(--text-2); box-shadow: var(--e2);
+    bottom: calc(var(--tl-h, 0px) + 18px); z-index: 40;
+    background: var(--hud); color: #fff;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    border-radius: var(--r-pill); padding: 8px 18px;
+    font-size: var(--t-small); box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
     display: none; pointer-events: none; white-space: nowrap;
   }
+  #editHint b { font-weight: 600; }
   body.editing-text #editHint { display: block; }
   body.show-times .line-en { margin-bottom: 15px; }
+  /* the full preview is always black, so its controls are always glass */
   #previewClose {
     position: absolute; top: 20px; right: 20px;
-    background: #57272b; border-color: #f87171; color: #ffe2e2;
+    background: rgba(255, 255, 255, .14); color: #fff;
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-radius: var(--r-pill); padding: 7px 14px;
   }
-  #previewPlay { position: absolute; bottom: 30px; }
+  #previewClose:hover { background: rgba(255, 255, 255, .24); }
+  #previewPlay { position: absolute; bottom: 30px; border-radius: var(--r-pill); padding: 10px 22px; }
 
-  /* ---- 🎬 video export ---- */
+  /* ---- video export ---- */
   #videoBox {
-    max-width: 1080px; width: 95vw; height: 92vh; max-height: 92vh;
-    display: flex; flex-direction: column;
+    max-width: 1120px; width: 95vw; height: 92vh; max-height: 92vh;
+    display: flex; flex-direction: column; overflow: hidden;
   }
-  #vidCols { display: flex; gap: 16px; flex: 1; min-height: 0; }
+  #vidCols { display: flex; gap: 20px; flex: 1; min-height: 0; }
   /* settings on the left, the video preview on the right */
   #vidSettingsCol {
     flex: 0 0 340px; max-width: 340px; min-height: 0;
     display: flex; flex-direction: column;
   }
-  #vidPanes { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; }
+  #vidPanes { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; }
   #vidPreviewCol { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* the canvas keeps its own aspect ratio instead of stretching to the box */
   #vidStage {
     flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
-    background: repeating-conic-gradient(var(--check-a) 0% 25%, var(--check-b) 0% 50%) 50% / 22px 22px;
-    border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+    background: var(--stage); border-radius: var(--r-lg); padding: 14px;
+    box-shadow: inset 0 0 0 1px var(--border);
   }
   #videoCanvas {
     width: auto; height: auto; max-width: 100%; max-height: 100%;
-    background: #000; border-radius: 6px; box-shadow: 0 6px 22px var(--shadow);
+    background: #000; border-radius: 8px;
+    box-shadow: 0 0 0 1px var(--border), 0 12px 34px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .2);
   }
-  #vidTransport { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  #vidTransport button { flex: none; padding: 7px 12px; }
+  #vidTransport { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  #vidTransport button { flex: none; }
+  #vidPlayBtn { background: var(--fill); color: var(--text); }
   /* full-screen preview: the real Fullscreen API where it is allowed, and a
      fixed overlay everywhere else */
   #vidStage:fullscreen, #vidStage.stage-full {
-    background: #000; border: none; border-radius: 0; padding: 0;
+    background: #000; border: none; border-radius: 0; padding: 0; box-shadow: none;
   }
   #vidStage.stage-full { position: fixed; inset: 0; z-index: 400; }
   #vidStage:fullscreen #videoCanvas, #vidStage.stage-full #videoCanvas {
     max-width: 100vw; max-height: 100vh; border-radius: 0; box-shadow: none;
   }
-  #vidSeek { flex: 1; min-width: 0; margin: 0; }
+  #vidSeek { flex: 1; min-width: 0; margin: 0 6px; }
   #vidTime {
-    flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px; color: var(--dim); white-space: nowrap;
+    flex: none; font-variant-numeric: tabular-nums;
+    font-size: var(--t-small); font-weight: 500; color: var(--dim); white-space: nowrap;
   }
 
-  /* tabs */
-  #vidTabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
-  .vid-tab {
-    flex: 1; padding: 8px 2px; font-size: 12px; font-weight: 600;
-    background: none; border: none; border-bottom: 2px solid transparent;
-    border-radius: 0; color: var(--dim);
+  /* the four panes, picked with a segmented control */
+  #vidTabs {
+    display: flex; gap: 2px; padding: 2px; margin-bottom: 14px;
+    background: var(--fill); border-radius: 9px;
   }
-  .vid-tab:hover { background: none; color: var(--text); }
-  .vid-tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .vid-tab {
+    flex: 1; padding: 5px 4px; font-size: 12.5px; font-weight: 500;
+    background: transparent; border-radius: 7px; color: var(--text);
+  }
+  .vid-tab:hover { background: var(--fill); }
+  .vid-tab.on {
+    background: var(--raised); color: var(--text); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04);
+  }
   .vid-pane { display: none; }
   .vid-pane.on { display: block; }
-  .vid-pane h2:first-child { margin-top: 0; }
-  #vidSettingsCol h2 { margin-top: 16px; }
-  #vidFooter { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+  #vidSettingsCol h2 { margin-top: 20px; margin-bottom: 8px; }
+  #vidPanes .vid-pane > h2:first-child { margin-top: 2px; }
+  #vidSettingsCol .hint { margin-top: 8px; }
+  #vidSettingsCol label.hint { display: block; margin-top: 10px; margin-bottom: 2px; color: var(--text-2); }
+  #vidFooter { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+  #vidRecordBtn { font-size: 14px; border-radius: var(--r-md); }
   #vidResBadge {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
-    color: var(--dim); background: var(--bg); border: 1px solid var(--border);
-    border-radius: 20px; padding: 3px 10px; margin-left: auto; margin-right: 8px;
+    font-variant-numeric: tabular-nums; font-size: var(--t-small); font-weight: 500;
+    color: var(--dim); background: var(--fill);
+    border-radius: var(--r-pill); padding: 3px 10px; margin-left: auto; margin-right: 6px;
   }
+  /* a group that opens: a quiet card with a turning chevron */
   #vidSettingsCol details {
-    margin-top: 14px; background: var(--bg); border: 1px solid var(--border);
-    border-radius: 10px; padding: 8px 10px;
+    margin-top: 14px; background: var(--panel2); border-radius: 12px; padding: 0 12px;
+    box-shadow: inset 0 0 0 1px var(--border);
   }
+  #vidSettingsCol details[open] { padding-bottom: 12px; }
   #vidSettingsCol summary {
-    cursor: pointer; font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 1px; color: var(--dim); list-style: none;
+    padding: 10px 0; font-size: var(--t-body); font-weight: 600; color: var(--text);
   }
-  #vidSettingsCol summary::-webkit-details-marker { display: none; }
-  #vidSettingsCol summary::after { content: ' ▾'; opacity: .7; }
-  #vidSettingsCol details[open] summary { color: var(--text); margin-bottom: 8px; }
-  #vidSettingsCol details[open] summary::after { content: ' ▴'; }
-  #vidSettingsCol summary:hover { color: var(--text); }
+  #vidSettingsCol details[open] > summary { margin-bottom: 2px; }
   .vid-colors { display: flex; gap: 8px; }
   .vid-colors > div { flex: 1; min-width: 0; }
-  .vid-colors input[type="color"] {
-    width: 100%; height: 30px; padding: 0; border: 1px solid var(--border);
-    border-radius: 6px; background: var(--panel2); cursor: pointer;
-  }
+  .vid-colors label.hint { margin-top: 0 !important; }
   /* every slider carries a number box you can type into */
-  .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
   .slider-row input[type="range"] { flex: 1; min-width: 0; margin-top: 0; }
   .slider-row input.slider-num {
-    width: 58px; flex: none; padding: 3px 4px; font-size: 12px; text-align: center;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    width: 58px; flex: none; padding: 3px 4px; font-size: var(--t-small); text-align: center;
+    font-variant-numeric: tabular-nums;
   }
-  #vidProgressRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  #vidProgressBar { flex: 1; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  #vidProgressFill { height: 100%; width: 0; background: var(--accent); }
+  #vidProgressRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  #vidProgressBar {
+    flex: 1; height: 6px; background: var(--fill-hover);
+    border-radius: var(--r-pill); overflow: hidden;
+  }
+  #vidProgressFill { height: 100%; width: 0; background: var(--blue); border-radius: inherit; }
+  #vidStatus { font-variant-numeric: tabular-nums; }
+  #vidResult .btn-row .filelabel { flex: 1; }
   /* narrow landscape (a phone turned sideways) has the width for the
      side-by-side layout but no height to stack — just tighten it */
   @media (max-width: 860px) and (orientation: landscape) {
@@ -798,7 +1097,7 @@
     #videoBox {
       width: 100%; max-width: none;
       height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
-      border-radius: 0; border: none; padding: 10px 12px 0;
+      border-radius: 0; box-shadow: none; padding: 10px 12px 0;
     }
     #videoBox .modal-head { margin-bottom: 8px; }
     #vidCols { flex-direction: column; gap: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -815,26 +1114,40 @@
       position: sticky; bottom: 0; z-index: 3;
       background: var(--panel); padding-bottom: 10px;
     }
-    #vidTabs { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+    #vidTabs { position: sticky; top: 0; z-index: 2; }
   }
 
-  /* ---- 🎞 timeline ---- */
+  /* ---- timeline ---- */
   /* The transport is docked at the bottom of the screen for good: you always
      need to play the song, whether or not you are looking at the tracks.
      Closing the timeline folds the tracks away and leaves the bar — the two
      are one strip, not two things stacked. */
   #timelinePanel {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    border-top: 1px solid var(--border); background: var(--panel);
-    box-shadow: var(--e2);
+    border-top: 1px solid var(--border); background: var(--sidebar);
   }
   #timelinePanel:not(.show) #tlScroll,
   #timelinePanel:not(.show) #tlHint { display: none; }
   /* the controls that only mean something with tracks on screen */
   #timelinePanel:not(.show) .tl-only { display: none !important; }
-  #timelinePanel #tlBar { border-bottom: none; border-top: 1px solid var(--border); }
-  #tlSpeed { display: flex; gap: 4px; }
-  #timelinePanel #player { height: 30px; flex: 1 1 320px; min-width: 240px; }
+  #timelinePanel.show #tlBar { border-bottom: 1px solid var(--border); }
+  #tlSpeed {
+    display: flex; align-items: center; gap: 0; padding: 2px;
+    background: var(--fill); border-radius: var(--r-pill);
+  }
+  #tlSpeed button { background: transparent; border-radius: var(--r-pill); padding: 3px 8px; }
+  #tlSpeed button:hover { background: var(--fill); }
+  #tlSpeed .icon-btn { width: 26px; height: 26px; padding: 0; }
+  #tlSpeed .icon-btn .i { width: 14px; height: 14px; stroke-width: 2.4; }
+  #spdReset { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 46px; }
+  #timelinePanel #player { height: 32px; flex: 1 1 200px; min-width: 200px; }
+  #player::-webkit-media-controls-enclosure { border-radius: var(--r-sm); background: var(--fill); }
+  #player::-webkit-media-controls-panel { background: transparent; }
+  /* the bar already has a play button and a clock of its own: the player
+     keeps only what nothing else gives — the scrubber and the volume */
+  #player::-webkit-media-controls-play-button,
+  #player::-webkit-media-controls-current-time-display,
+  #player::-webkit-media-controls-time-remaining-display { display: none; }
   /* The docked panel is fixed, so the scrolling columns are shortened to end
      above it — padding alone would leave their last controls underneath it,
      visible but unclickable. --tl-h is measured from the panel itself, since
@@ -844,16 +1157,52 @@
   }
   body.tl-docked #main { padding-bottom: 40vh; }
   #tlBar {
-    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-    border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+    flex-wrap: wrap;
   }
-  #tlBar button { padding: 6px 10px; }
+  #tlBar button { padding: 5px 11px; }
+  #tlBar .icon-btn { padding: 0; }
+  #tlBar #tlPlay { width: 34px; height: 34px; border-radius: var(--r-pill); }
+  #tlBar #tlPlay .i { width: 15px; height: 15px; }
   #tlClock {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
-    color: var(--text); white-space: nowrap;
+    font-family: var(--font-display); font-variant-numeric: tabular-nums;
+    font-size: var(--t-body); font-weight: 600; color: var(--text); white-space: nowrap;
+    margin: 0 4px;
   }
-  #tlClock span { color: var(--dim); }
+  #tlClock span { color: var(--dim); font-weight: 500; }
   #tlSpacer { flex: 0; }   /* the player claims the slack now */
+  /* a tick box in a toolbar is a toggle that tints when it is on */
+  .chip {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: var(--r-pill);
+    background: var(--fill); color: var(--text-2);
+    font-size: var(--t-small); font-weight: 500; line-height: 18px;
+    cursor: pointer; white-space: nowrap; user-select: none;
+    transition: background-color .15s var(--ease), color .15s var(--ease);
+  }
+  .chip:hover { background: var(--fill-hover); }
+  .chip input[type="checkbox"] {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; margin: 0; border: none; cursor: pointer;
+  }
+  .chip:has(input:checked) { background: var(--tint-bg); color: var(--tint); }
+  .chip:has(input:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+  .chip .i { width: 14px; height: 14px; }
+  .chip .short { display: none; }
+  /* Narrower than the whole strip: the transport and the fold keep the top
+     row, the player takes the next row to itself, and the track controls go
+     under it — rather than whatever happened to overflow landing alone. */
+  @media (max-width: 1100px) {
+    #tlClose { margin-left: auto; }
+    #timelinePanel #player { order: 1; flex: 1 1 100%; min-width: 0; }
+    #tlBar .tl-only { order: 2; }
+  }
+  @media (max-width: 760px) {
+    #tlBar { gap: 6px; padding: 8px 10px; }
+    .chip { padding: 5px 10px; }
+    .chip .full { display: none; }
+    .chip .short { display: inline; }
+  }
   #tlScroll { overflow-x: auto; overflow-y: hidden; position: relative; }
   #tlInner { position: relative; }
   .tl-sticky { position: sticky; left: 0; display: block; }
@@ -861,64 +1210,63 @@
   #tlBlocks.words { height: 112px; }
   #tlBlocks.en { height: 106px; }
   #tlBlocks.words.en { height: 144px; }
+  /* regions, the way an audio editor draws them: solid colour, a fine
+     darker edge, a highlight along the top */
   .tl-block {
     position: absolute; top: 6px; height: 62px; box-sizing: border-box;
-    background: linear-gradient(180deg, #7d5ce0 0%, #6541c9 100%);
-    border: 1px solid #4f2fa8;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--e1);
-    border-radius: var(--r-sm);
-    color: #fff; font-size: var(--t-small); line-height: var(--lh-tight);
+    background: #5856d6;
+    border: 1px solid rgba(0, 0, 0, .2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), var(--e1);
+    border-radius: 7px;
+    color: #fff; font-size: var(--t-small); font-weight: 500; line-height: var(--lh-tight);
     overflow: hidden; padding: 5px 9px; cursor: grab; user-select: none;
     transition: filter .12s ease, box-shadow .12s ease;
   }
-  .tl-block:hover { filter: brightness(1.09); }
+  .tl-block:hover { filter: brightness(1.08); }
   /* the word row: one narrow block per stamped word, under its line */
   .tl-word {
     position: absolute; top: 74px; height: 30px; box-sizing: border-box;
-    background: linear-gradient(180deg, #4b7ce4 0%, #3560c4 100%);
-    border: 1px solid #2b4da8;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.20);
-    border-radius: var(--r-sm);
-    color: #fff; font-size: var(--t-micro); line-height: 28px; overflow: hidden;
+    background: #0071e3;
+    border: 1px solid rgba(0, 0, 0, .18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+    border-radius: 6px;
+    color: #fff; font-size: var(--t-micro); font-weight: 500; line-height: 28px; overflow: hidden;
     padding: 0 6px; cursor: grab; user-select: none; white-space: nowrap;
     transition: filter .12s ease;
   }
-  .tl-word:hover { filter: brightness(1.10); }
+  .tl-word:hover { filter: brightness(1.1); }
   .tl-word.sung {
-    background: linear-gradient(180deg, #2aa473 0%, #17754e 100%);
-    border-color: #12613f;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(74,222,128,.30);
+    background: #248a3d; border-color: rgba(0, 0, 0, .22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 2px rgba(52, 199, 89, .4);
   }
-  .tl-word.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
+  .tl-word.drag { cursor: grabbing; z-index: 5; box-shadow: 0 6px 20px var(--shadow-strong); }
   /* the English row: same shape as the word row, in its own colour so the two
      tracks are never mistaken for one another */
   .tl-enw {
     position: absolute; height: 26px; box-sizing: border-box;
     top: 74px;
-    background: linear-gradient(180deg, #8a7bd8 0%, #6d5cc4 100%);
-    border: 1px solid #5544a6;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
-    border-radius: var(--r-sm);
-    color: #fff; font-size: var(--t-micro); line-height: 24px; overflow: hidden;
+    background: #8944ab;
+    border: 1px solid rgba(0, 0, 0, .18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+    border-radius: 6px;
+    color: #fff; font-size: var(--t-micro); font-weight: 500; line-height: 24px; overflow: hidden;
     padding: 0 6px; cursor: grab; user-select: none; white-space: nowrap;
     transition: filter .12s ease;
   }
   #tlBlocks.words .tl-enw { top: 108px; }
-  .tl-enw:hover { filter: brightness(1.10); }
+  .tl-enw:hover { filter: brightness(1.1); }
   .tl-enw.sung {
-    background: linear-gradient(180deg, #2aa473 0%, #17754e 100%);
-    border-color: #12613f;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1px rgba(74,222,128,.30);
+    background: #248a3d; border-color: rgba(0, 0, 0, .22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 2px rgba(52, 199, 89, .4);
   }
   /* placed by hand, rather than derived from the Gujarati above it */
-  .tl-enw.pinned { border-color: #ffd166; box-shadow: inset 0 0 0 1px #ffd166; }
-  .tl-enw.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
+  .tl-enw.pinned { border-color: #ffd60a; box-shadow: inset 0 0 0 1px #ffd60a; }
+  .tl-enw.drag { cursor: grabbing; z-index: 5; box-shadow: 0 6px 20px var(--shadow-strong); }
   .tl-block.sung {
-    background: linear-gradient(180deg, #35b47c 0%, #1f8659 100%);
-    border-color: #176b47;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 0 0 1px rgba(74,222,128,.35), var(--e1);
+    background: #248a3d; border-color: rgba(0, 0, 0, .22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 0 0 2px rgba(52, 199, 89, .4), var(--e1);
   }
-  .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 4px 18px var(--shadow-strong); }
+  .tl-block.drag { cursor: grabbing; z-index: 5; box-shadow: 0 6px 20px var(--shadow-strong); }
   /* grouped lines carry their colour here too — the band runs along the top of
      every block in the group, so the grouping reads against the waveform as
      well as in the editor */
@@ -941,11 +1289,11 @@
     pointer-events: none; z-index: 6;
   }
   #tlPlayhead::before {
-    content: ''; position: absolute; top: 0; left: -6px;
-    border-left: 7px solid transparent; border-right: 7px solid transparent;
-    border-top: 9px solid var(--tl-playhead);
+    content: ''; position: absolute; top: 0; left: -5px;
+    width: 12px; height: 10px; background: var(--tl-playhead);
+    clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
   }
-  #tlHint { padding: 8px 10px; }
+  #tlHint { padding: 8px 14px; }
 
   .word {
     position: relative;
@@ -959,31 +1307,35 @@
     border: 1px solid transparent;
     /* colour only — never geometry, which would reflow the line under the
        user's eye while they are tapping in time with the music */
-    transition: color .12s ease, background-color .12s ease;
+    transition: color .12s ease, background-color .12s ease, box-shadow .12s ease;
     user-select: none;
   }
   .word .num {
     position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+    font-family: var(--font-ui);
     font-size: var(--t-micro); font-weight: 600; font-variant-numeric: tabular-nums;
     background: var(--num-bg); color: var(--num-fg);
-    border-radius: var(--r-sm); padding: 0 5px;
+    border-radius: var(--r-pill); padding: 0 6px;
     pointer-events: none;
     opacity: 0; transition: opacity .12s ease;
   }
   .word:hover .num, .line.cursor-line .word .num, .word.cursor .num { opacity: 1; }
   .word.stamped { color: var(--text); }
-  .word.stamped .num { background: var(--num-stamped-bg); color: var(--blue); }
-  .word.cursor { border-color: var(--blue); color: var(--text); }
+  .word.stamped .num { background: var(--num-stamped-bg); color: var(--tint); }
+  /* where the next stamp lands: a blue edge with a soft halo, as a focused
+     control has */
+  .word.cursor { border-color: var(--blue); color: var(--text); box-shadow: 0 0 0 3px var(--tint-bg); }
   .word.active {
     background: var(--accent); color: var(--on-accent) !important;
     /* weight deliberately unchanged: a heavier face is wider, and the line
        must not reflow while someone is tapping in time */
   }
   .word.active .num { background: var(--on-accent); color: var(--accent); }
-  .word:hover { background: var(--panel2); }
+  .word:hover { background: var(--fill); }
   .word.active:hover { background: var(--accent); }
   .word .time {
     position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%);
+    font-family: var(--font-ui); font-variant-numeric: tabular-nums;
     font-size: 9.5px; color: var(--dim); white-space: nowrap;
     opacity: 0; transition: opacity .15s; pointer-events: none;
   }
@@ -992,55 +1344,143 @@
   @media (max-width: 760px) {
     body { flex-direction: column; overflow: auto; }
     #sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
-    #main { height: auto; padding: 0 18px 40vh; }
+    #main { height: auto; --gx-l: 18px; --gx-r: 18px; padding-bottom: 40vh; }
     /* stacked, the sidebar is full width too, so the rail would sit on top of
-       the ⋮ button and the lyrics box — the whole page steps aside for it */
+       the menu button and the lyrics box — the whole page steps aside for it */
     body.has-words { padding-right: 34px; }
-    body.has-words #main { padding-right: 18px; }
-    #audioBar { padding: 12px 0 10px; }
-    button, .filelabel, select { padding: 7px 10px; font-size: 12.5px; }
-    #stampBtn { padding: 9px 14px; }
-    .line-head button { padding: 3px 7px; font-size: 11px; }
+    body.has-words #main { --gx-r: 18px; }
+    button, .filelabel { font-size: 12.5px; }
+    #stampBtn { padding: 7px 14px; }
+    .line-head button { padding: 3px 8px; font-size: 11px; }
     .btn-row { flex-wrap: wrap; }
   }
 </style>
 </head>
 <body>
 
+<!-- Icons: Lucide (lucide.dev), kept as symbols below and drawn with
+  <use href="#i-…">.
+  ISC License. Copyright (c) 2026 Lucide Icons and Contributors.
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  Some of them derive from Feather. MIT License. Copyright (c) 2013-present
+  Cole Bemis.
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE. -->
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"
+     style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></symbol>
+  <symbol id="i-lrc" viewBox="0 0 24 24"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-json" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></symbol>
+  <symbol id="i-english" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-app" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+  <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13"/><path d="M20 15.5a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1z"/><path d="M5 22h14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-timeline" viewBox="0 0 24 24"><path d="M10 6h8"/><path d="M12 16h6"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 11h7"/></symbol>
+  <symbol id="i-preview" viewBox="0 0 24 24"><path d="M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></symbol>
+  <symbol id="i-font" viewBox="0 0 24 24"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+</svg>
+
 <div id="sidebar">
   <div id="topRow">
-    <h1>🎙️ Word Stamper</h1>
-    <button id="menuBtn" title="Export & settings">⋮</button>
+    <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
+    <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
-      <button id="helpBtn" style="width:100%;margin-bottom:12px;">❓ Help — how to use</button>
-      <button id="logoutBtn" style="width:100%;margin-bottom:12px;display:none;">🚪 Logout</button>
+      <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
+      <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
+      <div class="menu-sep"></div>
       <h2>Export</h2>
       <div class="btn-col">
-        <button id="exportWordSrt" class="primary">⬇ Export SRT — word by word</button>
-        <button id="exportLineSrt" class="primary">⬇ Export SRT — line by line</button>
-        <button id="exportLrc" class="primary" title="Enhanced LRC (eLRC): every line and every word timed — for music players and karaoke apps that light word by word">⬇ Export LRC — word by word</button>
-        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line, each Gujarati line with its English at the same time — the way players show a translation">⬇ Export LRC — line by line</button>
-        <button id="exportSrtGj">⬇ SRT — Gujarati only</button>
-        <button id="exportLrcEn" title="The English line as its own LRC, every English word at its own time">⬇ LRC — English, word by word</button>
-        <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together">⬇ Lyrics .json — kirtan format</button>
-        <button id="exportZip" class="primary">📦 Export folder — SRTs + LRCs + audio + project (.zip)</button>
+        <button id="exportWordSrt" class="primary"><svg class="i"><use href="#i-captions"/></svg>Export SRT — word by word</button>
+        <button id="exportLineSrt" class="primary"><svg class="i"><use href="#i-captions"/></svg>Export SRT — line by line</button>
+        <button id="exportLrc" class="primary" title="Enhanced LRC (eLRC): every line and every word timed — for music players and karaoke apps that light word by word"><svg class="i"><use href="#i-lrc"/></svg>Export LRC — word by word</button>
+        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line, each Gujarati line with its English at the same time — the way players show a translation"><svg class="i"><use href="#i-lrc"/></svg>Export LRC — line by line</button>
+        <button id="exportSrtGj"><svg class="i"><use href="#i-captions"/></svg>SRT — Gujarati only</button>
+        <button id="exportLrcEn" title="The English line as its own LRC, every English word at its own time"><svg class="i"><use href="#i-lrc"/></svg>LRC — English, word by word</button>
+        <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together"><svg class="i"><use href="#i-json"/></svg>Lyrics .json — kirtan format</button>
+        <div class="menu-sep"></div>
+        <button id="exportZip" class="primary"><svg class="i"><use href="#i-zip"/></svg>Export folder — SRTs + LRCs + audio + project (.zip)</button>
+        <div class="menu-sep"></div>
         <div class="btn-row">
-          <button id="saveProject">💾 Save project</button>
-          <label class="filelabel" for="loadProjectFile" style="flex:1;padding:9px 14px;">📁 Load project / SRT</label>
+          <button id="saveProject"><svg class="i"><use href="#i-download"/></svg>Save project</button>
+          <label class="filelabel" for="loadProjectFile"><svg class="i"><use href="#i-open"/></svg>Load project / SRT</label>
         </div>
         <input type="file" id="loadProjectFile" accept=".json,.srt">
         <div class="btn-row">
-          <button id="copyDataBtn">📋 Copy data</button>
-          <button id="pasteDataBtn">📥 Paste &amp; load</button>
+          <button id="copyDataBtn"><svg class="i"><use href="#i-copy"/></svg>Copy data</button>
+          <button id="pasteDataBtn"><svg class="i"><use href="#i-paste"/></svg>Paste &amp; load</button>
         </div>
-        <button id="copySrtBtn">📋 Copy SRT — line by line</button>
-        <button id="resetBtn" class="danger">♻ Reset project</button>
+        <button id="copySrtBtn"><svg class="i"><use href="#i-copy"/></svg>Copy SRT — line by line</button>
+        <div class="menu-sep"></div>
+        <button id="resetBtn" class="danger"><svg class="i"><use href="#i-trash"/></svg>Reset project</button>
       </div>
       <div class="hint">"Lyrics .json" is the kirtan interchange format — one object per line
         with its Gujarati, transliteration, word timings and display groups — and it loads back
         through "Load project / SRT". "Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
-      <h2 style="margin-top:14px;">Appearance</h2>
-      <select id="themeSel" style="width:100%;">
+      <div class="menu-sep"></div>
+      <h2>Appearance</h2>
+      <select id="themeSel">
         <option value="light" selected>Theme: light</option>
         <option value="dark">Theme: dark</option>
         <option value="auto">Theme: match my system</option>
@@ -1049,22 +1489,22 @@
   </div>
 
   <section>
-    <h2>Lyrics / text</h2>
+    <h2>Lyrics</h2>
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
       <button id="loadWordsBtn" class="primary">Load words</button>
-      <button id="lyricsFullBtn" class="quiet" title="Edit the lyrics full screen">⛶ Full screen</button>
+      <button id="lyricsFullBtn" class="quiet" title="Edit the lyrics full screen"><svg class="i"><use href="#i-expand"/></svg>Full screen</button>
     </div>
-    <details id="enDetails" style="margin-top:10px;">
-      <summary class="hint" style="cursor:pointer;">🌐 English lyrics (optional)</summary>
-      <textarea id="lyricsEn" style="min-height:90px;margin-top:6px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
-      <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen">⛶ Full screen</button>
+    <details id="enDetails">
+      <summary class="disclose"><svg class="i"><use href="#i-english"/></svg>English lyrics <span class="opt">optional</span></summary>
+      <textarea id="lyricsEn" style="min-height:90px;margin-top:8px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
+      <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen"><svg class="i"><use href="#i-expand"/></svg>Full screen</button>
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
         word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
         word before it, so it is sung at a moment of its own — splitting one word in two leaves
         every other word in the line exactly where it was. Edit the
-        words here or on the page with <b>✏ Edit words</b>; drag one in the timeline's 🌐 row to
-        place it yourself. Leave a line blank to skip it.</div>
+        words here or on the page with <b><svg class="i"><use href="#i-pencil"/></svg> Edit words</b>; drag one in the timeline's
+        <b><svg class="i"><use href="#i-english"/></svg> English</b> row to place it yourself. Leave a line blank to skip it.</div>
     </details>
   </section>
 
@@ -1072,18 +1512,18 @@
     <h2>Playback</h2>
     <div class="btn-col">
       <div class="btn-row">
-        <button id="playBtn" class="primary">Play / Pause (↵)</button>
-        <button id="restartBtn" class="quiet">Restart</button>
+        <button id="playBtn" class="primary"><svg class="i f"><use href="#i-play"/></svg>Play / Pause <span class="key">↵</span></button>
       </div>
       <div class="btn-row">
-        <button id="back5" class="quiet">⟲ 5 sec</button>
-        <button id="fwd5" class="quiet">5 sec ⟳</button>
+        <button id="back5" title="Back 5 seconds"><svg class="i"><use href="#i-back"/></svg>5 sec</button>
+        <button id="restartBtn" title="Back to the start"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
+        <button id="fwd5" title="Forward 5 seconds">5 sec<svg class="i"><use href="#i-fwd"/></svg></button>
       </div>
       <div class="btn-row">
-        <button id="previewBtn">📺 Full preview</button>
-        <button id="videoBtn">🎬 Export video</button>
+        <button id="previewBtn"><svg class="i"><use href="#i-preview"/></svg>Full preview</button>
+        <button id="videoBtn"><svg class="i"><use href="#i-video"/></svg>Export video</button>
       </div>
-      <button id="shortcutsBtn" class="quiet">⌨ Keyboard shortcuts (?)</button>
+      <button id="shortcutsBtn" class="quiet"><svg class="i"><use href="#i-keyboard"/></svg>Keyboard shortcuts <span class="key">?</span></button>
     </div>
   </section>
 
@@ -1091,8 +1531,9 @@
     <h2>Timing offset (ms)</h2>
     <input type="number" id="offset" step="10" value="0">
     <div class="hint">Applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
-    <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer;">
-      <input type="checkbox" id="applyOffsetExport"> Apply offset to exported SRT too
+    <label class="toggle">
+      <span>Apply offset to exported SRT too</span>
+      <input type="checkbox" id="applyOffsetExport" role="switch">
     </label>
   </section>
 
@@ -1104,21 +1545,21 @@
         <option value="line">Mode: line by line</option>
         <option value="lineend">Mode: line start + end</option>
       </select>
-      <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
-        <input type="checkbox" id="restampMode"> Re-stamp mode — highlight stays put;
-        only <b>Space</b> moves to the next word/line
+      <label class="toggle">
+        <span>Re-stamp mode<small>The highlight stays put — only <b>Space</b> moves to the next word or line.</small></span>
+        <input type="checkbox" id="restampMode" role="switch">
       </label>
       <div class="btn-row">
-        <button id="undoBtn" class="quiet">↩ Undo (⌘Z)</button>
+        <button id="undoBtn" class="quiet"><svg class="i"><use href="#i-undo"/></svg>Undo <span class="key">⌘Z</span></button>
         <button id="clearBtn" class="danger">Clear all stamps</button>
       </div>
     </div>
     <div class="hint">
-      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung — or the <b>⏱ STAMP</b> button in
+      Hit <b>Space</b> (or <b>M</b>) when the word / line is sung — or the <b><svg class="i"><use href="#i-stamp"/></svg> STAMP</b> button in
       the top bar, which stays put even with this panel collapsed. <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
       <b>Click any word</b> to put the cursor there without disturbing the song
       (<b>⇧←</b> / <b>⇧→</b> do the same from the keyboard); <b>double-click</b> to play from it.
-      Full guide: <b>⋮ → ❓ Help</b>.
+      Full guide: <b><svg class="i"><use href="#i-more"/></svg> menu → Help</b>.
     </div>
   </section>
 
@@ -1127,10 +1568,10 @@
 
 <div id="main">
   <div id="audioBar">
-    <button id="sideBtn" title="Hide or show the settings panel">☰</button>
-    <label class="filelabel" id="audioLabel" for="audioFile">📂 Load audio</label>
+    <button id="sideBtn" class="icon-btn" title="Hide or show the settings panel" aria-label="Hide or show the settings panel"><svg class="i"><use href="#i-sidebar"/></svg></button>
+    <label class="filelabel" id="audioLabel" for="audioFile"><svg class="i"><use href="#i-music"/></svg>Load audio</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
-    <button id="stampBtn" title="Stamp the word or line being sung right now — shortcut: Space or M">⏱ STAMP <span class="k">Space / M</span></button>
+    <button id="stampBtn" title="Stamp the word or line being sung right now — shortcut: Space or M"><svg class="i"><use href="#i-stamp"/></svg>STAMP <span class="k">Space / M</span></button>
     <span id="clock">00:00.000</span>
     <div id="hdrStats" title="Words stamped, out of the words loaded">
       <span class="n"><b id="statStamped">0</b> / <b id="statWords">0</b></span>
@@ -1138,40 +1579,38 @@
       <span class="bar"><i id="statBar"></i></span>
     </div>
     <button id="editTextBtn" aria-pressed="false"
-            title="Edit the words here — type over one, or put a space in it to split it in two (shortcut: W)">✏ <span class="k">Edit words</span></button>
+            title="Edit the words here — type over one, or put a space in it to split it in two (shortcut: W)"><svg class="i"><use href="#i-pencil"/></svg><span class="k">Edit words</span></button>
     <button id="timesBtn" aria-pressed="false"
-            title="Show every stamped word's time under it (shortcut: T)"><span class="full">⏱ Word times</span><span class="short">⏱ Times</span></button>
-    <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false">🎞 <span class="k">Timeline</span></button>
+            title="Show every stamped word's time under it (shortcut: T)"><svg class="i"><use href="#i-clock"/></svg><span class="full">Word times</span><span class="short">Times</span></button>
+    <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false"><svg class="i"><use href="#i-timeline"/></svg><span class="k">Timeline</span></button>
   </div>
   <div id="timelinePanel">
     <div id="tlBar">
-      <button id="tlBack5" title="Back 5 seconds">⏪</button>
-      <button id="tlPlay" class="primary" title="Play / pause">▶</button>
-      <button id="tlFwd5" title="Forward 5 seconds">⏩</button>
+      <button id="tlBack5" class="icon-btn" title="Back 5 seconds" aria-label="Back 5 seconds"><svg class="i"><use href="#i-back"/></svg></button>
+      <button id="tlPlay" class="primary icon-btn" title="Play / pause" aria-label="Play"><svg class="i f"><use href="#i-play"/></svg></button>
+      <button id="tlFwd5" class="icon-btn" title="Forward 5 seconds" aria-label="Forward 5 seconds"><svg class="i"><use href="#i-fwd"/></svg></button>
       <span id="tlClock">0:00.0 <span>/ 0:00.0</span></span>
       <span id="tlSpeed">
-        <button id="spdDown" title="Slower (shortcut: −)">➖</button>
-        <button id="spdReset" title="Back to normal speed (shortcut: 0)">⚡ 1.0×</button>
-        <button id="spdUp" title="Faster (shortcut: =)">➕</button>
+        <button id="spdDown" class="icon-btn" title="Slower (shortcut: −)" aria-label="Slower"><svg class="i"><use href="#i-minus"/></svg></button>
+        <button id="spdReset" title="Back to normal speed (shortcut: 0)">1.0×</button>
+        <button id="spdUp" class="icon-btn" title="Faster (shortcut: =)" aria-label="Faster"><svg class="i"><use href="#i-plus"/></svg></button>
       </span>
       <audio id="player" controls></audio>
       <span id="tlSpacer"></span>
-      <button id="tlZoomOut" class="tl-only" title="Zoom out">🔍−</button>
-      <button id="tlZoomIn" class="tl-only" title="Zoom in">🔍+</button>
+      <button id="tlZoomOut" class="tl-only icon-btn" title="Zoom out" aria-label="Zoom out"><svg class="i"><use href="#i-zoom-out"/></svg></button>
+      <button id="tlZoomIn" class="tl-only icon-btn" title="Zoom in" aria-label="Zoom in"><svg class="i"><use href="#i-zoom-in"/></svg></button>
       <button id="tlFit" class="tl-only" title="Fit the whole song">Fit</button>
-      <label class="hint tl-only" id="tlWordsRow" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;">
-        <input type="checkbox" id="tlWords" checked> Words
+      <label class="chip tl-only" id="tlWordsRow" title="Show a row of word blocks under each line">
+        <input type="checkbox" id="tlWords" checked>Words
       </label>
-      <label class="hint tl-only" id="tlAutoRow" title="Show the word row only once you zoom in far enough to read the words"
-             style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
-        <input type="checkbox" id="tlAutoWords"> auto
+      <label class="chip tl-only" id="tlAutoRow" title="Show the word row only once you zoom in far enough to read the words">
+        <input type="checkbox" id="tlAutoWords"><span class="full">Only zoomed in</span><span class="short">Zoomed</span>
       </label>
-      <label class="hint tl-only" id="tlEnRow" title="Show a row for the English words — drag one to place its stamp by hand"
-             style="display:flex;gap:5px;align-items:center;cursor:pointer;margin:0;white-space:nowrap;">
-        <input type="checkbox" id="tlEn" checked> 🌐
+      <label class="chip tl-only" id="tlEnRow" title="Show a row for the English words — drag one to place its stamp by hand">
+        <input type="checkbox" id="tlEn" checked><svg class="i"><use href="#i-english"/></svg><span class="full">English</span><span class="short">EN</span>
       </label>
-      <button id="tlHelpBtn" class="tl-only" title="How the timeline works">?</button>
-      <button id="tlClose" title="Hide the timeline tracks">⌄</button>
+      <button id="tlHelpBtn" class="tl-only icon-btn" title="How the timeline works" aria-label="How the timeline works"><svg class="i"><use href="#i-help"/></svg></button>
+      <button id="tlClose" class="icon-btn" title="Hide the timeline tracks" aria-label="Hide the timeline tracks" aria-expanded="true"><svg class="i"><use href="#i-chevron-down"/></svg></button>
     </div>
     <div id="tlScroll">
       <div id="tlInner">
@@ -1185,20 +1624,21 @@
       (its words come along), or drag its edges to change where it starts and ends. The row
       underneath holds one block per word. Dragging a word — or the seam between two words —
       moves only where that word starts; the words either side keep their own timings and just
-      grow or shrink to meet it. A word can't be dragged past its neighbours. The 🌐 row below
-      that is the English: its words follow the Gujarati until you drag one, which places it by
+      grow or shrink to meet it. A word can't be dragged past its neighbours. The English row below
+      that is the English words: its words follow the Gujarati until you drag one, which places it by
       hand for good — double-click it to hand it back. Click the ruler to jump. Everything you change here is the same timing the words above and the
       exported SRT use.</div>
   </div>
   <div id="placeholder">
-    <p style="font-size:22px;margin-bottom:14px;">👋 Welcome</p>
+    <div class="ph-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></div>
+    <p class="ph-title">Welcome to Word Stamper</p>
     <p><b>Load an audio file</b> and <b>paste your lyrics</b> — or just <b>drag &amp; drop</b> them anywhere on this page.</p>
-    <p>New here? Open <b>⋮ → ❓ Help</b> for the full guide, or press <kbd>?</kbd> for keyboard shortcuts.</p>
+    <p class="ph-sub">New here? Open <b><svg class="i"><use href="#i-more"/></svg> menu → Help</b> for the full guide, or press <kbd>?</kbd> for keyboard shortcuts.</p>
   </div>
   <div id="wordsArea"></div>
 </div>
 
-<div id="editHint">Type to change a word · <b>space</b> splits it in two · <b>Esc</b> or ✏ to stop</div>
+<div id="editHint">Type to change a word · <b>space</b> splits it in two · <b>Esc</b> or <svg class="i"><use href="#i-pencil"/></svg> to stop</div>
 
 <div id="sizeRail">
   <span class="cap" style="font-size:15px;">A</span>
@@ -1209,18 +1649,18 @@
 </div>
 
 <div class="overlay" id="previewOverlay">
-  <button id="previewClose">✖ Close</button>
-  <div id="previewText">🎵</div>
+  <button id="previewClose"><svg class="i"><use href="#i-x"/></svg>Close</button>
+  <div id="previewText"><svg class="i"><use href="#i-music"/></svg></div>
   <div id="previewTextEn"></div>
-  <button id="previewPlay" class="primary">▶ Play / Pause</button>
+  <button id="previewPlay" class="primary"><svg class="i f"><use href="#i-play"/></svg>Play / Pause</button>
 </div>
 
 <div class="overlay" id="videoModal">
   <div class="modal" id="videoBox">
     <div class="modal-head">
-      <b>🎬 Export video</b>
+      <b>Export video</b>
       <span id="vidResBadge">1080 × 1920</span>
-      <button id="videoClose" title="Close the video panel">✖</button>
+      <button id="videoClose" class="x-btn" title="Close the video panel" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div id="vidCols">
       <div id="vidSettingsCol">
@@ -1234,8 +1674,8 @@
         <div class="vid-pane on" id="vidPaneVideo">
         <h2>Format</h2>
         <select id="vidFormat" style="width:100%;">
-          <option value="vertical" selected>📱 Vertical (reels / shorts)</option>
-          <option value="horizontal">🖥 Landscape</option>
+          <option value="vertical" selected>Vertical (reels / shorts)</option>
+          <option value="horizontal">Landscape</option>
         </select>
         <select id="vidQuality" style="width:100%;margin-top:6px;">
           <option value="hd" selected>Full HD — 1080p</option>
@@ -1256,12 +1696,12 @@
         <div class="hint" id="vidQualityNote"></div>
         <h2>Background</h2>
         <select id="vidBg" style="width:100%;margin-bottom:6px;">
-          <option value="black" selected>⬛ Black</option>
-          <option value="green">🟩 Green screen (for video editors)</option>
+          <option value="black" selected>Black</option>
+          <option value="green">Green screen (for video editors)</option>
         </select>
         <div class="btn-row">
-          <label class="filelabel" for="vidBgFile" style="flex:1;">🖼 Image / video…</label>
-          <button id="vidBgRemove" title="Remove the background" style="display:none;">✖</button>
+          <label class="filelabel" for="vidBgFile" style="flex:1;"><svg class="i"><use href="#i-image"/></svg>Image / video…</label>
+          <button id="vidBgRemove" class="icon-btn" title="Remove the background" aria-label="Remove the background" style="display:none;"><svg class="i"><use href="#i-x"/></svg></button>
         </div>
         <input type="file" id="vidBgFile" accept="image/*,video/*">
         <div class="hint">A background image or video replaces the flat colour and is scaled to fill the frame.</div>
@@ -1293,16 +1733,16 @@
         </select>
         <h2>Highlight</h2>
         <select id="vidStyle" style="width:100%;">
-          <option value="box" selected>🔲 Filled box behind the word</option>
-          <option value="text">✨ Coloured text</option>
-          <option value="fill">🌊 Fill the line as it is sung</option>
+          <option value="box" selected>Filled box behind the word</option>
+          <option value="text">Coloured text</option>
+          <option value="fill">Fill the line as it is sung</option>
         </select>
         <h2>Position on screen</h2>
         <select id="vidPos" style="width:100%;">
-          <option value="center" selected>📍 Centre</option>
-          <option value="bottom">📍 Bottom</option>
-          <option value="top">📍 Top</option>
-          <option value="custom">🎚 Custom…</option>
+          <option value="center" selected>Centre</option>
+          <option value="bottom">Bottom</option>
+          <option value="top">Top</option>
+          <option value="custom">Custom…</option>
         </select>
         <input type="range" id="vidPosY" min="5" max="95" value="50">
         <label class="hint">Move sideways</label>
@@ -1311,12 +1751,14 @@
         <input type="range" id="vidRotate" min="-180" max="180" value="0">
 
         <details id="vidEnBox">
-          <summary>▸ English line</summary>
-          <label class="hint" id="vidEnglishRow" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
-            <input type="checkbox" id="vidEnglish" checked> Show the English line
+          <summary class="disclose">English line</summary>
+          <label class="toggle" id="vidEnglishRow">
+            <span>Show the English line</span>
+            <input type="checkbox" id="vidEnglish" role="switch" checked>
           </label>
-          <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:8px;">
-            <input type="checkbox" id="vidEnMatch"> Use every Gujarati text setting
+          <label class="toggle">
+            <span>Use every Gujarati text setting</span>
+            <input type="checkbox" id="vidEnMatch" role="switch">
           </label>
           <div class="hint">Font, weight, size, glow, colours, rotation and sideways position all
             come from the Gujarati line. Only the gap below stays yours.</div>
@@ -1338,8 +1780,9 @@
             <option value="600" selected>Weight: semi-bold</option>
             <option value="700">Weight: bold</option>
           </select>
-          <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:8px;">
-            <input type="checkbox" id="vidEnSameColor" checked> Use the Gujarati colours
+          <label class="toggle">
+            <span>Use the Gujarati colours</span>
+            <input type="checkbox" id="vidEnSameColor" role="switch" checked>
           </label>
           <div class="vid-colors" id="vidEnColors" style="display:none;margin-top:6px;">
             <div><label class="hint">Active</label><input type="color" id="vidEnActiveColor" value="#34d399"></div>
@@ -1350,15 +1793,15 @@
         </details>
 
         <details id="vidFontBox">
-          <summary>▸ Custom fonts</summary>
-          <label class="filelabel" for="vidFontFile" style="width:100%;">⬆ Add a font file (.ttf .otf .woff2)…</label>
+          <summary class="disclose">Custom fonts</summary>
+          <label class="filelabel" for="vidFontFile" style="width:100%;"><svg class="i"><use href="#i-font"/></svg>Add a font file (.ttf .otf .woff2)…</label>
           <input type="file" id="vidFontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff2">
           <div id="vidFontList"></div>
           <div class="hint">Added fonts show up in both font lists above and are packed into the saved project, so the same lettering follows the file to another computer.</div>
         </details>
 
         <details id="vidShadowBox">
-          <summary>▸ Shadow &amp; outline</summary>
+          <summary class="disclose">Shadow &amp; outline</summary>
           <label class="hint">Shadow size (blur)</label>
           <input type="range" id="vidShadow" min="0" max="60" value="8">
           <label class="hint">Shadow darkness (%)</label>
@@ -1379,10 +1822,10 @@
         <div class="vid-pane" id="vidPaneLines">
         <h2>How the lyrics move</h2>
         <select id="vidMotion" style="width:100%;">
-          <option value="scroll" selected>📜 Continuous scroll — for singing along</option>
-          <option value="slide">⤴ One line at a time — slide up</option>
-          <option value="fade">🌗 One line at a time — crossfade</option>
-          <option value="cut">✂ One line at a time — instant cut</option>
+          <option value="scroll" selected>Continuous scroll — for singing along</option>
+          <option value="slide">One line at a time — slide up</option>
+          <option value="fade">One line at a time — crossfade</option>
+          <option value="cut">One line at a time — instant cut</option>
         </select>
         <div class="hint" id="vidMotionNote"></div>
         <div id="vidScrollOpts">
@@ -1401,13 +1844,15 @@
         <div class="hint">How far apart the lines sit on the page. The gap between a
           Gujarati line and its own English line is set separately, under Text.</div>
         <h2>Surrounding lines</h2>
-        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;">
-          <input type="checkbox" id="vidNextLine" checked> Show the lines around the one being sung
+        <label class="toggle">
+          <span>Show the lines around the one being sung</span>
+          <input type="checkbox" id="vidNextLine" role="switch" checked>
         </label>
         <div class="hint">Painted at full strength in the “Other lines” colour, so the lines ahead
           can be read rather than squinted at.</div>
-        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-top:6px;">
-          <input type="checkbox" id="vidOtherMatch" checked> Style them like the line being sung
+        <label class="toggle">
+          <span>Style them like the line being sung</span>
+          <input type="checkbox" id="vidOtherMatch" role="switch" checked>
         </label>
         <div id="vidOtherOwn" style="display:none;">
           <label class="hint" style="margin-top:6px;">Font</label>
@@ -1435,7 +1880,7 @@
         <div class="hint">Held on screen from the start of the video until the first stamp.</div>
 
         <details id="vidWmBox">
-          <summary>▸ Watermark &amp; logo</summary>
+          <summary class="disclose">Watermark &amp; logo</summary>
           <label class="hint">Watermark text</label>
           <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
           <label class="hint" style="margin-top:6px;">Text position</label>
@@ -1448,8 +1893,8 @@
             <option value="tl">Top left</option>
           </select>
           <div class="btn-row" style="margin-top:8px;">
-            <label class="filelabel" for="vidWmFile" style="flex:1;">🏷 Logo (PNG)…</label>
-            <button id="vidWmRemove" title="Remove the logo" style="display:none;">✖</button>
+            <label class="filelabel" for="vidWmFile" style="flex:1;"><svg class="i"><use href="#i-image"/></svg>Logo (PNG)…</label>
+            <button id="vidWmRemove" class="icon-btn" title="Remove the logo" aria-label="Remove the logo" style="display:none;"><svg class="i"><use href="#i-x"/></svg></button>
           </div>
           <input type="file" id="vidWmFile" accept="image/*">
           <select id="vidWmMode" style="width:100%;margin-top:6px;">
@@ -1476,11 +1921,11 @@
         </div>
 
         <div id="vidFooter">
-          <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;">⏺ Export video — made in this browser</button>
+          <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;"><svg class="i"><use href="#i-video"/></svg>Export video — made in this browser</button>
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
-            <button id="vidCancelBtn" title="Stop this export and discard it — on the server too" class="danger">✖ Stop</button>
+            <button id="vidCancelBtn" title="Stop this export and discard it — on the server too" class="danger"><svg class="i f"><use href="#i-stop"/></svg>Stop</button>
           </div>
           <div id="vidResult" style="display:none;margin-top:10px;"></div>
           <div class="hint" id="vidFooterNote" style="margin-top:6px;"></div>
@@ -1489,9 +1934,9 @@
       <div id="vidPreviewCol">
         <div id="vidStage"><canvas id="videoCanvas" width="1080" height="1920"></canvas></div>
         <div id="vidTransport">
-          <button id="vidPlayBtn" title="Play / pause">▶</button>
-          <button id="vidRestartBtn" title="Back to the start">⟲</button>
-          <button id="vidFullBtn" title="Full screen preview">⛶</button>
+          <button id="vidPlayBtn" class="icon-btn" title="Play / pause" aria-label="Play"><svg class="i f"><use href="#i-play"/></svg></button>
+          <button id="vidRestartBtn" class="icon-btn" title="Back to the start" aria-label="Back to the start"><svg class="i"><use href="#i-restart"/></svg></button>
+          <button id="vidFullBtn" class="icon-btn" title="Full screen preview" aria-label="Full screen preview"><svg class="i"><use href="#i-full"/></svg></button>
           <input type="range" id="vidSeek" min="0" max="1000" value="0" title="Scrub the song">
           <span id="vidTime">0:00 / 0:00</span>
         </div>
@@ -1503,8 +1948,8 @@
 <div class="overlay" id="saveModal">
   <div class="modal">
     <div class="modal-head">
-      <b>💾 Save project</b>
-      <button id="saveClose" title="Cancel">✖</button>
+      <b>Save project</b>
+      <button id="saveClose" class="x-btn" title="Cancel" aria-label="Cancel"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="hint" style="margin-bottom:10px;">Tick what should travel inside the file. Anything
       you include is restored automatically when the project is opened on another computer.</div>
@@ -1512,7 +1957,7 @@
     <div class="hint" id="saveSize" style="margin-top:10px;"></div>
     <div class="btn-row" style="margin-top:12px;">
       <button id="saveCancel">Cancel</button>
-      <button id="saveGo" class="primary">💾 Save file</button>
+      <button id="saveGo" class="primary">Save file</button>
     </div>
   </div>
 </div>
@@ -1520,9 +1965,9 @@
 <div class="overlay" id="editModal">
   <div class="modal">
     <div class="modal-head">
-      <button id="editPrev">⏮ Prev</button>
+      <button id="editPrev"><svg class="i"><use href="#i-chevron-left"/></svg>Prev</button>
       <b id="editTitle">Line 1</b>
-      <button id="editNext">Next ⏭</button>
+      <button id="editNext">Next<svg class="i"><use href="#i-chevron-right"/></svg></button>
     </div>
     <div class="input-group">
       <label id="editTextLabel">Line text — edit words freely (stamps kept); type <b>/</b> to split the line there</label>
@@ -1548,10 +1993,10 @@
         <button data-t="end" data-d="0.1" title="End 100ms later">+100</button>
       </div>
     </div>
-    <button id="editPreview" style="width:100%;margin-bottom:8px;">▶ Preview time (auto-stop)</button>
+    <button id="editPreview" style="width:100%;margin-bottom:10px;"><svg class="i f"><use href="#i-play"/></svg>Preview time (auto-stop)</button>
     <div class="btn-row">
       <button id="editCancel">Cancel</button>
-      <button id="editSave" class="primary">💾 Save &amp; close</button>
+      <button id="editSave" class="primary">Save &amp; close</button>
     </div>
     <div class="modal-hint">
       <kbd>I</kbd> in &nbsp; <kbd>O</kbd> out &nbsp; <kbd>←</kbd><kbd>→</kbd> start ±50ms &nbsp;
@@ -1565,16 +2010,16 @@
 <div class="overlay" id="shortcutsModal">
   <div class="modal">
     <div class="modal-head">
-      <b>⌨ Keyboard shortcuts</b>
-      <button id="shortcutsClose" title="Close">✖</button>
+      <b>Keyboard shortcuts</b>
+      <button id="shortcutsClose" class="x-btn" title="Close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <table class="sc-table">
       <tr class="sc-group"><td colspan="2">Stamping</td></tr>
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp the next word / line</td></tr>
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
-      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b>⏱ Word times</b> in the top bar)</td></tr>
-      <tr><td><kbd>W</kbd></td><td>Edit the words on the page (<b>✏ Edit words</b>); <kbd>Esc</kbd> stops</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b><svg class="i"><use href="#i-clock"/></svg> Word times</b> in the top bar)</td></tr>
+      <tr><td><kbd>W</kbd></td><td>Edit the words on the page (<b><svg class="i"><use href="#i-pencil"/></svg> Edit words</b>); <kbd>Esc</kbd> stops</td></tr>
       <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
       <tr><td><kbd>⇧↑</kbd> <kbd>⇧↓</kbd></td><td>Move the cursor a line up / down</td></tr>
       <tr><td>Click a word</td><td>Put the cursor there — playback is left alone</td></tr>
@@ -1610,18 +2055,18 @@
 <div class="overlay" id="helpModal">
   <div class="modal">
     <div class="modal-head">
-      <b>❓ How to use</b>
-      <button id="helpClose" title="Close">✖</button>
+      <b>How to use Word Stamper</b>
+      <button id="helpClose" class="x-btn" title="Close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div id="helpBody">
-      <p><b>Getting started</b></p>
+      <h3>Getting started</h3>
       <p>1. <b>Load your MP3</b> with the button at the top — or <b>drag &amp; drop</b> files anywhere on the page (audio, lyrics .txt, project .json, .srt).</p>
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
-      <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> — or the <b>⏱ STAMP</b> button in the top bar — exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
-      <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the ⋮ menu.</p>
-      <p>5. 🎬 <b>Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
+      <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> — or the <b><svg class="i"><use href="#i-stamp"/></svg> STAMP</b> button in the top bar — exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
+      <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the <b><svg class="i"><use href="#i-more"/></svg> menu</b>.</p>
+      <p>5. <b><svg class="i"><use href="#i-video"/></svg> Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
-      <p><b>🌊 Fill the line as it is sung</b> (Video → Style) puts the whole line up in the base
+      <p><b>Fill the line as it is sung</b> (Text → Highlight) puts the whole line up in the base
         colour and lets the active colour creep through it in time with the words, the way a karaoke
         track fills. The other two styles colour one word at a time instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
@@ -1630,33 +2075,33 @@
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
       <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
-      <p style="margin-top:10px;"><b>Stamping modes</b></p>
+      <h3>Stamping modes</h3>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
-      <p><b>Re-stamp mode</b> (checkbox): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite stamps you have already made, while the song plays.</p>
-      <p><b>✏ Edit words</b> (or <kbd>W</kbd>) makes the words on the page editable: type over one, or put a space in the middle of one to split it in two. The piece you split off keeps the time of the word it came from, so the rest of the line does not move. Whatever you change is written straight back to the lyrics boxes, which is the same path an edit typed into those boxes takes — there is only one copy of the lyrics.</p>
+      <p><b>Re-stamp mode</b> (the switch under Stamping): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite stamps you have already made, while the song plays.</p>
+      <p><b><svg class="i"><use href="#i-pencil"/></svg> Edit words</b> (or <kbd>W</kbd>) makes the words on the page editable: type over one, or put a space in the middle of one to split it in two. The piece you split off keeps the time of the word it came from, so the rest of the line does not move. Whatever you change is written straight back to the lyrics boxes, which is the same path an edit typed into those boxes takes — there is only one copy of the lyrics.</p>
       <p><b>⌘Z</b> / <b>Ctrl+Z</b> undoes in the lyrics boxes, a word or a line at a time, and <kbd>⇧</kbd> with it redoes. The Gujarati and the English each keep their own history.</p>
-      <p>Click any word to put the cursor there. The song is left exactly where it is, so you can reposition the cursor mid-verse without losing your place; <kbd>⇧←</kbd> / <kbd>⇧→</kbd> step it a word at a time and <kbd>⇧↑</kbd> / <kbd>⇧↓</kbd> a line at a time. <b>Double-click</b> a stamped word to play the song from it. Each line's <b>🗑</b> button deletes that line's stamps.</p>
-      <p style="margin-top:10px;"><b>Editing</b></p>
-      <p><b>✏ Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
+      <p>Click any word to put the cursor there. The song is left exactly where it is, so you can reposition the cursor mid-verse without losing your place; <kbd>⇧←</kbd> / <kbd>⇧→</kbd> step it a word at a time and <kbd>⇧↑</kbd> / <kbd>⇧↓</kbd> a line at a time. <b>Double-click</b> a stamped word to play the song from it. Each line's <b><svg class="i"><use href="#i-trash"/></svg></b> button deletes that line's stamps.</p>
+      <h3>Editing</h3>
+      <p><b><svg class="i"><use href="#i-pencil"/></svg> Edit</b> (or <kbd>E</kbd>) opens the editor — line start/end in line modes, single words in word mode. Type <b>/</b> in the line text to split the line there. Changing a line's end also moves the next line's start, and moving a start drags the line's word stamps along.</p>
       <p>The lyrics box stays editable after stamping — fix any word, or split/merge lines, and the timing is kept.</p>
-      <p><b>🌐 English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
-      <p style="margin-top:10px;"><b>Light or dark</b></p>
-      <p>Under <b>⋮ → Appearance</b> you can pick <b>light</b>, <b>dark</b>, or let it follow your
+      <p><b><svg class="i"><use href="#i-english"/></svg> English lyrics</b> (optional, in the Lyrics section): one English line per Gujarati line. It appears under that line in the line-by-line SRT and the full preview — stamps always come from the Gujarati lines. As a transliteration, each English word pairs with the Gujarati word at the same position: it highlights along during playback and shares its stamp in the word-by-word SRT.</p>
+      <h3>Light or dark</h3>
+      <p>Under <b><svg class="i"><use href="#i-more"/></svg> menu → Appearance</b> you can pick <b>light</b>, <b>dark</b>, or let it follow your
         computer's setting. The choice is remembered on this device and is not part of the project,
         so a project you share does not force your theme on anyone else. Light is the default;
         pick <b>match my system</b> if you would rather it follow your computer. The exported video is
         unaffected either way — it always looks exactly as you designed it.</p>
-      <p style="margin-top:10px;"><b>⛓ Lines read together</b></p>
-      <p>A couplet is sung as one thing, so it has to arrive on screen as one. The <b>⛓</b> beside a
+      <h3>Lines read together</h3>
+      <p>A couplet is sung as one thing, so it has to arrive on screen as one. The <b><svg class="i"><use href="#i-link"/></svg> Group with next</b> button beside a
         line joins it to the <b>line below it</b>. To make lines 1 and 2 one group and lines 3 and 4
-        another, press ⛓ on <b>line 1</b> and on <b>line 3</b> — not on line 2, which would join the
-        two groups into one run of four. Hovering ⛓ outlines the two lines it would affect.</p>
-      <p>Press it on consecutive lines for a bigger group: ⛓ on lines 1 and 2 makes one group of
+        another, press it on <b>line 1</b> and on <b>line 3</b> — not on line 2, which would join the
+        two groups into one run of four. Hovering it outlines the two lines it would affect.</p>
+      <p>Press it on consecutive lines for a bigger group: pressing it on lines 1 and 2 makes one group of
         three. Each group gets its own background colour and a badge saying how many lines it holds,
         and the colour stays with it. Grouped lines scroll, highlight and arrive together in the
         full preview and the exported video, and each line of a group carries its own English
         directly underneath it — Gujarati, its English, then the next Gujarati and its English.</p>
-      <p style="margin-top:10px;"><b>🎞 Timeline</b></p>
+      <h3>Timeline</h3>
       <p>The <b>player is always along the bottom</b> of the window — play, skip, speed and the
         scrubber — so the song is never more than one click away. The <b>Timeline</b> button, or the
         chevron at the right of that bar, unfolds a track view of the whole kirtan above it: every
@@ -1673,9 +2118,9 @@
         touching the rest of the line. Untick <b>Words</b> to hide that row, or tick <b>only when
         zoomed in</b> to have it appear by itself once you zoom close enough for the words to be
         readable.</p>
-      <p style="margin-top:10px;"><b>Checking your work</b></p>
-      <p>During playback the current word/line highlights karaoke-style; 📺 <b>Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
-      <p style="margin-top:10px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
+      <h3>Checking your work</h3>
+      <p>During playback the current word/line highlights karaoke-style; <b><svg class="i"><use href="#i-preview"/></svg> Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
+      <p style="margin-top:18px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
     </div>
   </div>
 </div>
@@ -1683,8 +2128,8 @@
 <div class="overlay" id="lyricsModal">
   <div class="modal big">
     <div class="modal-head">
-      <b>📝 Lyrics — one subtitle line per text line</b>
-      <button id="lyricsFullClose" title="Close the full-screen editor">✖</button>
+      <b>Lyrics — one subtitle line per text line</b>
+      <button id="lyricsFullClose" class="x-btn" title="Close the full-screen editor" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div id="bigCols">
       <div class="bigcol">
@@ -1694,7 +2139,7 @@
       </div>
       <div id="lyricsNums" aria-hidden="true"><div class="pad"></div><div id="lyricsNumsInner"></div></div>
       <div class="bigcol">
-        <label class="hint">🌐 English (optional) — one line per Gujarati line
+        <label class="hint">English (optional) — one line per Gujarati line
           <b id="lyricsEnBigN"></b></label>
         <textarea id="lyricsEnBig" placeholder="Line 1 pairs with Gujarati line 1…&#10;Leave a line blank to skip it."></textarea>
       </div>
@@ -1709,8 +2154,8 @@
 <div class="overlay" id="dataModal">
   <div class="modal">
     <div class="modal-head">
-      <b id="dataTitle">💾 Data box</b>
-      <button id="dataClose" title="Close">✖</button>
+      <b id="dataTitle">Project data</b>
+      <button id="dataClose" class="x-btn" title="Close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <textarea id="dataText"></textarea>
     <div class="btn-row" id="dataBtns"></div>
@@ -1719,7 +2164,7 @@
 
 <div id="dropOverlay">
   <div class="box">
-    📥 Drop to load<br>
+    <svg class="i"><use href="#i-drop"/></svg>Drop to load
     <span>audio (mp3 / wav / m4a) &nbsp;·&nbsp; lyrics .txt &nbsp;·&nbsp; project .json &nbsp;·&nbsp; .srt</span>
   </div>
 </div>
@@ -1760,6 +2205,16 @@
   let editOrigEnd = NaN;       // the end value the modal opened with
 
   const $ = id => document.getElementById(id);
+  // a line icon from the sprite at the top of <body>, as markup
+  const ic = (name, solid) => '<svg class="i' + (solid ? ' f' : '') +
+    '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  // an icon-only button names itself, for a screen reader and for the eye
+  function setIcon(el, name, label, solid) {
+    if (el.dataset.icon === name) return;
+    el.dataset.icon = name;
+    el.innerHTML = ic(name, solid);
+    el.setAttribute('aria-label', label);
+  }
   const player = $('player');
   const wordsArea = $('wordsArea');
 
@@ -1768,7 +2223,8 @@
   // all: focus moves into the dialog when it opens, Tab stays inside it, and
   // focus returns to whatever opened it. Without this a keyboard user tabs
   // through the page hidden behind the scrim.
-  const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  // a[href], not [href]: an icon's <svg><use href> is not something Tab can reach
+  const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
   let focusReturn = null;
 
   function dialogOpen() {
@@ -1930,7 +2386,7 @@
   let awaitingEnd = false;
 
   function refreshStampBtn() {
-    $('stampBtn').innerHTML = (awaitingEnd ? '⏹ STAMP END' : '⏱ STAMP') +
+    $('stampBtn').innerHTML = (awaitingEnd ? ic('flag') + 'STAMP END' : ic('stamp') + 'STAMP') +
       ' <span class="k">Space / M</span>';
   }
 
@@ -2021,9 +2477,9 @@
         const head = document.createElement('div');
         head.className = 'line-head';
         head.innerHTML =
-          '<button class="stampline" data-line="' + ln + '">⏱ Stamp</button>' +
-          '<button class="editline">✏ Edit</button>' +
-          '<button class="delline" title="Delete this line\'s stamps">🗑</button>' +
+          '<button class="stampline" data-line="' + ln + '">' + ic('stamp') + 'Stamp</button>' +
+          '<button class="editline">' + ic('pencil') + 'Edit</button>' +
+          '<button class="delline" title="Delete this line\'s stamps" aria-label="Delete this line\'s stamps">' + ic('trash') + '</button>' +
           '<button class="joinline" data-line="' + ln + '"></button>' +
           '<span class="line-badge" data-line="' + ln + '"></span>';
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
@@ -2577,7 +3033,7 @@
       d.dataset.line = i;
       const globe = document.createElement('span');
       globe.className = 'globe';
-      globe.textContent = '🌐';
+      globe.innerHTML = ic('english');
       d.appendChild(globe);
       list.forEach((e, k) => {
         const sp = document.createElement('span');
@@ -2636,7 +3092,7 @@
       const ln = +b.dataset.line;
       const on = !!lineJoin[ln];
       const last = ln >= lineCount - 1;
-      b.textContent = on ? '⛓ Grouped' : '⛓ Group with next';
+      b.innerHTML = ic('link') + (on ? 'Grouped' : 'Group with next');
       b.classList.toggle('on', on);
       b.style.display = last ? 'none' : '';
       b.title = on ? 'Line ' + (ln + 1) + ' and line ' + (ln + 2) +
@@ -2667,9 +3123,9 @@
     const s = lineStartTime(line);
     const e = lineEndTime(line);
     btn.classList.toggle('stamped', s !== null);
-    btn.textContent = s !== null ? '✓ Line ' + (line + 1) : '⏱ Stamp';
-    badge.textContent = '[' + (s !== null ? s.toFixed(2) + 's' : '--') +
-                        ' → ' + (e !== null ? e.toFixed(2) + 's' : '--') + ']';
+    btn.innerHTML = s !== null ? ic('check') + 'Line ' + (line + 1) : ic('stamp') + 'Stamp';
+    badge.textContent = (s !== null ? s.toFixed(2) + 's' : '–') +
+                        ' → ' + (e !== null ? e.toFixed(2) + 's' : '–');
   }
 
   function updateCursor(i) {
@@ -2759,7 +3215,7 @@
   function stamp() {
     if (!words.length) { toast('Load words first', true); return; }
     if (!player.src) { toast('Load an audio file first', true); return; }
-    if (cursor >= words.length) { toast('All words stamped ✔'); return; }
+    if (cursor >= words.length) { toast('All words stamped'); return; }
     // once the song has finished, currentTime sticks at the duration, so every
     // further press would stamp the identical time — invisible until export
     if (player.ended || (isFinite(player.duration) && player.duration > 0 &&
@@ -3101,7 +3557,7 @@
     render();
     toast(added > 0
       ? (estimated
-          ? 'Line split into ' + segs.length + ' — start estimated, fine-tune with ✏ Edit'
+          ? 'Line split into ' + segs.length + ' — start estimated, fine-tune with Edit'
           : 'Line split into ' + segs.length + ' — starts taken from the word stamps')
       : 'Line ' + (ln + 1) + ' text updated — stamps kept');
     return added > 0 ? 'split' : true;
@@ -3188,7 +3644,7 @@
     btn.style.flex = '1';
     if (loadMode) {
       btn.className = 'primary';
-      btn.textContent = '✅ Load now';
+      btn.innerHTML = ic('check') + 'Load now';
       btn.addEventListener('click', () => {
         try {
           const d = JSON.parse(tx.value);
@@ -3201,7 +3657,7 @@
       });
     } else {
       btn.className = 'primary';
-      btn.textContent = '📋 Copy all';
+      btn.innerHTML = ic('copy') + 'Copy all';
       btn.addEventListener('click', () => {
         tx.select();
         const done = () => { toast('Copied to clipboard'); closeDataBox(); };
@@ -3377,7 +3833,8 @@
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
-        $('logoutBtn').textContent = '🚪 Logout — ' + d.user;
+        $('logoutBtn').innerHTML = ic('logout');
+        $('logoutBtn').append('Logout — ' + d.user);
       }
     }).catch(() => {});
   }
@@ -3388,7 +3845,7 @@
   function setSpeed(v) {
     currentSpeed = Math.min(3, Math.max(0.3, Math.round(v * 10) / 10));
     player.playbackRate = currentSpeed;
-    $('spdReset').textContent = '⚡ ' + currentSpeed.toFixed(1) + '×';
+    $('spdReset').textContent = currentSpeed.toFixed(1) + '×';
   }
 
   function resetAll() {
@@ -3415,7 +3872,7 @@
     audioBlob = null;
     audioName = '';
     const lbl = $('audioLabel');
-    lbl.textContent = '📂 Load audio (mp3 / wav / m4a)';
+    lbl.innerHTML = ic('music') + 'Load audio';
     lbl.classList.remove('loaded');
     lbl.title = '';
     idbDeleteAudio();
@@ -3492,8 +3949,7 @@
     // are not part of the tlOpen branch
     $('tlClock').innerHTML = fmtTl(player.currentTime) +
       ' <span>/ ' + fmtTl(tlDur()) + '</span>';
-    const tlIcon = player.paused ? '▶' : '⏸';
-    if ($('tlPlay').textContent !== tlIcon) $('tlPlay').textContent = tlIcon;
+    setIcon($('tlPlay'), player.paused ? 'play' : 'pause', player.paused ? 'Play' : 'Pause', true);
     if (tlOpen) {
       const x = player.currentTime * tlPxPerSec;
       $('tlPlayhead').style.left = x + 'px';
@@ -3536,7 +3992,7 @@
     const gj = $('previewText'), en = $('previewTextEn');
     gj.innerHTML = '';
     en.innerHTML = '';
-    if (ln < 0) { gj.textContent = '🎵'; return; }
+    if (ln < 0) { gj.innerHTML = ic('music'); return; }
 
     const lit = i => lineMode() || i === active;
     grp.forEach((l, gi) => {
@@ -3616,50 +4072,62 @@
 
   function tlViewport() { return Math.max(200, $('tlScroll').clientWidth); }
 
+  // A canvas backed at the screen's own resolution. At one pixel per CSS pixel
+  // every tick and figure came out soft on a Retina screen; the drawing still
+  // works in CSS pixels, and the transform does the scaling.
+  const TL_FONT = '-apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+  function tlCanvas(c, w) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const h = +(c.dataset.h || (c.dataset.h = c.height));
+    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (c.width !== W) c.width = W;
+    if (c.height !== H) c.height = H;
+    c.style.width = w + 'px';
+    c.style.height = h + 'px';
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, h };
+  }
+
   // the ruler and waveform are only ever drawn for what is on screen, so the
   // zoom can go as deep as it likes without a canvas the size of the song
   function tlDrawRuler() {
-    const c = $('tlRuler'), ctx = c.getContext('2d');
     const w = tlViewport(), off = $('tlScroll').scrollLeft;
-    if (c.width !== w) c.width = w;
-    c.style.width = w + 'px';
-    ctx.clearRect(0, 0, c.width, c.height);
+    const { ctx, h } = tlCanvas($('tlRuler'), w);
     ctx.fillStyle = cssVar('--tl-ruler-bg');
-    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillRect(0, 0, w, h);
     // pick a tick spacing that keeps labels readable at this zoom
     const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
     const step = steps.find(v => v * tlPxPerSec >= 70) || steps[steps.length - 1];
     const first = Math.floor(off / tlPxPerSec / step) * step;
-    ctx.font = '10px ui-monospace, Menlo, monospace';
+    ctx.font = '500 10px ' + TL_FONT;
     ctx.textBaseline = 'top';
     for (let t = first; t * tlPxPerSec - off < w + 80; t += step) {
       if (t < 0) continue;
       const x = Math.round(t * tlPxPerSec - off) + 0.5;
       ctx.strokeStyle = cssVar('--tl-tick');
-      ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, c.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, h); ctx.stroke();
       ctx.fillStyle = cssVar('--tl-label');
       ctx.fillText(step >= 1 ? fmtTl(t).replace(/\.\d$/, '') : t.toFixed(2) + 's', x + 4, 3);
       const half = x + step * tlPxPerSec / 2;
       ctx.strokeStyle = cssVar('--tl-tick-faint');
-      ctx.beginPath(); ctx.moveTo(half, 19); ctx.lineTo(half, c.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(half, 19); ctx.lineTo(half, h); ctx.stroke();
     }
   }
 
   function tlDrawWave() {
-    const c = $('tlWave'), ctx = c.getContext('2d');
     const w = tlViewport(), off = $('tlScroll').scrollLeft;
-    if (c.width !== w) c.width = w;
-    c.style.width = w + 'px';
-    ctx.clearRect(0, 0, c.width, c.height);
+    const { ctx, h } = tlCanvas($('tlWave'), w);
     ctx.fillStyle = cssVar('--tl-wave-bg');
-    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillRect(0, 0, w, h);
     if (!tlPeaks) {
       ctx.fillStyle = cssVar('--tl-label');
-      ctx.font = '12px system-ui, sans-serif';
+      ctx.font = '12px ' + TL_FONT;
       ctx.fillText(audioBlob ? 'reading the waveform…' : 'load an audio file to see its waveform', 10, 30);
       return;
     }
-    const mid = c.height / 2, amp = c.height / 2 - 3;
+    const mid = h / 2, amp = h / 2 - 3;
     // a filled body with a brighter outline, the way an editor draws audio —
     // a bare 1px stroke reads as a graph rather than a waveform
     ctx.fillStyle = cssVar('--tl-wave-fill');
@@ -3682,8 +4150,8 @@
     ctx.globalAlpha = 1;
     if (audioName) {
       ctx.fillStyle = cssVar('--tl-wave-text');
-      ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText('♫ ' + audioName, 10, c.height - 10);
+      ctx.font = '500 12px ' + TL_FONT;
+      ctx.fillText('♫ ' + audioName, 10, h - 10);
     }
   }
 
@@ -3913,8 +4381,9 @@
   // the chevron folds the tracks down into the bar and back out again
   function tlRefreshToggle() {
     const b = $('tlClose');
-    b.textContent = tlOpen ? '⌄' : '⌃';
     b.title = tlOpen ? 'Hide the timeline tracks' : 'Show the timeline tracks';
+    setIcon(b, tlOpen ? 'chevron-down' : 'chevron-up', b.title);
+    b.setAttribute('aria-expanded', tlOpen ? 'true' : 'false');
     const t = $('timelineBtn');
     t.classList.toggle('on', tlOpen);
     t.setAttribute('aria-pressed', tlOpen ? 'true' : 'false');
@@ -4591,8 +5060,10 @@
       nm.style.fontFamily = '"' + f.family + '",' + VID_FONT;
       row.appendChild(nm);
       const del = document.createElement('button');
-      del.textContent = '\u2716';
+      del.innerHTML = ic('x');
+      del.className = 'icon-btn';
       del.title = 'Remove this font';
+      del.setAttribute('aria-label', 'Remove this font');
       del.addEventListener('click', () => {
         vidCustomFonts = vidCustomFonts.filter(x => x.id !== f.id);
         for (const id of ['vidFont', 'vidEnFont', 'vidOtherFont'])
@@ -6216,19 +6687,20 @@
     box.innerHTML = '';
     const p = document.createElement('div');
     p.className = 'hint warn';
-    p.textContent = '⚠ ' + (onServer ? 'Making the video on the server failed: '
-                                     : 'The frame-by-frame render failed: ') + msg;
+    p.innerHTML = ic('warn') + ' ';
+    p.append((onServer ? 'Making the video on the server failed: '
+                       : 'The frame-by-frame render failed: ') + msg);
     box.appendChild(p);
     if (onServer && vidCanUseOffline()) {
       const b = document.createElement('button');
-      b.textContent = '🎬 Make it in this browser instead';
+      b.innerHTML = ic('video') + 'Make it in this browser instead';
       b.style.cssText = 'width:100%;margin-top:6px;';
       b.addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; startOfflineRender(); });
       box.appendChild(b);
     }
     if (window.MediaRecorder) {
       const b = document.createElement('button');
-      b.textContent = '⏺ Record in real time instead';
+      b.innerHTML = ic('record') + 'Record in real time instead';
       b.style.cssText = 'width:100%;margin-top:6px;';
       b.addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; startVidRecord(); });
       box.appendChild(b);
@@ -6337,8 +6809,7 @@
     }
     const clock = fmtClock(player.currentTime || 0) + ' / ' + fmtClock(dur);
     if ($('vidTime').textContent !== clock) $('vidTime').textContent = clock;
-    const icon = player.paused ? '▶' : '⏸';
-    if ($('vidPlayBtn').textContent !== icon) $('vidPlayBtn').textContent = icon;
+    setIcon($('vidPlayBtn'), player.paused ? 'play' : 'pause', player.paused ? 'Play' : 'Pause', true);
     if (vidRecording) vidRecFrames++;
     if (vidRecording && dur > 0) {
       const pct = Math.min(100, player.currentTime / dur * 100);
@@ -6359,10 +6830,11 @@
       : vidCanUseOffline() ? 'Export: frame by frame — best quality'
       : 'Export: frame by frame — needs Chrome or Edge';
     // the button says where the video will be made, before it is pressed
-    $('vidRecordBtn').textContent = onServer ? '☁ Export video — made on the server'
-      : vidOfflineChoice() ? '⏺ Export video — made in this browser' : '⏺ Record video in real time';
+    $('vidRecordBtn').innerHTML = onServer ? ic('cloud') + 'Export video — made on the server'
+      : vidOfflineChoice() ? ic('video') + 'Export video — made in this browser'
+      : ic('record') + 'Record video in real time';
     $('vidFooterNote').textContent = onServer
-      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab; ✖ Stop, or closing the page, stops it there.'
+      ? 'Made on the server, so the video comes out the same from any device. It keeps going if you switch to another tab; Stop, or closing the page, stops it there.'
       : vidOfflineChoice()
       ? 'Draws and encodes every frame, so nothing is dropped and the sound stays in step. It keeps going if you switch away.'
       : 'Plays the song once in real time and captures this preview. Leave this tab in front — browsers stop drawing hidden tabs, which would freeze the recording.';
@@ -6711,12 +7183,12 @@
     const dl = document.createElement('a');
     dl.href = remote ? remote.download : url;
     dl.download = filename;
-    dl.textContent = '⬇ Download';
-    dl.className = 'filelabel';
+    dl.innerHTML = ic('download') + 'Download';
+    dl.className = 'filelabel primary';
     dl.style.flex = '1';
     row.appendChild(dl);
     const x = document.createElement('button');
-    x.textContent = '✖ Discard';
+    x.innerHTML = ic('trash') + 'Discard';
     x.addEventListener('click', () => {
       box.style.display = 'none';
       box.innerHTML = '';
@@ -6728,7 +7200,7 @@
     if (mobile) {
       const h = document.createElement('div');
       h.className = 'hint';
-      h.textContent = 'On phones: use ⬇ Download, or long-press the video to save it.';
+      h.textContent = 'On phones: use Download, or long-press the video to save it.';
       box.appendChild(h);
     }
     // what actually came out of the encoder, and anything worth knowing about it
@@ -6744,13 +7216,14 @@
         const el = document.createElement('div');
         el.className = 'hint warn';
         el.style.marginTop = '4px';
-        el.textContent = '⚠ ' + w;
+        el.innerHTML = ic('warn') + ' ';
+        el.append(w);
         box.appendChild(el);
       }
     });
     box.style.display = 'block';
     if (!mobile) { dl.click(); toast('Video saved: ' + filename); }
-    else toast('Video ready ✔');
+    else toast('Video ready');
   }
 
   // the video settings ride along in the project file / autosave
@@ -7318,7 +7791,8 @@
     audioName = name;
     player.src = URL.createObjectURL(blob);
     const lbl = $('audioLabel');
-    lbl.textContent = '🎵 ' + name;
+    lbl.innerHTML = ic('music');
+    lbl.append(name);
     lbl.classList.add('loaded');
     lbl.title = name;
   }
@@ -7549,7 +8023,7 @@
         setAudio(f, f.name);
         idbPutAudio(f, f.name);
         saveLocal();
-        toast('🎵 Audio loaded: ' + f.name);
+        toast('Audio loaded: ' + f.name);
       } else if (name.endsWith('.json') || name.endsWith('.srt') || name.endsWith('.txt')) {
         const reader = new FileReader();
         reader.onload = () => {
@@ -7656,12 +8130,12 @@
   $('dataClose').addEventListener('click', closeDataBox);
   $('copyDataBtn').addEventListener('click', () => {
     if (!words.length) { toast('Load words first', true); return; }
-    openDataBox('💾 Save project (copy data)', JSON.stringify(projectData(), null, 2), false);
+    openDataBox('Copy project data', JSON.stringify(projectData(), null, 2), false);
   });
-  $('pasteDataBtn').addEventListener('click', () => openDataBox('📥 Paste & load project', '', true));
+  $('pasteDataBtn').addEventListener('click', () => openDataBox('Paste project data', '', true));
   $('copySrtBtn').addEventListener('click', () => {
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    openDataBox('📋 Line SRT (copy)', buildLineSrt(), false);
+    openDataBox('Line-by-line SRT', buildLineSrt(), false);
   });
   $('stampMode').addEventListener('change', () => {
     awaitingEnd = false;

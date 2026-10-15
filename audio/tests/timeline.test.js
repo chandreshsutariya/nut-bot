@@ -323,7 +323,8 @@ const ensureTimeline = async page => {
       panel:Math.round(document.getElementById('timelinePanel').getBoundingClientRect().height),
       panelTop:Math.round(document.getElementById('timelinePanel').getBoundingClientRect().top),
       mainBottom:Math.round(document.getElementById('main').getBoundingClientRect().bottom),
-      chev:document.getElementById('tlClose').textContent,
+      // the chevron is an icon now: which one, and what it tells a screen reader
+      chev:(b=>b.dataset.icon+' '+b.getAttribute('aria-expanded'))(document.getElementById('tlClose')),
       onBtn:document.getElementById('timelineBtn').classList.contains('on')}));
     const openG=await geom();
     await page.evaluate(()=>document.getElementById('tlClose').click()); await sleep(600);
@@ -339,7 +340,7 @@ const ensureTimeline = async page => {
     ck('the bar is still docked, and nothing hides under it ('+shutG.tlh+'px)',
        shutG.tlh > 20 && shutG.mainBottom <= shutG.panelTop + 1);
     ck('the toggle says which way it goes ('+JSON.stringify(shutG.chev)+')',
-       shutG.chev==='⌃' && openG.chev==='⌄' && openG.onBtn && !shutG.onBtn);
+       shutG.chev==='chevron-up false' && openG.chev==='chevron-down true' && openG.onBtn && !shutG.onBtn);
 
     // and it actually plays from there
     await page.evaluate(()=>{document.getElementById('player').currentTime=0;
@@ -349,9 +350,9 @@ const ensureTimeline = async page => {
     await sleep(700);
     const rolling=await page.evaluate(()=>({t:document.getElementById('player').currentTime,
       clock:document.getElementById('tlClock').textContent.trim(),
-      icon:document.getElementById('tlPlay').textContent}));
+      icon:document.getElementById('tlPlay').getAttribute('aria-label')}));
     ck('▶ plays with the tracks folded ('+rolling.clock+')',
-       rolling.t>0.2 && rolling.icon==='⏸' && /^0:0/.test(rolling.clock));
+       rolling.t>0.2 && rolling.icon==='Pause' && /^0:0/.test(rolling.clock));
     await page.evaluate(()=>document.getElementById('player').pause());
 
     // folded stays folded across a reload — and the bar is still there
