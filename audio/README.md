@@ -91,6 +91,8 @@ a machine that has already run it:
 | `tests/` | browser regression suite — `cd tests && node run-all.js` |
 | `desktop/` | the Electron app: `main.js` starts the engine, `build-engine.js` freezes it |
 | `run-local.sh` / `.bat` | run the server on your own machine, no packaging |
+| `sung_lyrics.py` | the lyrics as sung, from the lyrics as written and the recording |
+| `gu_translit.py` | Gujarati in English letters, the way the transliterations here write it |
 
 ## Running it as a server
 
@@ -154,6 +156,35 @@ Keeping it in bounds:
 For a hard ceiling the operating system enforces as well, run the server
 under one: `MemoryMax=12G` in a systemd unit, `docker run --memory=12g`, or
 pm2's `max_memory_restart` (which restarts the whole server).
+
+## The lyrics as sung, and their transliteration
+
+Two tools of their own, beside everything above; nothing above uses them.
+
+    python3 sung_lyrics.py song.mp3 original.txt [--english original_en.txt]
+    python3 gu_translit.py lyrics.txt [--lexicon words.json]
+
+`sung_lyrics.py` takes the lyrics as written — each line once, the refrain
+first — and the recording, and writes the lyrics in the order they are sung:
+the refrain after every verse, a line sung twice, a part of a line sung on
+its own. It separates the voice (demucs), has the MMS aligner say which
+letter is sung every 20 ms, and finds the order of written lines that fits
+the singing best. Out come `<song>_sung.txt`, `<song>_sung_en.txt` and a
+kirtan-lyrics `<song>_sung.json` the stamper opens, and a report of which
+lines repeat and which sung lines are worth a listen. A minute or two a song.
+
+On the six kirtans made by hand here (one of them in two versions), given
+their lines once each, it gets 223 of their 237 sung lines and 1,058 of their 1,091 words exactly as
+they were made by hand, two of them line for line; half of what it gets
+wrong is on its worth-a-listen list. `python3 sung_lyrics.py --self-test` checks the decoder with
+numpy alone.
+
+`gu_translit.py` writes Gujarati in English letters the way the
+transliterations here do (ā, ṭ ḍ ṇ, l̥, sh, chh, Shree…). `learn` collects the
+words already transliterated, so they come out exactly as written before;
+`check` measures it against them. The kirtans here are written in more than
+one way, so `--long-vowels` and `--split-endings` choose between them. When a
+transliteration exists, use it — `sung_lyrics.py --english` does.
 
 ## Tests
 
