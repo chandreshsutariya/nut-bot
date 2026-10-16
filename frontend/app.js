@@ -1,18 +1,19 @@
 document.addEventListener('DOMContentLoaded', () => {
     const hostname = window.location.hostname;
     const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || window.location.protocol === 'file:';
-    const isServer = hostname === '5.9.231.70';
+    const isRender = hostname.endsWith('.onrender.com');
 
     let API_URL;
     if (isLocal) {
         API_URL = "http://localhost:9088/api/menu";
-    } else if (isServer) {
-        API_URL = "http://35.225.223.86:9088/api/menu";
-    } else {
+    } else if (isRender) {
         API_URL = "https://nut-bot-api.onrender.com/api/menu";
+    } else {
+        // On a server, the backend runs beside this page on port 9088
+        API_URL = `http://${hostname}:9088/api/menu`;
     }
 
-    console.log("Current Environment - isLocal:", isLocal, "isServer:", isServer);
+    console.log("Current Environment - isLocal:", isLocal, "isRender:", isRender);
     console.log("Using API_URL:", API_URL);
     const loader = document.getElementById('loader');
     const content = document.getElementById('content');
