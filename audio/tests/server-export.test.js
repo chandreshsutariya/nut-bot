@@ -160,7 +160,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
             { status: 'done', frames: 240, total: 240, name: 'song_karaoke.mp4', bytes: 3145728,
               width: 1080, height: 1920, fps: 60, video: 'H.264', audio: 'AAC', kbps: 320, rate: 48000,
               quality: 'x264 constant quality (CRF 8)', seconds: 12 }];
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   const statuses = new Set();
   for (let i = 0; i < 40; i++) {
     await sleep(250);
@@ -172,6 +172,8 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   const sent = seen.projects[0] || {};
   ck('the project goes up with its settings and stamps', !!sent.project && Array.isArray(sent.project.words) &&
      sent.project.words.length === 4 && !!sent.project.video);
+  ck('at one constant quality, as nothing else was asked for',
+     !!sent.project && sent.project.video.rate === 'auto' && sent.project.video.bitrate === 0);
   ck('but not the song inside it — that goes up as itself', !('audio' in (sent.project || {})) &&
      !!seen.uploads.j1audio && sha(seen.uploads.j1audio) === sha(fs.readFileSync(WAV)));
   ck('then the job is started', seen.starts === 1);
@@ -186,7 +188,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
 
   console.log('\nwhen the server fails');
   script = [{ status: 'queued', frames: 0, total: 240 }, { status: 'error', error: 'the encoder stopped: test' }];
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   let f = null;
   for (let i = 0; i < 40 && !f; i++) {
     await sleep(250);
@@ -212,7 +214,14 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   console.log('\ncancelling');
   script = [{ status: 'drawing', frames: 10, total: 240, eta: 30 }];
   const before = seen.cancels;
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  // and asked for at a bitrate this time, which the server is told
+  await page.evaluate(() => document.querySelector('input[name="vidRate"][value="small"]').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
+  await sleep(300);
+  const asked = (seen.projects[seen.projects.length - 1] || {}).project || {};
+  ck('a bitrate chosen at Export goes up with the project (' + (asked.video && asked.video.bitrate) + ' Mbps)',
+     !!asked.video && asked.video.rate === 'small' && asked.video.bitrate === 5);
+  await page.evaluate(() => document.querySelector('input[name="vidRate"][value="auto"]').click());
   await sleep(1800);
   await page.evaluate(() => document.getElementById('vidCancelBtn').click());
   await sleep(1800);
@@ -225,7 +234,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   busyOnce = true; answer = true;
   script = [{ status: 'drawing', frames: 10, total: 240, eta: 30 }];
   let posts0 = seen.renderPosts;
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   await sleep(2500);
   ck('asked, it stops the other one first', seen.cancelIds.includes('j99'));
   ck('then makes this one', seen.renderPosts === posts0 + 2);
@@ -234,7 +243,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   busyOnce = true; answer = false;
   const cancels0 = seen.cancels;
   posts0 = seen.renderPosts;
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   await sleep(1500);
   const kept = await result();
   ck('told no, it leaves the other one alone', seen.cancels === cancels0 && seen.renderPosts === posts0 + 1 && kept.idle);
@@ -242,7 +251,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
   console.log('\nclosing the page');
   answer = true;
   script = [{ status: 'drawing', frames: 10, total: 240, eta: 30 }];
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   await sleep(2500);
   const ids0 = seen.cancelIds.length;
   const live = 'j' + seen.projects.length;
@@ -275,7 +284,7 @@ const P = { app: 'word-stamper', v: 1, mode: 'word', lyrics: L.join('\n'), engli
     return t;
   });
   ck('recording live says that instead (' + rt + ')', /real time/.test(rt));
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   let made2 = null;
   for (let i = 0; i < 60 && !made2; i++) {
     await sleep(500);

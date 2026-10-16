@@ -281,6 +281,7 @@ const PROJECT = {
   // press export and bring the finished file back
   async function exportVideo(page) {
     await page.click('#vidRecordBtn');
+    await page.click('#vidSheetGo');
     for (let i = 0; i < 240; i++) {
       await sleep(500);
       const st = await page.evaluate(() => ({

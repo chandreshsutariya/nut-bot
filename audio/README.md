@@ -125,7 +125,8 @@ What comes out, measured against exactly the frames that were drawn:
 - the sound in step with the picture to the sample — ffmpeg writes the edit
   list that skips the AAC encoder's run-in;
 - x264 at one constant quality (CRF 8, no B-frames): 55.8 dB and up for
-  lyrics on black, 54 over a photo, 53 over a moving background video;
+  lyrics on black, 54 over a photo, 53 over a moving background video — or,
+  when a bitrate is chosen as Export is pressed, held to that bitrate instead;
 - the song as 320 kbps AAC at its own sample rate;
 - a background video stepped frame for frame and looped from the song's start;
 - the letters drawn from `fonts/`, which the server also hands every visitor's

@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (6151c5c) by tools/make-share.js — do not edit
+  Generated from stamper.html (63077d5) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1066,6 +1066,42 @@
   #vidSettingsCol label.hint { display: block; margin-top: 10px; margin-bottom: 2px; color: var(--text-2); }
   #vidFooter { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
   #vidRecordBtn { font-size: 14px; border-radius: var(--r-md); }
+  /* Pressing Export asks for the bitrate: a short list with a tick on the
+     choice, the way a settings sheet reads */
+  #vidSheet h2 { margin-top: 0; }
+  #vidRateList {
+    background: var(--panel2); border-radius: 12px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .rate-opt {
+    position: relative; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; cursor: pointer; color: var(--text);
+  }
+  .rate-opt + .rate-opt { box-shadow: inset 0 1px 0 var(--border); }
+  .rate-opt:hover { background: var(--fill); }
+  .rate-opt input[type="radio"] {
+    position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
+  }
+  .rate-opt:has(input[type="radio"]:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+  .rate-tick { flex: none; color: var(--tint); visibility: hidden; }
+  .rate-opt:has(input[type="radio"]:checked) .rate-tick { visibility: visible; }
+  .rate-name { flex: 1; min-width: 0; font-weight: 500; }
+  .rate-name small {
+    display: block; font-weight: 400; color: var(--dim); font-size: var(--t-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .rate-size, .rate-unit { flex: none; color: var(--dim); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+  #vidRateCustom { width: 68px; flex: none; padding: 3px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+  /* text that will not fit in the frame: said under the preview, and again
+     when Export is pressed */
+  .frame-warn {
+    display: flex; align-items: flex-start; gap: 8px; margin-top: 10px;
+    padding: 8px 10px; border-radius: var(--r-md); line-height: 1.45;
+    background: color-mix(in srgb, var(--danger-fg) 9%, transparent);
+  }
+  .frame-warn > .i { flex: none; margin-top: 1px; }
+  .frame-warn > span { flex: 1; min-width: 0; }
+  .frame-warn button { flex: none; padding: 3px 10px; font-size: var(--t-small); }
   #vidResBadge {
     font-variant-numeric: tabular-nums; font-size: var(--t-small); font-weight: 500;
     color: var(--dim); background: var(--fill);
@@ -1132,6 +1168,17 @@
       background: var(--panel); padding-bottom: 10px;
     }
     #vidTabs { position: sticky; top: 0; z-index: 2; }
+    /* the export step rises from the bottom of the screen, every choice and
+       both buttons in reach, with the preview still in view above it */
+    #videoBox.sheet-open #vidFooter { z-index: 6; }
+    #vidSheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 1;
+      max-height: 88vh; max-height: 88dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--panel); border-radius: 16px 16px 0 0;
+      padding: 16px 14px calc(14px + env(safe-area-inset-bottom));
+      box-shadow: 0 -1px 0 var(--border), 0 -14px 40px rgba(0, 0, 0, .28);
+    }
+    #vidFrameWarn .fw-fix { display: none; }   /* what is wrong, and Show; the step says what to change */
   }
 
   /* ---- timeline ---- */
@@ -1468,6 +1515,9 @@
     <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
+      <label class="filelabel" for="loadProjectFile"><svg class="i"><use href="#i-open"/></svg>Load project / SRT</label>
+      <input type="file" id="loadProjectFile" accept=".json,.srt">
+      <div class="menu-sep"></div>
       <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
       <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
       <div class="menu-sep"></div>
@@ -1483,11 +1533,7 @@
         <div class="menu-sep"></div>
         <button id="exportZip" class="primary"><svg class="i"><use href="#i-zip"/></svg>Export folder — SRTs + LRCs + audio + project (.zip)</button>
         <div class="menu-sep"></div>
-        <div class="btn-row">
-          <button id="saveProject"><svg class="i"><use href="#i-download"/></svg>Save project</button>
-          <label class="filelabel" for="loadProjectFile"><svg class="i"><use href="#i-open"/></svg>Load project / SRT</label>
-        </div>
-        <input type="file" id="loadProjectFile" accept=".json,.srt">
+        <button id="saveProject"><svg class="i"><use href="#i-download"/></svg>Save project</button>
         <div class="btn-row">
           <button id="copyDataBtn"><svg class="i"><use href="#i-copy"/></svg>Copy data</button>
           <button id="pasteDataBtn"><svg class="i"><use href="#i-paste"/></svg>Paste &amp; load</button>
@@ -1944,6 +1990,21 @@
 
         <div id="vidFooter">
           <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;"><svg class="i"><use href="#i-video"/></svg>Export video — made in this browser</button>
+          <div id="vidSheet" style="display:none;">
+            <h2>Bitrate</h2>
+            <div id="vidRateList" role="radiogroup" aria-label="Bitrate">
+              <label class="rate-opt"><input type="radio" name="vidRate" value="auto"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name"><span data-name="auto">Best quality</span><small data-mbps="auto">Every frame visually lossless — the size follows the picture</small></span></label>
+              <label class="rate-opt"><input type="radio" name="vidRate" value="high"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">High<small data-mbps="high"></small></span><span class="rate-size" data-size="high"></span></label>
+              <label class="rate-opt"><input type="radio" name="vidRate" value="std"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">Standard<small data-mbps="std"></small></span><span class="rate-size" data-size="std"></span></label>
+              <label class="rate-opt"><input type="radio" name="vidRate" value="small"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">Small<small data-mbps="small"></small></span><span class="rate-size" data-size="small"></span></label>
+              <label class="rate-opt"><input type="radio" name="vidRate" value="custom"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">Custom<small data-size="custom"></small></span><input type="number" id="vidRateCustom" min="1" max="60" step="0.5" value="10" aria-label="Custom bitrate, in megabits a second"><span class="rate-unit">Mbps</span></label>
+            </div>
+            <div class="hint warn frame-warn" id="vidSheetWarn" style="display:none;"></div>
+            <div class="btn-row" style="margin-top:12px;">
+              <button id="vidSheetCancel">Cancel</button>
+              <button id="vidSheetGo" class="primary"><svg class="i"><use href="#i-video"/></svg>Start export</button>
+            </div>
+          </div>
           <div id="vidProgressRow" style="display:none;">
             <div id="vidProgressBar"><div id="vidProgressFill"></div></div>
             <span id="vidStatus" class="hint" style="margin:0;white-space:nowrap;">0%</span>
@@ -1962,6 +2023,7 @@
           <input type="range" id="vidSeek" min="0" max="1000" value="0" title="Scrub the song">
           <span id="vidTime">0:00 / 0:00</span>
         </div>
+        <div class="hint warn frame-warn" id="vidFrameWarn" style="display:none;"></div>
       </div>
     </div>
   </div>
@@ -2093,6 +2155,13 @@
         track fills. The other two styles colour one word at a time instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
+      <p>Pressing <b>Export video</b> first asks for the <b>bitrate</b>. <b>Best quality</b> keeps every frame visually
+        lossless and lets the size follow the picture. <b>High</b>, <b>Standard</b> (about what YouTube asks for),
+        <b>Small</b> (quick to send from a phone) or your own number fix the bits a second instead, and each says
+        how big the file can get for this song.</p>
+      <p>If any text would run off the frame — moved sideways, turned, made too large, or a group too tall to stay
+        in the frame while it is sung — a <b>warning under the preview</b> says which lines, and <b>Show</b> jumps
+        to the first. Lines scrolling in and out at the top and bottom of the page are meant to, and are not counted.</p>
       <p><b>Drag the lyrics</b> straight on the preview to place them — it writes the same Position on screen settings the sliders do, and picks the text up from exactly where it is. A line too wide for the frame wraps onto the next, and a single word too wide for the frame is broken rather than running off the edge.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
@@ -5183,6 +5252,9 @@
   let vidRendering = false;           // an offline frame-by-frame render is running
   let vidBgUnder = false;             // a background video goes underneath later, on the server
   let vidServerRender = null;         // set when the server can draw and encode the video
+  let vidRate = 'auto', vidRateCustomMbps = 10;   // the bitrate asked for at Export; auto = best quality
+  // Mbps for High, Standard and Small, by size and frame rate (vidRatePresets)
+  const VID_RATES = { hd30: [14, 8, 3], hd60: [20, 12, 5], uhd30: [60, 40, 15], uhd60: [90, 55, 20] };
   let vidServerWhy = '';              // and when it cannot, the reason it gave
   let vidRenderStats = null;          // how the last offline render went
   let vidScroll = null;               // smoothed continuous scroll position, in lines
@@ -5656,6 +5728,8 @@
         const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
         const x0 = (c.width - rw) / 2;
         const cy = top + rowH / 2;
+        if (lay.ink) vidInkRow(ctx, lay.ink, row, x0, cy, boxStyle ? fontPx : 0, ts.strokeW);
+        if (lay.dry) { top += rowH; continue; }
         if (wipeOn) {
           vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
             tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit, fontPx);
@@ -5703,6 +5777,8 @@
           const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - enSpaceW;
           const x0 = (c.width - rw) / 2;
           const cy = top + enRowH / 2;
+          if (lay.ink) vidInkRow(ctx, lay.ink, row, x0, cy, 0, ts.strokeW);
+          if (lay.dry) { top += enRowH; continue; }
           if (wipeOn) {
             vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
               tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit, enPx);
@@ -5726,6 +5802,25 @@
     return { top: top0, bottom: top, fontPx, base: topBase, height: total };
   }
 
+  // The ink of one row as it lands on the canvas — through whatever move and
+  // turn it is drawn with — added to a running box. boxPx is the font size
+  // when lit words sit in a box, which reaches past the letters.
+  function vidInkRow(ctx, box, row, x0, cy, boxPx, strokeW) {
+    const m = ctx.measureText(row.map(tk => tk.text).join(' '));
+    const pad = boxPx * 0.22 + strokeW / 2;
+    const l = x0 - m.actualBoundingBoxLeft - pad, r = x0 + m.actualBoundingBoxRight + pad;
+    const t = cy - Math.max(m.actualBoundingBoxAscent, boxPx * 0.62) - strokeW / 2;
+    const b = cy + Math.max(m.actualBoundingBoxDescent, boxPx * 0.62) + strokeW / 2;
+    const T = ctx.getTransform();
+    for (const [x, y] of [[l, t], [r, t], [l, b], [r, b]]) {
+      const X = T.a * x + T.c * y + T.e, Y = T.b * x + T.d * y + T.f;
+      if (X < box.l) box.l = X;
+      if (X > box.r) box.r = X;
+      if (Y < box.t) box.t = Y;
+      if (Y > box.b) box.b = Y;
+    }
+  }
+
   function drawVidCover(ctx, media, w, h) {
     const mw = media.videoWidth || media.naturalWidth, mh = media.videoHeight || media.naturalHeight;
     if (!mw || !mh) return false;
@@ -5746,7 +5841,8 @@
   }
 
   // the title card, centered in the main slot, active-colored with glow
-  function drawVidTitle(c, ctx, title, alpha, dy) {
+  // the title card, or with `ink` only where its ink would land
+  function drawVidTitle(c, ctx, title, alpha, dy, ink) {
     const fontPx = Math.round(vidScale(c) * (+$('vidTextSize').value || 100) * 1.1);
     const glow = Math.round(vidScale(c) * (+$('vidGlow').value || 0));
     ctx.save();
@@ -5771,6 +5867,7 @@
       const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
       let x = (c.width - rw) / 2;
       const cy = top + rowH / 2;
+      if (ink) { vidInkRow(ctx, ink, row, x, cy, 0, ts.strokeW); top += rowH; continue; }
       for (const tk of row) {
         vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
         x += ctx.measureText(tk.text + ' ').width;
@@ -6595,7 +6692,7 @@
 
   // every encoder setup worth trying, best first; each is tried until one
   // finishes the whole song
-  async function vidVideoConfigs(size, fps, wantHevc) {
+  async function vidVideoConfigs(size, fps, wantHevc, mbps) {
     const big = Math.max(size.w, size.h) > 2048;
     const codecs = [];
     if (wantHevc)
@@ -6603,13 +6700,14 @@
                     extra: { hevc: { format: 'hevc' } } });
     codecs.push({ kind: 'avc', codec: vidAvcCodec(size.w, size.h, fps), extra: { avc: { format: 'avc' } } });
     // where the quantizer cannot be set: about twice what a streaming service
-    // spends on the same picture
-    const rate = Math.max(12e6, Math.min(100e6, Math.round(size.w * size.h * fps * 0.24)));
+    // spends on the same picture — or the bitrate asked for, and only that
+    const rate = mbps ? Math.round(mbps * 1e6)
+               : Math.max(12e6, Math.min(100e6, Math.round(size.w * size.h * fps * 0.24)));
     const out = [];
     for (const c of codecs) {
       const base = { codec: c.codec, width: size.w, height: size.h, framerate: fps,
                      latencyMode: 'quality', ...c.extra };
-      for (const mode of [{ bitrateMode: 'quantizer' },
+      for (const mode of [...(mbps ? [] : [{ bitrateMode: 'quantizer' }]),
                           { bitrateMode: 'variable', bitrate: rate },
                           { bitrate: rate }]) {
         const cfg = { ...base, ...mode };
@@ -6779,7 +6877,7 @@
         bg = await vidOpenBgVideo();
         vidBgMedia = bg.el;                // drawn from in place of the preview's copy
       }
-      const setups = await vidVideoConfigs(size, fps, $('vidCodec').value === 'h265');
+      const setups = await vidVideoConfigs(size, fps, $('vidCodec').value === 'h265', vidRateMbps());
       if (!setups.length) throw new Error('this browser has no H.264 encoder');
 
       let blob = null, used = null, lastErr = null;
@@ -6805,7 +6903,7 @@
       vidRenderStats = {
         frames: total, fps, seconds: (performance.now() - started) / 1000,
         codec: used.kind === 'hevc' ? 'H.265' : 'H.264',
-        quality: used.qp ? 'constant quality' : Math.round(used.rate / 1e6) + ' Mbps',
+        quality: used.qp ? 'constant quality' : Math.round(used.rate / 1e5) / 10 + ' Mbps',
         audio: audio ? { kbps: Math.round(audio.bitrate / 1000), rate: audio.sampleRate, ch: audio.channels } : null,
         bgVideo: !!bg
       };
@@ -6983,11 +7081,13 @@
     const h265 = $('vidCodec').value === 'h265';
     let note = s.w + ' × ' + s.h + ' at ' + fps + ' fps, ' +
                (h265 ? 'H.265' : 'H.264') + '.';
+    const mbps = vidRateMbps();
+    const at = mbps ? 'at ' + mbps + ' Mbps' : 'at one constant, visually lossless quality';
     if (onServer) {
-      note += ' The server draws every frame and encodes it with x264 at one constant, visually lossless' +
-              ' quality, with the sound in step to the sample — the same video whichever device asks.';
+      note += ' The server draws every frame and encodes it with x264 ' + at +
+              ', with the sound in step to the sample — the same video whichever device asks.';
     } else if (vidOfflineChoice()) {
-      note += ' Every frame is drawn and encoded at one constant, visually lossless quality, with the sound in step to the sample.';
+      note += ' Every frame is drawn and encoded ' + at + ', with the sound in step to the sample.';
       if (vidBgKind === 'video')
         note += ' The background video is stepped frame by frame too, which takes longer than the song.';
     } else if (uhd)
@@ -7004,6 +7104,261 @@
     else if (h265) note += ' H.265 halves the file size but some players and editors cannot open it.';
     $('vidQualityNote').textContent = note;
   }
+
+  // ---------- the bitrate, asked for when Export is pressed ----------
+  // Best quality holds every frame at one visually lossless quality and lets
+  // the size follow the picture. The others fix the bits a second, so the
+  // size is known before anything is made: Standard is about what YouTube asks
+  // to be sent, High half as much again, Small quick to send from a phone.
+  function vidRatePresets() {
+    const [high, std, small] = VID_RATES[$('vidQuality').value + vidFps()] || VID_RATES.hd60;
+    return { high, std, small };
+  }
+  // the most H.264 carries at the level a video of this size is made at
+  function vidRateMax() { return $('vidQuality').value === 'uhd' ? 200 : 60; }
+  function vidRateCustomNow() { return Math.max(1, Math.min(vidRateMax(), +vidRateCustomMbps || 10)); }
+  // the bitrate asked for, in Mbps — 0 for best quality
+  function vidRateMbps() {
+    if (vidRate === 'auto') return 0;
+    return vidRate === 'custom' ? vidRateCustomNow() : vidRatePresets()[vidRate] || 0;
+  }
+  // How big the file can get at a bitrate, the sound included. An encoder
+  // spends less where the picture does not need it, so this is the most.
+  function vidRateSize(mbps) {
+    const dur = isFinite(player.duration) ? player.duration : 0;
+    if (!dur || !mbps) return '';
+    const mb = (mbps * 1e6 + 320e3) * dur / 8e6;
+    return 'up to ' + (mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : Math.round(mb) + ' MB');
+  }
+  // what a live recording is made at when no bitrate is asked for: it follows
+  // the pixels — 8 Mbps at 1080p60, ~35 at 4K60
+  function vidLiveRate() {
+    const s = vidExportSize();
+    return Math.max(6e6, Math.min(60e6, Math.round(s.w * s.h * vidFps() * 0.07)));
+  }
+  function vidRefreshRates() {
+    const P = vidRatePresets(), sheet = $('vidSheet');
+    // recorded live, there is no constant quality to hold: the recorder is
+    // given a bitrate either way
+    const live = !(vidServerRender && $('vidEngine').value !== 'realtime') && !vidOfflineChoice();
+    sheet.querySelector('[data-name="auto"]').textContent = live ? 'Automatic' : 'Best quality';
+    sheet.querySelector('[data-mbps="auto"]').textContent = live
+      ? 'About ' + Math.round(vidLiveRate() / 1e6) + ' Mbps, from the size of the picture'
+      : 'Every frame visually lossless — the size follows the picture';
+    const say = { high: P.high + ' Mbps', std: P.std + ' Mbps — about what YouTube asks for',
+                  small: P.small + ' Mbps — quick to send from a phone' };
+    for (const k in say) {
+      sheet.querySelector('[data-mbps="' + k + '"]').textContent = say[k];
+      sheet.querySelector('[data-size="' + k + '"]').textContent = vidRateSize(P[k]);
+    }
+    $('vidRateCustom').max = vidRateMax();
+    sheet.querySelector('[data-size="custom"]').textContent = vidRateSize(vidRateCustomNow());
+    sheet.querySelectorAll('input[name="vidRate"]').forEach(r => { r.checked = r.value === vidRate; });
+  }
+  function vidOpenSheet() {
+    $('vidRateCustom').value = vidRateCustomMbps;
+    vidRefreshRates();
+    $('vidRecordBtn').style.display = 'none';
+    $('vidSheet').style.display = '';
+    $('videoBox').classList.add('sheet-open');
+    vidFrameCheckNow();                     // anything that will not fit is said here, and only here
+    const on = $('vidSheet').querySelector('input[name="vidRate"]:checked');
+    if (on) on.focus({ preventScroll: true });
+  }
+  function vidCloseSheet() {
+    if ($('vidSheet').style.display === 'none') return;
+    $('vidSheet').style.display = 'none';
+    $('vidRecordBtn').style.display = '';
+    $('videoBox').classList.remove('sheet-open');
+    vidFrameCheckNow();
+  }
+
+  // ---------- text that runs off the frame ----------
+  // A line is wrapped to the frame's width, but moved sideways, turned, made
+  // large or stacked tall, its text can still run off an edge — and a line
+  // cut off while it is sung cannot be sung from. Every line of the song is
+  // drawn the way the export draws it, at the export's own size, without
+  // painting, and where its ink lands is checked against the frame: at the
+  // sides always, at the top and bottom for as long as it is sung. Lines
+  // scrolling in and out at the top and bottom of the page are meant to, and
+  // are not counted.
+  let vidCheckCanvas = null, vidFrameTimer = 0;
+  function vidFrameIssues() {
+    const size = vidExportSize();
+    const c = vidCheckCanvas || (vidCheckCanvas = document.createElement('canvas'));
+    if (c.width !== size.w) c.width = size.w;
+    if (c.height !== size.h) c.height = size.h;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height, issues = [];
+    const off = b => ({ side: b.l < -0.5 ? 'left' : b.r > W + 0.5 ? 'right' : '',
+                        vert: b.t < -0.5 ? 'top' : b.b > H + 0.5 ? 'bottom' : '' });
+    const { units } = vidUnitInfo();
+    const scroll = $('vidMotion').value === 'scroll';
+    const edge = $('vidPos').value === 'top' ? 1 : $('vidPos').value === 'bottom' ? -1 : 0;
+    const lineGap = parseFloat($('vidLineGap').value);
+    const G = Math.round(vidScale(c) * (+$('vidTextSize').value || 100)) *
+              ((isNaN(lineGap) ? 90 : lineGap) / 100);
+    const nextCol = $('vidNextColor').value;
+    const ownLook = $('vidNextLine').checked && !$('vidOtherMatch').checked;
+    // where a unit's ink lands, with its block moved dy from its place
+    const inkAt = (lay, unit, dy, sung) => {
+      lay.ink = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      lay.dry = true;
+      drawVidLine(c, ctx, unit, -1, 1, dy, sung, 1, sung ? null : nextCol, 0, lay);
+      const box = lay.ink;
+      lay.ink = null;
+      lay.dry = false;
+      return box;
+    };
+    const startOf = u => {
+      let s = null;
+      for (const l of u) { const v = lineStartTime(l); if (v !== null && (s === null || v < s)) s = v; }
+      return s;
+    };
+    units.forEach((unit, ui) => {
+      const lay = vidLineLayout(c, ctx, unit, true, 1, null);
+      if (!lay) return;
+      const s = startOf(unit), next = ui + 1 < units.length ? startOf(units[ui + 1]) : null;
+      // While a unit is sung, a scrolling page carries it from half a slot
+      // below its place to half a slot above (as drawVidFrame does); the
+      // stepped motions rest it in its place. A line stays lit until the next
+      // one starts — until its own end when the stamps are by the line.
+      let moments = [{ dy: 0, t: s === null ? null : s + 0.05 }];
+      if (scroll) {
+        const h = lay.total;
+        const nl = ui + 1 < units.length ? vidLineLayout(c, ctx, units[ui + 1], false, 1, nextCol) : null;
+        const h1 = nl ? nl.total : h;
+        let f = 1;
+        const end = lineMode() ? lineEndTime(unit[unit.length - 1]) : null;
+        if (end !== null && s !== null && next !== null && next > s)
+          f = Math.max(0, Math.min(1, (end - s) / (next - s)));
+        const dyAt = x => (h + G) / 2 - x * (h + G) + edge * x * (h1 - h) / 2;
+        const tAt = x => s === null ? null : next === null || next <= s ? s + 0.05
+                       : Math.max(s + 0.05, s + x * (next - s) - 0.05);
+        moments = [{ dy: dyAt(0), t: tAt(0) }, { dy: dyAt(f), t: tAt(f) }];
+      }
+      for (const m of moments) {
+        const o = off(inkAt(lay, unit, m.dy, true));
+        if (o.side) issues.push({ kind: 'side', side: o.side, line: unit[0], last: unit[unit.length - 1], t: m.t });
+        if (o.vert) issues.push({ kind: o.vert, line: unit[0], last: unit[unit.length - 1], t: m.t });
+      }
+      // the lines around it, where they have a look of their own
+      if (ownLook) {
+        const lo = vidLineLayout(c, ctx, unit, false, 1, nextCol);
+        const o = lo ? off(inkAt(lo, unit, 0, false)) : {};
+        if (o.side) issues.push({ kind: 'side', side: o.side, line: unit[0], last: unit[unit.length - 1], t: s, other: true });
+      }
+    });
+    // the title card, and the watermark's line of text
+    const title = $('vidTitle').value.trim();
+    if (title) {
+      const box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      drawVidTitle(c, ctx, title, 1, 0, box);
+      const o = off(box);
+      if (o.side || o.vert) issues.push({ kind: 'title', side: o.vert || o.side, t: 0 });
+    }
+    const wm = $('vidWmText').value.trim();
+    if (wm) {
+      ctx.save();
+      ctx.font = '600 ' + Math.max(16, Math.round(H * 0.022)) + 'px ' + vidGjFont();
+      const w = ctx.measureText(wm).width, pad = W * 0.03, at = $('vidWmPos').value;
+      const x0 = at.includes('l') ? pad : at.includes('c') ? (W - w) / 2 : W - pad - w;
+      ctx.restore();
+      if (x0 < -0.5 || x0 + w > W + 0.5) issues.push({ kind: 'watermark', t: null });
+    }
+    return issues;
+  }
+
+  // what the warning says: which lines, which edge, and what to change
+  function vidFrameWarnText(issues) {
+    // the lines named as the reader numbers them: a group read as one by its range
+    const lines = list => {
+      const last = new Map(list.map(i => [i.line, i.last]));
+      const u = [...last.keys()].sort((a, b) => a - b)
+        .map(l => last.get(l) > l ? (l + 1) + '–' + (last.get(l) + 1) : String(l + 1));
+      const many = u.length > 1 || /–/.test(u[0]);
+      const shown = u.length > 6 ? u.slice(0, 5).concat(u.length - 5 + ' more') : u;
+      return { many, text: (many ? 'Lines ' : 'Line ') +
+        (shown.length > 1 ? shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1] : shown[0]) };
+    };
+    const say = [], fix = [];
+    const sides = issues.filter(i => i.kind === 'side' && !i.other);
+    if (sides.length) {
+      const where = sides.every(i => i.side === 'left') ? 'the left edge'
+                  : sides.every(i => i.side === 'right') ? 'the right edge' : 'the sides';
+      const n = lines(sides);
+      say.push(n.text + (n.many ? ' run off ' : ' runs off ') + where + ' of the frame.');
+      const moved = +$('vidPosX').value || +$('vidRotate').value ||
+        (!$('vidEnMatch').checked && (+$('vidEnPosX').value || +$('vidEnRotate').value));
+      fix.push(moved ? 'Bring it back toward the middle or turn it less (Text → Position on screen), or make it smaller (Text → Text size).'
+                     : 'Make it smaller (Text → Text size).');
+    }
+    for (const v of ['top', 'bottom']) {
+      const these = issues.filter(i => i.kind === v);
+      if (!these.length) continue;
+      const n = lines(these);
+      say.push(n.text + (n.many ? ' run off ' : ' runs off ') + 'the ' + v + ' of the frame while ' +
+               (n.many ? 'they are' : 'it is') + ' sung.');
+      if (!fix.some(f => /nearer the middle/.test(f)))
+        fix.push('Make the text smaller (Text → Text size), or bring it nearer the middle (Text → Position on screen).');
+    }
+    if (issues.some(i => i.kind === 'side' && i.other)) {
+      say.push('The surrounding lines run off the side of the frame.');
+      fix.push('Move them back, turn them less, or make them smaller (Lines → Surrounding lines).');
+    }
+    const t = issues.find(i => i.kind === 'title');
+    if (t) {
+      say.push('The title runs off the ' + (t.side === 'left' || t.side === 'right' ? 'side' : t.side) + ' of the frame.');
+      fix.push('Shorten the title, or make the text smaller.');
+    }
+    if (issues.some(i => i.kind === 'watermark')) {
+      say.push('The watermark text is wider than the frame.');
+      fix.push('Shorten the watermark text.');
+    }
+    return { what: say.join(' '), fix: fix.join(' ') };
+  }
+
+  // the warning, under the preview and in the export step, with a way to see it
+  function vidFrameWarnInto(el, issues) {
+    el.innerHTML = '';
+    if (!issues.length) { el.style.display = 'none'; return; }
+    el.insertAdjacentHTML('beforeend', ic('warn'));
+    const said = vidFrameWarnText(issues), span = document.createElement('span');
+    const what = document.createElement('span'), fix = document.createElement('span');
+    what.textContent = said.what;
+    fix.className = 'fw-fix';
+    fix.textContent = said.fix ? ' ' + said.fix : '';
+    span.append(what, fix);
+    el.appendChild(span);
+    const first = issues.filter(i => i.t !== null && i.t !== undefined).sort((a, b) => a.t - b.t)[0];
+    if (first) {
+      const b = document.createElement('button');
+      b.textContent = first.line !== undefined ? 'Show line ' + (first.line + 1) : 'Show';
+      b.title = 'Move the preview to where it happens';
+      b.addEventListener('click', () => {
+        player.currentTime = Math.max(0, first.t + offsetVal());
+      });
+      el.appendChild(b);
+    }
+    el.style.display = '';
+  }
+
+  function vidFrameCheckNow() {
+    clearTimeout(vidFrameTimer);
+    if (!$('videoModal').classList.contains('show')) return;
+    let issues = [];
+    try { issues = vidFrameIssues(); } catch (e) { issues = []; }
+    // while the export step is open it says it, and the preview need not
+    vidFrameWarnInto($('vidFrameWarn'), $('videoBox').classList.contains('sheet-open') ? [] : issues);
+    vidFrameWarnInto($('vidSheetWarn'), issues);
+  }
+  function vidFrameCheckSoon() {
+    clearTimeout(vidFrameTimer);
+    vidFrameTimer = setTimeout(vidFrameCheckNow, 200);
+  }
+  // letters measure differently once their font arrives
+  if (document.fonts && document.fonts.addEventListener)
+    document.fonts.addEventListener('loadingdone', vidFrameCheckSoon);
 
   function refreshEnColourUI() {
     const match = $('vidEnMatch').checked;
@@ -7106,10 +7461,12 @@
     refreshEnColourUI();
     vidResetState();
     $('videoModal').classList.add('show');
+    vidFrameCheckSoon();
     if (!vidLoopOn) { vidLoopOn = true; requestAnimationFrame(vidLoop); }
   }
 
   function closeVideoModal() {
+    vidCloseSheet();
     if (vidFullscreenOn()) toggleVidFullscreen();
     if (vidRendering) vidCancelled = true;      // abandon a frame-by-frame render
     if (vidRecording) stopVidRecord(true);
@@ -7156,9 +7513,7 @@
       if (vidBadMimes[cand]) continue;
       if (MediaRecorder.isTypeSupported(cand)) { mime = cand; break; }
     }
-    // bitrate follows the pixels: 8 Mbps at 1080p60, ~35 at 4K60
-    const px = vidCanvas.width * vidCanvas.height * fps;
-    const rate = Math.max(6e6, Math.min(60e6, Math.round(px * 0.07)));
+    const rate = vidRateMbps() ? Math.round(vidRateMbps() * 1e6) : vidLiveRate();
     try {
       vidRecorder = new MediaRecorder(stream,
         mime ? { mimeType: mime, videoBitsPerSecond: rate } : { videoBitsPerSecond: rate });
@@ -7372,6 +7727,7 @@
       format: $('vidFormat').value, bg: $('vidBg').value,
       quality: $('vidQuality').value, fps: +$('vidFps').value, codec: $('vidCodec').value,
       engine: $('vidEngine').value,
+      rate: vidRate, rateCustom: vidRateCustomMbps, bitrate: vidRateMbps(),
       active: $('vidActiveColor').value, base: $('vidBaseColor').value, next: $('vidNextColor').value,
       font: $('vidFont').value, weight: $('vidWeight').value,
       enFont: $('vidEnFont').value, enWeight: $('vidEnWeight').value,
@@ -7408,6 +7764,10 @@
     if (v.fps) $('vidFps').value = String(v.fps);
     if (v.codec && (v.codec !== 'h265' || vidHevcSupported())) $('vidCodec').value = v.codec;
     if (v.engine) $('vidEngine').value = v.engine;
+    if (['auto', 'high', 'std', 'small', 'custom'].indexOf(v.rate) >= 0) vidRate = v.rate;
+    if (+v.rateCustom > 0) vidRateCustomMbps = +v.rateCustom;
+    $('vidRateCustom').value = vidRateCustomMbps;
+    document.querySelectorAll('input[name="vidRate"]').forEach(r => { r.checked = r.value === vidRate; });
     if (v.weight) $('vidWeight').value = v.weight;
     if (v.enWeight) $('vidEnWeight').value = v.enWeight;
     if (v.enSize != null) $('vidEnSize').value = v.enSize;
@@ -7618,12 +7978,40 @@
   })();
 
   $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
+  // Export asks for the bitrate first — and says what will not fit in the
+  // frame — before anything is made
   $('vidRecordBtn').addEventListener('click', () => {
     if (vidRendering || vidRecording) return;
     if (!player.src) { toast('Load an audio file first', true); return; }
     if (!stampedWords().length) { toast('Stamp some lines first', true); return; }
+    vidOpenSheet();
+  });
+  $('vidSheetCancel').addEventListener('click', vidCloseSheet);
+  $('vidSheetGo').addEventListener('click', () => {
+    if ($('vidSheet').style.display === 'none' || vidRendering || vidRecording) return;
+    vidCloseSheet();
     if (vidServerRender && $('vidEngine').value !== 'realtime') vidServerRender();
     else if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
+  });
+  $('vidSheet').querySelectorAll('input[name="vidRate"]').forEach(r => r.addEventListener('change', () => {
+    if (!r.checked) return;
+    vidRate = r.value;
+    refreshQualityUI();
+    saveLocal();
+  }));
+  // typing a bitrate is choosing Custom
+  const vidPickCustom = () => {
+    const v = parseFloat($('vidRateCustom').value);
+    if (v > 0) vidRateCustomMbps = v;
+    vidRate = 'custom';
+    vidRefreshRates();
+    refreshQualityUI();
+    saveLocal();
+  };
+  $('vidRateCustom').addEventListener('input', vidPickCustom);
+  $('vidRateCustom').addEventListener('focus', () => { if (vidRate !== 'custom') vidPickCustom(); });
+  $('vidRateCustom').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('vidSheetGo').click(); }
   });
   $('vidCancelBtn').addEventListener('click', () => {
     if (vidRendering) { vidCancelled = true; return; }
@@ -7691,6 +8079,7 @@
       if (id === 'vidWmMode') refreshLogoUI();
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
+      vidFrameCheckSoon();
       saveLocal();
     }));
   $('vidBgFile').addEventListener('change', e => {

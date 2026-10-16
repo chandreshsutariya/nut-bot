@@ -71,7 +71,7 @@ const pcm = f => {
 };
 const probe = f => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-of', 'json', '-show_entries',
   'stream=codec_type,codec_name,profile,level,width,height,r_frame_rate,nb_frames,has_b_frames,' +
-  'color_primaries,color_transfer,color_space,sample_rate', f], { encoding: 'utf8' })).streams;
+  'color_primaries,color_transfer,color_space,sample_rate,bit_rate', f], { encoding: 'utf8' })).streams;
 // the luma plane as coded — video range, not stretched to full the way gray would be
 // every process running under `pid` (the drawing browser, ffmpeg…), by name
 function under(pid) {
@@ -163,7 +163,7 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
   const exportIt = async (page, cancelAfterMs) => {
     let job = null;
     page.on('request', rq => { const m = rq.url().match(/\/api\/render\/(\w+)\/start/); if (m) job = m[1]; });
-    await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+    await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
     if (cancelAfterMs) {
       for (let i = 0; i < 100 && !job; i++) await sleep(100);
       await sleep(cancelAfterMs);
@@ -298,11 +298,24 @@ const frameY = (f, n, w, h) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '
   }
   await page.close();
 
+  console.log('\nat a bitrate asked for');
+  page = await open(null);
+  await page.evaluate(() => document.querySelector('input[name="vidRate"][value="small"]').click());
+  const sm = await exportIt(page);
+  if (sm) {
+    const v = probe(sm).find(x => x.codec_type === 'video');
+    const said = await page.evaluate(() => [...document.querySelectorAll('#vidResult .hint')].map(h => h.textContent).join(' '));
+    ck('the server makes it at that bitrate, and says so (' + Math.round(v.bit_rate / 1e3) + ' kbit/s; ' +
+       ((said.match(/x264 at [\d.]+ Mbps/) || ['nothing said'])[0]) + ')',
+       /x264 at 5 Mbps/.test(said) && +v.bit_rate > 0 && +v.bit_rate < 5e6 * 1.6);
+  } else ck('the server makes it at that bitrate', false);
+  await page.close();
+
   console.log('\nover the memory limit');
   const tight = await startServer(['--render-max-memory', '0.2'], {});
   BASE = tight.base; get = tight.get;
   page = await open(null);
-  await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+  await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
   let why = '';
   for (let i = 0; i < 120 && !why; i++) {
     await sleep(500);

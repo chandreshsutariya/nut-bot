@@ -86,6 +86,7 @@ class Job:
         self.frames = 0                            # frames the encoder has taken
         self.total = 0
         self.fps = 60
+        self.mbps = 0.0                            # a bitrate asked for; 0 = one constant quality
         self.width = self.height = 0
         self.started = self.finished = 0.0
         self.last_seen = 0.0
@@ -569,6 +570,14 @@ def _begin(job, w, h, fps):
     lv = _level(w, h, fps)
     # the level's own ceiling on the bitrate, so a strict player never chokes
     maxrate, buf = ("50M", "62500k") if lv <= 42 else ("240M", "300M")
+    if job.mbps:
+        # a bitrate the page asked for: held to on average, its peaks to half
+        # as much again, all within that ceiling
+        cap = 50000 if lv <= 42 else 240000                      # kbit/s
+        kb = min(cap, int(job.mbps * 1000))
+        rate = ["-b:v", f"{kb}k", "-maxrate", f"{min(cap, kb * 3 // 2)}k", "-bufsize", f"{kb * 2}k"]
+    else:
+        rate = ["-crf", str(CRF), "-maxrate", maxrate, "-bufsize", buf]
     # canvas pixels are sRGB; written as BT.709 YUV and labelled so — inside
     # the filter chain, because ffmpeg takes the frames' own labels over -color_*
     to709 = ("scale=out_color_matrix=bt709:out_range=tv:in_range=pc:"
@@ -591,9 +600,8 @@ def _begin(job, w, h, fps):
         graph = f"[0:v]{to709}[v]"
         audio_in = 1
     cmd += ["-filter_complex", graph, "-map", "[v]", "-map", f"{audio_in}:a",
-            "-c:v", "libx264", "-preset", PRESET, "-crf", str(CRF),
+            "-c:v", "libx264", "-preset", PRESET, *rate,
             "-profile:v", "high", "-level:v", f"{lv // 10}.{lv % 10}",
-            "-maxrate", maxrate, "-bufsize", buf,
             "-g", str(fps * 2), "-x264-params", X264,
             "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
             "-colorspace", "bt709", "-color_range", "tv",
@@ -694,6 +702,10 @@ def _prepare(job):
     job.rate = rate
     video = job.project.get("video") or {}
     job.fps = 30 if int(video.get("fps") or 60) == 30 else 60
+    try:                                           # the bitrate chosen when Export was pressed
+        job.mbps = min(200.0, max(0.0, float(video.get("bitrate") or 0)))
+    except (TypeError, ValueError):
+        job.mbps = 0.0
     job.total = max(1, round(samples / rate * job.fps))
     job.seconds = samples / rate
     if job.bg:
@@ -780,7 +792,8 @@ def _finish(job):
                 "video": "H.264", "audio": "AAC",
                 "kbps": round(int(a.get("bit_rate") or 0) / 1000),
                 "rate": int(a.get("sample_rate") or 0),
-                "quality": f"x264 constant quality (CRF {CRF})",
+                "quality": (f"x264 at {job.mbps:g} Mbps" if job.mbps
+                            else f"x264 constant quality (CRF {CRF})"),
                 "seconds": round(time.time() - job.started, 1),
                 "peakGB": round(job.peak_mem / 1024 ** 3, 1)}
     for f in job.dir.iterdir():                    # keep only the video

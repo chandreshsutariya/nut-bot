@@ -191,6 +191,7 @@ async function load(page, project) {
   console.log('\nexport');
   const t0 = Date.now();
   await page.click('#vidRecordBtn');
+  await page.click('#vidSheetGo');
   let out = null;
   for (let i = 0; i < 60 && !out; i++) {
     await sleep(1000);
@@ -256,7 +257,7 @@ async function load(page, project) {
         }
       };
     }, how !== 'as Safari does');
-    await page.evaluate(() => document.getElementById('vidRecordBtn').click());
+    await page.evaluate(() => (document.getElementById('vidRecordBtn').click(), document.getElementById('vidSheetGo').click()));
     let again = false;
     for (let i = 0; i < 60 && !again; i++) {
       await sleep(1000);
