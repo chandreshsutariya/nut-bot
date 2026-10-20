@@ -163,6 +163,38 @@
     "lines_in_book_words": 0.8472,
     "words": 0.9371
    }
+  },
+  {
+   "name": "tuned2-r1",
+   "date": "2026-10-20",
+   "commit": "d74542b",
+   "what": "layout2's code with one round of tuning on 37 other kirtans (13 to 57): better there (70.1% → 71.8% of lines), worse here — those kirtans are sung differently from the book as a whole",
+   "settings": {
+    "repeat": 25.0,
+    "back": 40,
+    "skip": 60,
+    "detour": 15,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 20,
+    "cue_enter": 15,
+    "exit": 40.0,
+    "exit_comma": 5,
+    "tail": 80.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 5.0,
+    "hold": 3,
+    "short": 0.5
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 4,
+    "lines": 0.7026,
+    "lines_spelling_aside": 0.7083,
+    "lines_in_book_words": 0.839,
+    "words": 0.9284
+   }
   }
  ]
 }
