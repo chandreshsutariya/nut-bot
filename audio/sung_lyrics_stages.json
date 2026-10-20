@@ -275,6 +275,46 @@
     "lines_in_book_words": 0.8373,
     "words": 0.9209
    }
+  },
+  {
+   "name": "tuned3-r1",
+   "date": "2026-10-21",
+   "commit": "2421098",
+   "what": "layout3's code with one round of tuning on every other kirtan through the book: those rose from 72.3% to 73.2% of lines, the others fell from 65.8% to 64.4% — no better, so not the default",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 80,
+    "detour_cued": 15,
+    "enter": 100.0,
+    "enter_comma": 20,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "tail": 125,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "short": 0.7
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 5,
+    "lines": 0.7814,
+    "lines_spelling_aside": 0.7871,
+    "lines_in_book_words": 0.8862,
+    "words": 0.9315
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 21,
+    "lines": 0.6909,
+    "lines_spelling_aside": 0.7108,
+    "lines_in_book_words": 0.8289,
+    "words": 0.9226
+   }
   }
  ],
  "measured_all_on": "all 142 kirtans that have a recording and sung lyrics made by hand (the 31 included)"
