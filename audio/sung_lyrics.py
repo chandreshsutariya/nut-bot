@@ -101,7 +101,7 @@ COSTS = {
     "gap": 2.5,        # a frame of singing left unexplained (per frame)
     "sil": 3.0,        # a frame of silence inside a word (per frame)
     "hold": 3,         # the fewest frames (20 ms each) a letter is sung for
-    "short": 0.7,      # (layout) a line sung twice running shares a line when each
+    "short": 0.5,      # (layout) a line sung twice running shares a line when each
                        # time is under this share of the time a line usually takes
 }
 
@@ -770,7 +770,7 @@ def _fit(lp, v, g, ids, hold, sil):
     return max(cur[-1], cur[-2])
 
 
-def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None, short=0.7):
+def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None, short=0.5):
     """The sung lines as they are written by hand. Two phrases share a line
     where a verse's last line runs on into the refrain at the book's cue for
     a word or three (…વદત તમને અનંત પ્રણામ); where the singer stops part-way
