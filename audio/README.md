@@ -93,6 +93,7 @@ a machine that has already run it:
 | `run-local.sh` / `.bat` | run the server on your own machine, no packaging |
 | `sung_lyrics.py` | the lyrics as sung, from the lyrics as written and the recording |
 | `book_lyrics.py` | a kirtan book's PDF in the old Gujarati fonts, as text |
+| `sung_lyrics_stages.json` | every stage of `sung_lyrics.py`: its commit, settings and measured accuracy |
 | `gu_translit.py` | Gujarati in English letters, the way the transliterations here write it |
 
 ## Running it as a server
@@ -184,6 +185,11 @@ numpy alone.
 It only reorders and repeats what the original has: a word the singer adds
 or changes comes out as the book has it. In the sung lyrics made by hand for
 Shree Harignanamrut Kavya, one line in ten has such a word.
+
+Every stage of it is kept in `sung_lyrics_stages.json`, measured the same way
+on the same kirtans: its commit, its settings and how many lines and words
+came out as made by hand. `--costs NAME` runs with a stage's settings;
+`git checkout COMMIT -- audio/sung_lyrics.py` brings back its code.
 
 `book_lyrics.py` reads a book set in the old Gujarati fonts (Gopika Two and
 its family), where what looks like Gujarati is Latin letters underneath, back
