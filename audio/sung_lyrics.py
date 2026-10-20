@@ -37,7 +37,8 @@ Writes, next to the song (or into --out-dir):
 laid out the way the sung lyrics made by hand here are: a verse's number at
 the end of its last line (…૧), each time it is sung; a few words of the
 refrain on the verse's line when the verse runs on into it; a line started
-again part-way kept on one line, unless the singer stopped at its comma. Some
+again part-way kept on one line, unless the singer stopped at its comma; a
+short line sung twice running, on one line, as the tune goes. Some
 kirtans are written with each half of a line on a line of its own: that is
 --split-at-commas. It prints which written lines were repeated, and which
 sung lines are worth a listen. Times in the .json are where the words were
@@ -95,11 +96,36 @@ COSTS = {
     "cue_enter": 5.0,      # into the refrain where the book's cue says it goes on
     "exit": 40.0,      # out of a line before its end
     "exit_comma": 15.0,    # …at one of its commas
+    "tail": 80.0,      # a line's last words again, straight after its end
     "start": 20.0,     # the first sung word is not the first written one
     "gap": 2.5,        # a frame of singing left unexplained (per frame)
     "sil": 3.0,        # a frame of silence inside a word (per frame)
     "hold": 3,         # the fewest frames (20 ms each) a letter is sung for
+    "short": 0.7,      # (layout) a line sung twice running shares a line when each
+                       # time is under this share of the time a line usually takes
 }
+
+# Every stage of this tool, measured the same way, with the settings above
+# as they were then: `--costs NAME` decodes with a stage's settings.
+STAGES = Path(__file__).with_name("sung_lyrics_stages.json")
+
+
+def load_costs(spec=None):
+    """The settings to decode with: the ones above; or a stage's, by its name
+    in sung_lyrics_stages.json; or those in a .json file. What a stage or a
+    file leaves out is as above."""
+    if not spec:
+        return dict(COSTS)
+    if spec.endswith(".json") and Path(spec).exists():
+        got = json.loads(Path(spec).read_text(encoding="utf-8"))
+        got = got.get("settings", got)
+    else:
+        stages = json.loads(STAGES.read_text(encoding="utf-8"))["stages"] if STAGES.exists() else []
+        hit = next((st for st in stages if st["name"] == spec), None)
+        if hit is None:
+            sys.exit(f"no stage {spec!r} in {STAGES.name}; there are: " + ", ".join(st["name"] for st in stages))
+        got = hit["settings"]
+    return dict(COSTS, **got)
 
 # ----------------------------------------------------------------- the text
 
@@ -338,7 +364,13 @@ def emissions(audio, notify):
             em, _ = model(piece)
             out.append(em[0].float().cpu())
     em = torch.cat(out, 0).numpy().astype(np.float32)
-    return em, _mms["dict"], wav.size(1) / SR / em.shape[0]
+    seconds = wav.size(1) / SR / em.shape[0]
+    del wav, out
+    if _mms["dev"] == "mps":
+        torch.mps.empty_cache()                 # give back what the GPU kept for this song
+    elif _mms["dev"] == "cuda":
+        torch.cuda.empty_cache()
+    return em, _mms["dict"], seconds
 
 
 # ---------------------------------------------------- the path through the lyrics
@@ -540,6 +572,12 @@ def decode(lyr, scorer, costs):
     enter_cost = np.where(lyr.pos_of == 0, 0, np.where(lyr.comma_before, -c["enter_comma"], -c["enter"]))
     enter_cost = np.where(lyr.cue_entry, -c["cue_enter"], enter_cost).astype(np.float32)
     table = lyr.table
+    # a line's last words sung again straight after its end: from its last
+    # word back into it part-way
+    last_of = np.array([table[n][table[n] < W][-1] for n in range(N)], dtype=np.int64)
+    tail = c.get("tail", c["repeat"] + c["enter"])
+    tail_cost = np.where(lyr.pos_of == 0, NEG, -np.where(
+        lyr.comma_before, np.minimum(tail, c["repeat"] + c["enter_comma"]), tail)).astype(np.float32)
     bp = np.zeros((T, S), dtype=np.uint8)
     jsrc = np.zeros((T, W), dtype=np.int32)
     # start in the gap before a word of the main path, the first one free
@@ -576,8 +614,10 @@ def decode(lyr, scorer, costs):
         col = suf[lyr.inst_of, lyr.pos_of]
         same = grid[lyr.inst_of, col] - c["repeat"] + enter_cost
         same_src = table[lyr.inst_of, col]
-        jump = np.maximum(cross, same)
-        src = np.where(cross >= same, cross_src, same_src)
+        again = cur[lyr.E[last_of]][lyr.inst_of] + tail_cost
+        inside = np.maximum(same, again)
+        jump = np.maximum(cross, inside)
+        src = np.where(cross >= inside, cross_src, np.where(same >= again, same_src, last_of[lyr.inst_of]))
         g = lyr.G
         take = jump > best[g]
         best[g[take]] = jump[take]
@@ -730,20 +770,25 @@ def _fit(lp, v, g, ids, hold, sil):
     return max(cur[-1], cur[-2])
 
 
-def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None):
+def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None, short=0.7):
     """The sung lines as they are written by hand. Two phrases share a line
     where a verse's last line runs on into the refrain at the book's cue for
-    a word or three (…વદત તમને અનંત પ્રણામ), and where the singer stops part-way and starts
-    the same line again (હો… હો રાજ) — unless the stop is at a comma: a
-    half-line sung on its own is a line of its own. A verse's number ends its last line,
-    each time it is sung through (…૧). split_at_commas puts each part between
-    commas on a line of its own, as some kirtans are written. fillers, from
-    find_fillers, go in where they were heard.
+    a word or three (…વદત તમને અનંત પ્રણામ); where the singer stops part-way
+    and starts the same line again (હો… હો રાજ), unless the stop is at a
+    comma — a half-line sung on its own is a line of its own; and where a
+    short line is sung twice running, each time in under `short` of the time
+    a line usually takes, so that the two make one line of the tune. A
+    verse's number ends its last line each time it is sung through (…૧).
+    split_at_commas puts each part between commas on a line of its own, as
+    some kirtans are written. fillers, from find_fillers, go in where they
+    were heard.
 
     Returns, for each line: its text; its words as (Gujarati, written word
     or None for a filler, start, end in seconds); its number; the phrases
     in it."""
     out = []
+    whole = [p["end"] - p["start"] for p in ph if len(p["words"]) == len(lyr.lines[p["line"]])]
+    usual = float(np.median(whole)) if whole else 0.0
     for k, p in enumerate(ph):
         kind, li, _, pos = lyr.inst[p["inst"]]
         q0 = int(lyr.pos_of[p["words"][0]])
@@ -754,7 +799,12 @@ def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None):
                        and pend == len(lyr.lines[pos]) - 1 and len(p["words"]) <= 3)
             restarts = (pli == li and pend < len(lyr.lines[li]) - 1 and q0 <= pend
                         and not lyr.comma_after[ph[k - 1]["words"][-1]])
-            if runs_on or restarts:
+            # the same few words sung twice running, each in less time than
+            # a line usually takes: the two make one line of the tune
+            twice = (p["inst"] == ph[k - 1]["inst"] and p["words"] == ph[k - 1]["words"]
+                     and len(out[-1]["parts"]) == 1 and max(p["end"] - p["start"],
+                     ph[k - 1]["end"] - ph[k - 1]["start"]) < short * usual)
+            if runs_on or restarts or twice:
                 out[-1]["parts"].append(k)
                 continue
         out.append({"parts": [k], "line": li, "main": kind == "main"})
@@ -841,7 +891,7 @@ def clock(t):
     return "%d:%04.1f" % (t // 60, t % 60)
 
 
-def margins(lyr, scorer, path, sec, ph):
+def margins(lyr, scorer, path, sec, ph, costs=COSTS):
     """For each sung line, how much better it fits the singing than calling
     it singing that is not the lyrics, per frame. Lines that only just win
     are the ones worth a listen."""
@@ -849,7 +899,7 @@ def margins(lyr, scorer, path, sec, ph):
     for p in ph:
         a, b = int(p["start"] / sec), min(len(path), int(p["end"] / sec) + 1)
         fit = np.mean([scorer.emit(lyr, t)[path[t]] for t in range(a, b)])
-        gap = np.mean([-COSTS["gap"] * scorer.v[t] for t in range(a, b)])
+        gap = np.mean([-costs["gap"] * scorer.v[t] for t in range(a, b)])
         out.append(float(fit - gap))
     return out
 
@@ -996,12 +1046,15 @@ def main(argv=None):
                     help="each part of a line between commas on a line of its own, as some kirtans are written")
     ap.add_argument("--fillers", action="store_true",
                     help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
+    ap.add_argument("--costs", help="decode with a stored stage's settings (its name in sung_lyrics_stages.json) "
+                                     "or those in a .json file; default: the best stage's, as in this file")
     ap.add_argument("--no-separate", action="store_true",
                     help="listen to the mix as it is, without separating the voice (faster, less accurate)")
     ap.add_argument("--out-dir", help="where to write (default: next to the song)")
     ap.add_argument("--cache-dir", help="keep what the aligner heard here, to run again without it")
     args = ap.parse_args(argv)
     notify = lambda m: print(m, file=sys.stderr)
+    costs = load_costs(args.costs)
     lines = read_lines(args.lyrics, args.refrain)
     if not lines:
         sys.exit("no Gujarati lines in " + args.lyrics)
@@ -1012,17 +1065,17 @@ def main(argv=None):
     en_words = transliterate(lines, english, lexicon, style)
 
     em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify)
-    lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(COSTS["hold"]))
+    lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(costs["hold"]))
     notify(f"finding how the {len(lines)} written lines were sung…")
-    scorer = Scorer(em, tokdict, voiced, COSTS)
-    path = decode(lyr, scorer, COSTS)
+    scorer = Scorer(em, tokdict, voiced, costs)
+    path = decode(lyr, scorer, costs)
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
-    fill = find_fillers(scorer, sung, sec, COSTS) if args.fillers else None
-    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill)
+    fill = find_fillers(scorer, sung, sec, costs) if args.fillers else None
+    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill, short=costs["short"])
     title = Path(args.song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
-                    margins(lyr, scorer, path, sec, ph), title)
+                    margins(lyr, scorer, path, sec, ph, costs), title)
 
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)
