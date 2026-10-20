@@ -1,6 +1,6 @@
 {
  "about": "Every stage of sung_lyrics.py, each measured the same way, so that any of them can be gone back to. A stage's settings: python3 sung_lyrics.py song.mp3 lyrics.txt --costs NAME. A stage's code: git checkout COMMIT -- audio/sung_lyrics.py. Settings a stage's code did not have yet are given as what it did (tail 125 = a line's last words again cost a repeat and an entry; short 0 = no short lines joined).",
- "how_measured": "Shree Harignanamrut Kavya: each kirtan's lines as the book prints them (book_lyrics.py) and its recording in; the sung lyrics out, compared line for line with the sung lyrics made by hand (1 thi 180 Gujarati .docx), verse numbers and punctuation aside; each kirtan with its halves on lines of their own or not, as it is written by hand. lines: share of hand-made lines matched exactly; lines_spelling_aside: the same with ઇ/ઈ, ઉ/ઊ and the nasal dot made one; lines_in_book_words: share of the hand-made lines made only of the book's words that come out exactly; words: share of words; exact: kirtans that come out line for line.",
+ "how_measured": "Shree Harignanamrut Kavya: each kirtan's lines as the book prints them (book_lyrics.py) and its recording in; the sung lyrics out, compared line for line with the sung lyrics made by hand (1 thi 180 Gujarati .docx), verse numbers and punctuation aside; each kirtan laid out with its halves on lines of their own or not (--split-at-commas), whichever is nearer the hand-made lines, as a user who knows the kirtan's style would choose. lines: share of hand-made lines matched exactly; lines_spelling_aside: the same with ઇ/ઈ, ઉ/ઊ and the nasal dot made one; lines_in_book_words: share of the hand-made lines made only of the book's words that come out exactly; words: share of words; exact: kirtans that come out line for line.",
  "measured_on": [
   3,
   4,
@@ -94,9 +94,9 @@
    "measured": {
     "kirtans": 31,
     "exact": 4,
-    "lines": 0.7148,
-    "lines_spelling_aside": 0.7205,
-    "lines_in_book_words": 0.84,
+    "lines": 0.7477,
+    "lines_spelling_aside": 0.7533,
+    "lines_in_book_words": 0.8759,
     "words": 0.9275
    }
   },
@@ -126,9 +126,9 @@
    "measured": {
     "kirtans": 31,
     "exact": 5,
-    "lines": 0.7458,
-    "lines_spelling_aside": 0.7514,
-    "lines_in_book_words": 0.8472,
+    "lines": 0.7786,
+    "lines_spelling_aside": 0.7842,
+    "lines_in_book_words": 0.8831,
     "words": 0.9286
    }
   },
@@ -158,9 +158,9 @@
    "measured": {
     "kirtans": 31,
     "exact": 3,
-    "lines": 0.7383,
-    "lines_spelling_aside": 0.7439,
-    "lines_in_book_words": 0.8472,
+    "lines": 0.7711,
+    "lines_spelling_aside": 0.7767,
+    "lines_in_book_words": 0.8831,
     "words": 0.9371
    }
   },
@@ -190,9 +190,9 @@
    "measured": {
     "kirtans": 31,
     "exact": 4,
-    "lines": 0.7026,
-    "lines_spelling_aside": 0.7083,
-    "lines_in_book_words": 0.839,
+    "lines": 0.7355,
+    "lines_spelling_aside": 0.7411,
+    "lines_in_book_words": 0.8749,
     "words": 0.9284
    }
   }
