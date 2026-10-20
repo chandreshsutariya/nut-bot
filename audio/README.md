@@ -92,6 +92,7 @@ a machine that has already run it:
 | `desktop/` | the Electron app: `main.js` starts the engine, `build-engine.js` freezes it |
 | `run-local.sh` / `.bat` | run the server on your own machine, no packaging |
 | `sung_lyrics.py` | the lyrics as sung, from the lyrics as written and the recording |
+| `book_lyrics.py` | a kirtan book's PDF in the old Gujarati fonts, as text |
 | `gu_translit.py` | Gujarati in English letters, the way the transliterations here write it |
 
 ## Running it as a server
@@ -159,25 +160,35 @@ pm2's `max_memory_restart` (which restarts the whole server).
 
 ## The lyrics as sung, and their transliteration
 
-Two tools of their own, beside everything above; nothing above uses them.
+Three tools of their own, beside everything above; nothing above uses them.
 
-    python3 sung_lyrics.py song.mp3 original.txt [--english original_en.txt]
+    python3 book_lyrics.py book.pdf --out kirtans/          # a book in the old fonts, as text
+    python3 sung_lyrics.py song.mp3 original.txt            # the lyrics as sung
     python3 gu_translit.py lyrics.txt [--lexicon words.json]
 
-`sung_lyrics.py` takes the lyrics as written — each line once, the refrain
-first — and the recording, and writes the lyrics in the order they are sung:
-the refrain after every verse, a line sung twice, a part of a line sung on
-its own. It separates the voice (demucs), has the MMS aligner say which
-letter is sung every 20 ms, and finds the order of written lines that fits
-the singing best. Out come `<song>_sung.txt`, `<song>_sung_en.txt` and a
-kirtan-lyrics `<song>_sung.json` the stamper opens, and a report of which
-lines repeat and which sung lines are worth a listen. A minute or two a song.
-
-On the six kirtans made by hand here (one of them in two versions), given
-their lines once each, it gets 223 of their 237 sung lines and 1,058 of their 1,091 words exactly as
-they were made by hand, two of them line for line; half of what it gets
-wrong is on its worth-a-listen list. `python3 sung_lyrics.py --self-test` checks the decoder with
+`sung_lyrics.py` takes a kirtan's original lyrics — as the book prints them,
+each line once, the refrain first — and its recording, and writes the lyrics
+as they are sung: the refrain after every verse, a line or half a line sung
+again, a verse running on into the refrain. It reads the book's own marks
+(ટેક, …૩, …સ્વા, (૨), a held એ…) and lays the lines out the way the sung
+lyrics made by hand here are, verse numbers included. It separates the voice
+(demucs), has the MMS aligner say which letter is sung every 20 ms, and
+finds the order of written lines that fits the singing best. Out come
+`<song>_sung.txt`, `<song>_sung_en.txt` and a kirtan-lyrics `<song>_sung.json`
+the stamper opens, and a report of which lines repeat and which sung lines
+are worth a listen. A minute or two a song. `--split-at-commas` is for the
+kirtans written with each half of a line on a line of its own.
+`python3 sung_lyrics.py --self-test` checks the decoder and the reader with
 numpy alone.
+
+It only reorders and repeats what the original has: a word the singer adds
+or changes comes out as the book has it. In the sung lyrics made by hand for
+Shree Harignanamrut Kavya, one line in ten has such a word.
+
+`book_lyrics.py` reads a book set in the old Gujarati fonts (Gopika Two and
+its family), where what looks like Gujarati is Latin letters underneath, back
+into Unicode Gujarati, and splits it into its kirtans, one text file each,
+ready for `sung_lyrics.py`. Needs PyMuPDF.
 
 `gu_translit.py` writes Gujarati in English letters the way the
 transliterations here do (ā, ṭ ḍ ṇ, l̥, sh, chh, Shree…). `learn` collects the

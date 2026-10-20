@@ -6,19 +6,27 @@ A kirtan's written lyrics hold each line once. The singer does not: the
 refrain comes back after every verse, a line is sung twice, half a line is
 taken up again, an opening phrase is sung on its own before the line it
 belongs to. This listens to the recording and writes the lyrics in the order
-they are actually sung — every repeat, every return, every fragment — one
-sung phrase to a line, ready for stamper.html.
+they are actually sung — every repeat, every return, every fragment — laid
+out as the sung lyrics made by hand here are, ready for stamper.html.
 
     python3 sung_lyrics.py song.mp3 original.txt
     python3 sung_lyrics.py song.mp3 original.txt --english original_en.txt
-    python3 sung_lyrics.py song.mp3 original.txt --refrain 1     # the refrain is one line
-    python3 sung_lyrics.py --self-test                           # numpy alone: is the decoder sound?
+    python3 sung_lyrics.py song.mp3 original.txt --split-at-commas
+    python3 sung_lyrics.py --self-test           # numpy alone: are the decoder and the reader sound?
 
-original.txt is the written lyrics, one line per line, the refrain first;
-blank lines and verse numbers (૧, ॥૨॥, 3.) are ignored. A sung line is a
-written line, or the part of one the singer sang on its own: to have shorter
-lines, break the written ones there. --english is the transliteration, one
-line per Gujarati line, word for word; without it gu_translit.py makes one.
+original.txt is the written lyrics as the book prints them, the refrain
+first, and the book's marks are read as such:
+    ટેક                 ends the refrain (else the refrain is the first two lines;
+                         --refrain N says otherwise)
+    …૩  …સ્વા  …મુને…૧   a verse's end: back to the refrain — at the word
+                         named, if one is — and the verse's number
+    …વદત તમને……         the verse runs on into the refrain from these words
+    (૨)  ॥૨॥  a number alone on its line   not sung
+    એ… માત તારી         dots followed by the line's own words are a held note
+    # a title           a line after # is not sung
+book_lyrics.py writes a book set in the old Gujarati fonts out this way.
+--english is the transliteration, one line per Gujarati line, word for word,
+marks and all; without it gu_translit.py makes one.
 
 Writes, next to the song (or into --out-dir):
     <song>_sung.txt      the Gujarati, one sung line a line
@@ -26,17 +34,29 @@ Writes, next to the song (or into --out-dir):
     <song>_sung.json     both, in the kirtan-lyrics format, with when each
                          line and word is sung — "Load project / SRT" opens it
 
-and prints which written lines were repeated, and which sung lines are
-worth a listen. Times in the .json are where the words were heard — rough;
-Auto stamp or the stamper itself makes them exact.
+laid out the way the sung lyrics made by hand here are: a verse's number at
+the end of its last line (…૧), each time it is sung; a few words of the
+refrain on the verse's line when the verse runs on into it; a line started
+again part-way kept on one line, unless the singer stopped at its comma. Some
+kirtans are written with each half of a line on a line of its own: that is
+--split-at-commas. It prints which written lines were repeated, and which
+sung lines are worth a listen. Times in the .json are where the words were
+heard — rough; Auto stamp or the stamper itself makes them exact.
+
+What it does not do is hear words the original does not have. In the sung
+lyrics made by hand for Shree Harignanamrut Kavya, one line in ten has one —
+a હો, રે or બાપા added, a word sung differently — and those lines come out
+as the book has them. --fillers listens for the usual added words between
+the written ones; on those kirtans it finds few of them, so it is off.
 
 How: Meta's MMS aligner (torchaudio MMS_FA, the one align_lyrics.py uses)
 scores, every 20 ms, how likely each letter is. The written lyrics are made
 into a path through their own letters, line after line, with jumps added —
 back to any word of the same line or an earlier one, on to any later line,
-into and out of a line part-way — each at a cost. The best path through the
-recording is the order the lines were sung in: a jump is only taken where
-the singing pays for it.
+into and out of a line part-way, out into the refrain after any line and
+back — each at a cost, cheaper where the book's commas and cues say the
+singer goes. The best path through the recording is the order the lines
+were sung in: a jump is only taken where the singing pays for it.
 
 The voice is first separated from the music with demucs — on the kirtans
 made by hand that is the difference between one sung line in eight wrong
@@ -49,6 +69,7 @@ Needs torch, torchaudio, uroman, numpy and demucs (requirements.txt), and ffmpeg
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -68,41 +89,165 @@ COSTS = {
     "back": 60.0,      # back to an earlier written line
     "skip": 120.0,     # on past the next written line
     "detour": 30.0,    # out into the refrain after a line (coming back is free)
+    "detour_cued": 30.0,  # …after a line the book marks as a verse's end
     "enter": 100.0,    # into a line part-way
+    "enter_comma": 30.0,   # …just after one of its commas
+    "cue_enter": 5.0,      # into the refrain where the book's cue says it goes on
     "exit": 40.0,      # out of a line before its end
+    "exit_comma": 15.0,    # …at one of its commas
     "start": 20.0,     # the first sung word is not the first written one
     "gap": 2.5,        # a frame of singing left unexplained (per frame)
     "sil": 3.0,        # a frame of silence inside a word (per frame)
     "hold": 3,         # the fewest frames (20 ms each) a letter is sung for
 }
 
-GU_LETTER = re.compile(r"[઀-૿]")
-
-
 # ----------------------------------------------------------------- the text
 
-def read_lines(path):
-    """The written lines, each a list of words as written. Lines without a
-    Gujarati letter — verse numbers, markers — are dropped, and so are words
-    without one (a lone ॥૨॥)."""
-    out = []
-    for raw in Path(path).read_text(encoding="utf-8").splitlines():
-        words = [w for w in raw.split() if GU_LETTER.search(w)]
-        if words:
-            out.append(words)
-    return out
+DOTS = re.compile(r"\.{2,}|…+")
+VERSE = re.compile(r"(?:॥|।|>|\|)+\s*([૦-૯0-9]+)\s*(?:॥|।|>|\|)*")
+END_NUM = re.compile(r"(?<!\S)([૦-૯0-9]+)[\s.।]*$")
+TEK = re.compile(r"(?<![\u0A80-\u0AFF])\(?ટેક\)?[\s.]*$")
+NUM = re.compile(r"[૦-૯0-9]+")
+GU_ALPHA = re.compile(r"[\u0A80-\u0AE5\u0AF0-\u0AFF]")    # a Gujarati letter or sign; not a digit
 
 
-def read_english(path, count):
-    """The transliteration, one line per Gujarati line, as text. Lines
-    without a letter (a verse number) are dropped, as they are from the
-    Gujarati."""
-    raw = [l.strip() for l in Path(path).read_text(encoding="utf-8").splitlines()
-           if re.search(r"[^\W\d_]", l)]
-    if len(raw) != count:
-        print(f"note: {len(raw)} English lines for {count} Gujarati lines — "
+class Written(list):
+    """The written lines, each a list of words, with what a kirtan book
+    prints around them: the commas inside a line; at a verse's end a cue
+    back to the refrain — dots, then its first word or the verse's number
+    (…સ્વા, …૩), the word of the refrain to go on from (…મુને…૧), or the
+    refrain's own words before the dots, sung on into it (…વદત તમને……);
+    ટેક after the refrain. `refrain` is how many lines it is; `src` is, for
+    each line, which line of the file with letters it came from, so a
+    transliteration can be paired with it."""
+
+
+def _gu_words(text):
+    return [x for x in re.split(r"[\s.…]+", NUM.sub(" ", text)) if GU_ALPHA.search(x) and _bare(x) != "ટેક"]
+
+
+def _split_cue(raw, w):
+    """The line and what follows its cue's dots: the first dots after which
+    comes ટેક, a number, nothing but fillers, or a word or three of the
+    refrain (of this line itself, on the refrain's first). Dots followed by
+    other words are held notes inside the line (એ… માત…), and those words
+    are sung."""
+    for m in DOTS.finditer(raw):
+        after = raw[m.end():]
+        own = [_bare(x) for x in raw[:m.start()].split()]
+        content = [x for x in _gu_words(after) if _bare(x) not in FILLERS]
+        if "ટેક" in after or not content or (len(content) <= 3 and all(
+                w.refrain_at([x]) or (not w and _bare(x) in own) for x in content)):
+            return raw[:m.start()], after, True
+    return raw, "", False
+
+
+def parse_written(text, refrain=None):
+    w = Written()
+    w.commas, w.cues, w.src, w.cut = [], [], [], []
+    src = -1
+    for raw in text.splitlines():
+        if raw.lstrip().startswith("#"):          # a title or a note, not sung
+            continue
+        if GU_ALPHA.search(raw):
+            src += 1
+        elif not NUM.search(raw):                 # nothing to read: no word, no verse number
+            continue
+        line, after, dots = _split_cue(raw, w)
+        line = DOTS.sub(" ", line)
+        tek = not dots and bool(TEK.search(line))
+        if tek:
+            line = TEK.sub(" ", line)
+        vm = VERSE.search(line) or END_NUM.search(line)
+        num = vm.group(1) if vm else None
+        line = END_NUM.sub(" ", VERSE.sub(" ", line))
+        cue = None
+        if tek or "ટેક" in after:
+            cue = {"kind": "tek"}
+        elif dots or num:
+            an = NUM.search(after)
+            n = an.group(0) if an else num
+            if _gu_words(after):
+                cue = {"kind": "words", "words": _gu_words(after), "num": n}
+            else:
+                cue = {"kind": "num", "num": n} if n else {"kind": "dots"}
+        words = [x for x in line.split() if GU_ALPHA.search(x)]
+        # a cue on a line of its own (…૧, તેજના…૧, the refrain's opening
+        # words and dots) belongs to the line before: the refrain comes back
+        if cue and w and (not words or (dots and w.refrain_like(words))):
+            if w.cues[-1] is None or w.cues[-1]["kind"] == "dots":
+                w.cues[-1] = cue
+            continue
+        if not words:
+            continue
+        w.append(words)
+        w.commas.append({i for i, x in enumerate(words[:-1]) if re.search(r"[,;]$", x)})
+        w.cues.append(cue)
+        w.src.append(src)
+        w.cut.append(dots or tek)
+    w.sources = src + 1
+    t = next((i for i, c in enumerate(w.cues) if c and c["kind"] == "tek"), None)
+    w.refrain = refrain or (t + 1 if t is not None else 2)
+    return w
+
+
+def _bare(word):
+    """A word's letters and signs alone: no punctuation, no digits."""
+    return re.sub(r"[^\u0A80-\u0AE5\u0AF0-\u0AFF]", "", word)
+
+
+def _refrain_at(self, words, start_only=False):
+    """Where these words are in the first lines (the refrain), as (line,
+    word); a word may be cut short (…સ્વા for સ્વામિનારાયણ). None if they are
+    not there."""
+    bare = [_bare(x) for x in words if _bare(x)]
+    if not bare:
+        return None
+    like = lambda a, b: a == b or (len(a) >= 2 and b.startswith(a)) or (len(b) >= 2 and a.startswith(b))
+    for r, line in enumerate(self[:3]):
+        lb = [_bare(x) for x in line]
+        for s in ([0] if start_only else range(len(lb))):
+            seg = lb[s:s + len(bare)]
+            if len(seg) == len(bare) and all(like(a, b) for a, b in zip(bare, seg)):
+                return (r, s)
+    return None
+
+
+Written.refrain_at = _refrain_at
+Written.refrain_like = lambda self, words: self.refrain_at(words, start_only=True) is not None
+
+
+def read_lines(path, refrain=None):
+    """The written lines of a file, the book's marks read as such."""
+    return parse_written(Path(path).read_text(encoding="utf-8"), refrain)
+
+
+def read_english(path, written):
+    """The transliteration, paired with the written lines: the file's lines
+    with a letter in them, one for each line of the Gujarati with one, in
+    order (# lines left out of both). What the book prints around a line —
+    the cue at its end, ટેક, the verse's number — comes off as it does from
+    the Gujarati."""
+    return parse_english(Path(path).read_text(encoding="utf-8"), written)
+
+
+def parse_english(text, written):
+    raw = [l.strip() for l in text.splitlines()
+           if not l.lstrip().startswith("#") and re.search(r"[A-Za-z]", l)]
+    if len(raw) != written.sources:
+        print(f"note: {len(raw)} English lines for {written.sources} Gujarati lines — "
               "paired in order as far as they go", file=sys.stderr)
-    return [raw[i] if i < len(raw) else None for i in range(count)]
+    out = []
+    for i in range(len(written)):
+        e = raw[written.src[i]] if written.src[i] < len(raw) else None
+        if e and written.cut[i]:
+            e = re.sub(r"(?:\.{2,}|…+).*$", "", e)
+            e = re.sub(r"[\s(]*[ṭt]ek[\s).]*$", "", e, flags=re.I)
+        if e:
+            # held notes (E… mat) lose their dots, as in the Gujarati
+            e = " ".join(t for t in DOTS.sub(" ", e).split() if re.search(r"[^\W\d_]", t)) or None
+        out.append(e)
+    return out
 
 
 _uroman = None
@@ -134,13 +279,24 @@ def load_audio(path):
     return np.frombuffer(raw, dtype=np.float32).copy()
 
 
+def device():
+    """The fastest place to run the models: a CUDA card, Apple's GPU, or the CPU."""
+    import torch
+    if torch.cuda.is_available():
+        return "cuda"
+    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def isolate_vocals(path, notify):
     """The voice alone, through demucs. Returns a path in a temp directory."""
     tmp = Path(tempfile.mkdtemp(prefix="sung_vocals_"))
-    notify("separating the voice with demucs (a few minutes)…")
+    notify("separating the voice with demucs…")
+    env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="1")
     try:
         subprocess.run([sys.executable, "-m", "demucs", "--two-stems", "vocals", "--mp3",
-                        "-o", str(tmp), str(path)], check=True, capture_output=True)
+                        "-d", device(), "-o", str(tmp), str(path)], check=True, capture_output=True, env=env)
     except FileNotFoundError:
         sys.exit("demucs is not installed: python3 -m pip install demucs")
     except subprocess.CalledProcessError as e:
@@ -163,9 +319,14 @@ def emissions(audio, notify):
         notify("loading the MMS aligner (downloads ~1.2 GB once)…")
         model = bundle.get_model(with_star=True)
         model.eval()
-        _mms.update(model=model, dict=bundle.get_dict(star="*"))
+        dev = device()
+        try:
+            model = model.to(dev)
+        except Exception:
+            dev = "cpu"
+        _mms.update(model=model, dict=bundle.get_dict(star="*"), dev=dev)
     model = _mms["model"]
-    wav = torch.from_numpy(audio).unsqueeze(0)
+    wav = torch.from_numpy(audio).unsqueeze(0).to(_mms["dev"])
     # in 30 s pieces — attention grows with the square of the length — and
     # the emissions are frame by frame, so the pieces join as they are
     chunk, out = 30 * SR, []
@@ -175,7 +336,7 @@ def emissions(audio, notify):
             if piece.size(1) < 400:
                 break
             em, _ = model(piece)
-            out.append(em[0])
+            out.append(em[0].float().cpu())
     em = torch.cat(out, 0).numpy().astype(np.float32)
     return em, _mms["dict"], wav.size(1) / SR / em.shape[0]
 
@@ -197,6 +358,8 @@ class Lyrics:
 
     def __init__(self, lines, tokdict, refrain=2, min_frames=3):
         self.lines = lines
+        commas = getattr(lines, "commas", None) or [set() for _ in lines]
+        cues = getattr(lines, "cues", None) or [None for _ in lines]
         L = len(lines)
         K = max(0, min(refrain, L - 1))
         self.K = K
@@ -259,6 +422,41 @@ class Lyrics:
         self.pos_of = np.array([q for _, q, _ in self.words], dtype=np.int64)
         self.last_in_line = np.array([q == len(lines[inst[n][1]]) - 1 for n, q, _ in self.words])
         self.main = np.array([inst[n][0] == "main" for n, _, _ in self.words])
+        # where a line may be left or entered part-way: at its commas
+        self.comma_after = np.array([q in commas[inst[n][1]] for n, q, _ in self.words])
+        self.comma_before = np.array([q > 0 and (q - 1) in commas[inst[n][1]] for n, q, _ in self.words])
+        # a verse's end, as the book marks it; and where its cue sends the
+        # singer on into the refrain: the word after the refrain's words that
+        # end this line (…વદત તમને…… goes on with what follows તમને)
+        self.cued = [bool(cues[i]) and cues[i]["kind"] != "tek" for i in range(L)]
+        self.cues = cues
+        self.cue_entry = np.zeros(W, dtype=bool)
+        self.cue_into = {}                       # written line → (refrain line, word) it goes on with
+        for i in range(L):
+            if not self.cued[i]:
+                continue
+            # the cue names the word to go on from (…મુને…૧, …એ વર…)
+            at = None
+            if cues[i]["kind"] == "words" and hasattr(lines, "refrain_at"):
+                named = [x for x in cues[i]["words"] if _bare(x) not in FILLERS] or cues[i]["words"]
+                at = lines.refrain_at(named) or lines.refrain_at(named[:1])
+            if at and at[1] > 0 and at[0] < K:
+                self.cue_into[i] = at
+                continue
+            tail = [_bare(x) for x in lines[i]]
+            for r in range(K):
+                ref = [_bare(x) for x in lines[r]]
+                for k in range(min(3, len(tail)), 0, -1):
+                    hit = next((s for s in range(len(ref) - k) if ref[s:s + k] == tail[-k:]), None)
+                    if hit is not None:
+                        self.cue_into[i] = (r, hit + k)
+                        break
+                if i in self.cue_into:
+                    break
+        for wi, (n, q, _) in enumerate(self.words):
+            kn, ln, bn, pn = inst[n]
+            if kn == "ref" and self.cue_into.get(pn) == (ln, q):
+                self.cue_entry[wi] = True
         # the words of each instance as rows of one table, padded with a word
         # that can never be reached
         maxlen = max(len(ws) for ws in lines)
@@ -279,7 +477,7 @@ class Lyrics:
                     A[a, b] = 0 if lb == la + 1 else -c["back"] if lb < la else -c["skip"]
                 elif ka == "main":
                     if pb == la:                  # out into the refrain after this line
-                        A[a, b] = -c["detour"]
+                        A[a, b] = -(c["detour_cued"] if self.cued[la] else c["detour"])
                 elif kb == "ref":
                     if bb == ba:                  # within one visit to the refrain
                         A[a, b] = 0 if lb == la + 1 else -c["repeat"] if lb < la else NEG
@@ -305,6 +503,7 @@ class Scorer:
     def __init__(self, em, tokdict, voiced, costs):
         blank, star = tokdict["-"], tokdict.get("*")
         self.c = costs
+        self.tok_of = tokdict
         keep = [i for i in range(em.shape[1]) if i not in (blank, star)]
         lp = np.full_like(em, -1e4)
         sub = em[:, keep]
@@ -337,8 +536,9 @@ def decode(lyr, scorer, costs):
     c = {k: np.float32(v) for k, v in costs.items()}
     is_g = lyr.kind == 0
     A = lyr.transitions(c)
-    exit_cost = np.where(lyr.last_in_line, 0, -c["exit"]).astype(np.float32)
-    enter_cost = np.where(lyr.pos_of > 0, -c["enter"], 0).astype(np.float32)
+    exit_cost = np.where(lyr.last_in_line, 0, np.where(lyr.comma_after, -c["exit_comma"], -c["exit"])).astype(np.float32)
+    enter_cost = np.where(lyr.pos_of == 0, 0, np.where(lyr.comma_before, -c["enter_comma"], -c["enter"]))
+    enter_cost = np.where(lyr.cue_entry, -c["cue_enter"], enter_cost).astype(np.float32)
     table = lyr.table
     bp = np.zeros((T, S), dtype=np.uint8)
     jsrc = np.zeros((T, W), dtype=np.int32)
@@ -452,15 +652,163 @@ def phrases(lyr, sung):
     """The sung words grouped into sung lines: a line ends where the written
     line does, and wherever the singer jumps."""
     out = []
-    for w, a, b in sung:
+    for k, (w, a, b) in enumerate(sung):
         n = int(lyr.inst_of[w])
         if out and out[-1]["inst"] == n and out[-1]["words"][-1] == w - 1:
             out[-1]["words"].append(w)
             out[-1]["times"].append(a)
+            out[-1]["ends"].append(b)
+            out[-1]["sung"].append(k)
             out[-1]["end"] = b
         else:
-            out.append({"inst": n, "line": lyr.inst[n][1], "words": [w], "times": [a], "start": a, "end": b})
+            out.append({"inst": n, "line": lyr.inst[n][1], "words": [w], "times": [a], "ends": [b], "sung": [k],
+                        "start": a, "end": b})
     return out
+
+
+# What singers add between the written words, and where it goes when it
+# falls between two lines: રે and હો close the line before, the rest open
+# the line after.
+FILLERS = ["હો", "રે", "જી", "બાપા", "કે", "હાં", "એ", "ઓ", "હે", "રાજ"]
+CLOSES = {"રે", "હો", "હાં"}
+
+
+def find_fillers(scorer, sung, sec, costs, fillers=FILLERS, gain=None):
+    """The fillers sung between the written words: in each pause between two
+    sung words, and before the first and after the last, the filler that fits
+    the singing there better than a pause does, by at least `gain`. Returns
+    {k: (filler, when)}: heard between sung word k-1 and sung word k (k = 0
+    before the first, k = len(sung) after the last)."""
+    gain = costs.get("filler_gain", 25.0) if gain is None else gain
+    hold = int(costs.get("hold", 3))
+    lp, v = scorer.lp, scorer.v
+    T = lp.shape[0]
+    tok = scorer.tok_of
+    cands = [(f, [tok.get(ch, tok["a"]) for ch in letters_of(f)]) for f in fillers]
+    found = {}
+    for k in range(len(sung) + 1):
+        t0 = int(round((sung[k - 1][2] if k else max(0.0, sung[0][1] - 3.0)) / sec))
+        t1 = int(round((sung[k][1] if k < len(sung) else min(T * sec, sung[-1][2] + 3.0)) / sec))
+        if t1 - t0 < 6:
+            continue
+        g = -costs["gap"] * v[t0:t1]
+        base = float(g.sum())
+        best = None
+        for f, ids in cands:
+            if t1 - t0 < len(ids) * hold + 2:
+                continue
+            sc = _fit(lp[t0:t1], v[t0:t1], g, ids, hold, costs["sil"]) - base
+            if sc > gain and (best is None or sc > best[0]):
+                best = (sc, f)
+        if best:
+            found[k] = (best[1], t0 * sec)
+    return found
+
+
+def _fit(lp, v, g, ids, hold, sil):
+    """The best score of: a pause, then the filler's letters (each held at
+    least `hold` frames), then a pause, over these frames."""
+    NEG = -1e30
+    n = len(ids) * hold
+    S = n + 2
+    cur = np.full(S, NEG)
+    cur[0] = g[0]
+    cur[1] = lp[0, ids[0]] - sil * (1 - v[0])
+    for t in range(1, len(g)):
+        e = np.empty(S)
+        e[0] = e[-1] = g[t]
+        for j in range(n):
+            e[1 + j] = lp[t, ids[j // hold]] - sil * (1 - v[t])
+        new = np.full(S, NEG)
+        new[0] = cur[0] + e[0]
+        for j in range(n):
+            s = 1 + j
+            stay = cur[s] if (j % hold == hold - 1) else NEG
+            new[s] = max(stay, cur[s - 1]) + e[s]
+        new[-1] = max(cur[-1], cur[-2]) + e[-1]
+        cur = new
+    return max(cur[-1], cur[-2])
+
+
+def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None):
+    """The sung lines as they are written by hand. Two phrases share a line
+    where a verse's last line runs on into the refrain at the book's cue for
+    a word or three (…વદત તમને અનંત પ્રણામ), and where the singer stops part-way and starts
+    the same line again (હો… હો રાજ) — unless the stop is at a comma: a
+    half-line sung on its own is a line of its own. A verse's number ends its last line,
+    each time it is sung through (…૧). split_at_commas puts each part between
+    commas on a line of its own, as some kirtans are written. fillers, from
+    find_fillers, go in where they were heard.
+
+    Returns, for each line: its text; its words as (Gujarati, written word
+    or None for a filler, start, end in seconds); its number; the phrases
+    in it."""
+    out = []
+    for k, p in enumerate(ph):
+        kind, li, _, pos = lyr.inst[p["inst"]]
+        q0 = int(lyr.pos_of[p["words"][0]])
+        if k:
+            pk, pli, _, _ = lyr.inst[ph[k - 1]["inst"]]
+            pend = int(lyr.pos_of[ph[k - 1]["words"][-1]])
+            runs_on = (kind == "ref" and lyr.cue_into.get(pos) == (li, q0) and (pk, pli) == ("main", pos)
+                       and pend == len(lyr.lines[pos]) - 1 and len(p["words"]) <= 3)
+            restarts = (pli == li and pend < len(lyr.lines[li]) - 1 and q0 <= pend
+                        and not lyr.comma_after[ph[k - 1]["words"][-1]])
+            if runs_on or restarts:
+                out[-1]["parts"].append(k)
+                continue
+        out.append({"parts": [k], "line": li, "main": kind == "main"})
+    # a filler inside a line goes between its words; between two lines, at
+    # the end of the one before (રે, હો, હાં) or the start of the one after
+    line_of = {si: i for i, o in enumerate(out) for k in o["parts"] for si in ph[k]["sung"]}
+    place = {}
+    for k, (f, t) in (fillers or {}).items():
+        a, b = line_of.get(k - 1), line_of.get(k)
+        if a is not None and (a == b or b is None or f in CLOSES):
+            place[("after", k - 1)] = (f, t)
+        elif b is not None:
+            place[("before", k)] = (f, t)
+    cued = [i for i in range(lyr.L) if lyr.cued[i]]
+    for o in out:
+        items, number = [], None
+        for k in o["parts"]:
+            p = ph[k]
+            for w, t, e, si in zip(p["words"], p["times"], p["ends"], p["sung"]):
+                if ("before", si) in place:
+                    f, ft = place[("before", si)]
+                    items.append((f, None, ft, ft))
+                items.append((lyr.words[w][2], w, t, e))
+                if ("after", si) in place:
+                    f, ft = place[("after", si)]
+                    items.append((f, None, ft, ft))
+            kind, li, _, _ = lyr.inst[p["inst"]]
+            # a verse's last line, sung through to its end
+            if numbers and kind == "main" and lyr.cued[li] and \
+                    int(lyr.pos_of[p["words"][-1]]) == len(lyr.lines[li]) - 1:
+                n = lyr.cues[li].get("num")
+                number = _gu_digits(n) if n else _gu_digits(str(cued.index(li) + 1))
+        o["items"], o["number"] = items, number
+    if split_at_commas:
+        cut = []
+        for o in out:
+            piece = []
+            for j, it in enumerate(o["items"]):
+                piece.append(it)
+                if j < len(o["items"]) - 1 and re.search(r"[,;]$", it[0]):
+                    cut.append(dict(o, items=piece, number=None))
+                    piece = []
+            cut.append(dict(o, items=piece))
+        out = cut
+    for o in out:
+        gu = [it[0] for it in o["items"]]
+        if o["number"]:
+            gu[-1] += "..." + o["number"]
+        o["text"] = " ".join(gu)
+    return out
+
+
+def _gu_digits(n):
+    return "".join("૦૧૨૩૪૫૬૭૮૯"[int(ch)] if ch.isascii() and ch.isdigit() else ch for ch in str(n))
 
 
 # ------------------------------------------------------------ what is written
@@ -480,9 +828,7 @@ def transliterate(lines, english, lexicon, style):
                 continue
             print(f"note: line {li + 1}'s transliteration does not pair with its words; "
                   "made one instead", file=sys.stderr)
-        made = [gt.word(w, lexicon, style) for w in ws]
-        made[0] = _capital(made[0])               # a written line starts with a capital
-        out.append(made)
+        out.append([gt.word(w, lexicon, style) for w in ws])
     return out
 
 
@@ -508,35 +854,48 @@ def margins(lyr, scorer, path, sec, ph):
     return out
 
 
-def build(lyr, ph, en_words, margin, title):
-    """The sung lines: text, English, times, and a kirtan-lyrics file."""
+def build(lyr, ph, out, en_words, filler_en, margin, title):
+    """The sung lines in Gujarati and in English, with when each word is
+    sung, and the same as a kirtan-lyrics file."""
     lines, jl = [], []
-    for k, p in enumerate(ph):
-        li = p["line"]
-        qs = [int(lyr.pos_of[w]) for w in p["words"]]
-        gu = [lyr.lines[li][q] for q in qs]
-        en = [en_words[li][q] for q in qs]
-        whole = len(qs) == len(lyr.lines[li])
-        lines.append({"gu": " ".join(gu), "en": " ".join(en), "line": li, "whole": whole,
-                      "start": p["start"], "end": p["end"], "margin": margin[k],
-                      "refrain": lyr.inst[p["inst"]][0] == "ref"})
+    for k, o in enumerate(out):
+        gu, en, ts = [], [], []
+        for g, w, t, _ in o["items"]:
+            gu.append(g)
+            ts.append(t)
+            en.append(filler_en(g) if w is None else en_words[lyr.inst[lyr.inst_of[w]][1]][int(lyr.pos_of[w])])
+        en[0] = _capital(en[0])                   # a sung line starts with a capital
+        if o["number"]:
+            gu[-1] += "..." + o["number"]
+            en[-1] += "..." + _ascii_digits(o["number"])
+        parts = [ph[q] for q in o["parts"]]
+        start, end = ts[0], max(it[3] for it in o["items"])
+        lines.append({"gu": " ".join(gu), "en": " ".join(en), "line": o["line"], "start": start, "end": end,
+                      "whole": len(parts) == 1 and len(parts[0]["words"]) == len(lyr.lines[o["line"]]),
+                      "margin": min(margin[q] for q in o["parts"])})
         jl.append({
-            "id": k + 1, "start": round(p["start"], 3), "end": round(p["end"], 3),
+            "id": k + 1, "start": round(start, 3), "end": round(end, 3),
             "gujarati": " ".join(gu), "transliteration": " ".join(en), "meaning": "",
-            "words": [{"gu": g, "tr": e, "start": round(t, 3)} for g, e, t in zip(gu, en, p["times"])],
+            "words": [{"gu": g, "tr": e, "start": round(t, 3)} for g, e, t in zip(gu, en, ts)],
         })
     kj = {"format": "kirtan-lyrics", "version": 2, "title": title, "timingUnit": "seconds",
           "lines": jl, "displayGroups": [[k + 1] for k in range(len(jl))]}
     return lines, kj
 
 
-def report(lines, written, notify, unsure_below=0.7):
+def _ascii_digits(n):
+    return "".join(str("૦૧૨૩૪૫૬૭૮૯".index(ch)) if ch in "૦૧૨૩૪૫૬૭૮૯" else ch for ch in str(n))
+
+
+def report(lyr, ph, lines, notify, unsure_below=0.7):
     """Which written lines were sung how often, and what is worth a listen."""
+    written = lyr.lines
     count = [0] * len(written)
     parts = [0] * len(written)
-    for l in lines:
-        (count if l["whole"] else parts)[l["line"]] += 1
-    notify(f"{len(written)} written lines → {len(lines)} sung lines")
+    for p in ph:
+        whole = len(p["words"]) == len(written[p["line"]])
+        (count if whole else parts)[p["line"]] += 1
+    notify(f"{len(written)} written lines (the refrain {lyr.K}) → {len(lines)} sung lines")
     for li, ws in enumerate(written):
         bits = []
         if count[li] != 1:
@@ -594,6 +953,28 @@ def self_test():
         letters_of = real
     ok = got == sung
     print("self-test:", "the order sung comes back exactly" if ok else f"expected {sung}, got {got}")
+    return parse_test() and ok
+
+
+def parse_test():
+    """The book's marks, read on made-up lines: a title, the refrain to ટેક,
+    a cue naming the refrain's word (…કખ…૧), a held note inside a line
+    (એ…), a repeat mark (૨) and a verse's number on a line of its own; and
+    the transliteration paired through all of it."""
+    gu = ("# a title\nકખ ગઘ, ચછ જઝ;\nટઠ ડઢ તથ...ટેક\nપફ બભ, મય રલ;\nવશ ષસ હળ.....કખ...૧\n"
+          "એ... નમ ધપ, તક;\nગમ ચલ સર (૨)\n........ ૨\n")
+    en = ("# a title\nKakh gagh, chachh jajh;\nṭaṭh ḍaḍh tath...Ṭek\nPaph babh, may ral;\n"
+          "vash shas haḷ.....Kakh...1\nE... nam dhap, tak;\ngam chal sar (2)\n........ 2\n")
+    w = parse_written(gu)
+    want = [["કખ", "ગઘ,", "ચછ", "જઝ;"], ["ટઠ", "ડઢ", "તથ"], ["પફ", "બભ,", "મય", "રલ;"], ["વશ", "ષસ", "હળ"],
+            ["એ", "નમ", "ધપ,", "તક;"], ["ગમ", "ચલ", "સર"]]
+    kinds = [c and (c["kind"], c.get("num")) for c in w.cues]
+    e = parse_english(en, w)
+    ok = (list(w) == want and w.refrain == 2 and w.commas[0] == {1} and
+          kinds == [None, ("tek", None), None, ("words", "૧"), None, ("num", "૨")] and
+          e == ["Kakh gagh, chachh jajh;", "ṭaṭh ḍaḍh tath", "Paph babh, may ral;", "vash shas haḷ",
+                "E nam dhap, tak;", "gam chal sar"])
+    print("self-test:", "the book's marks are read as such" if ok else f"marks misread: {list(w)} {kinds} {e}")
     return ok
 
 
@@ -603,44 +984,52 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description="The lyrics as they are sung, from the lyrics as written and the recording.")
     ap.add_argument("song", help="the recording (mp3, m4a, wav…)")
-    ap.add_argument("lyrics", help="the written lyrics, one line per line")
+    ap.add_argument("lyrics", help="the written lyrics, one line per line, as the book prints them")
     ap.add_argument("--english", help="their transliteration, one line per Gujarati line "
                                       "(without it, gu_translit.py makes one)")
     ap.add_argument("--lexicon", help="words already transliterated (gu_translit.py learn)")
     ap.add_argument("--long-vowels", action="store_true", help="transliterate the long ī and ū")
     ap.add_argument("--split-endings", action="store_true", help="transliterate endings as words (murti mā)")
-    ap.add_argument("--refrain", type=int, default=2, help="how many written lines the refrain is (default 2)")
+    ap.add_argument("--refrain", type=int,
+                    help="how many written lines the refrain is (default: through the line marked ટેક, else 2)")
+    ap.add_argument("--split-at-commas", action="store_true",
+                    help="each part of a line between commas on a line of its own, as some kirtans are written")
+    ap.add_argument("--fillers", action="store_true",
+                    help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
     ap.add_argument("--no-separate", action="store_true",
                     help="listen to the mix as it is, without separating the voice (faster, less accurate)")
     ap.add_argument("--out-dir", help="where to write (default: next to the song)")
     ap.add_argument("--cache-dir", help="keep what the aligner heard here, to run again without it")
     args = ap.parse_args(argv)
     notify = lambda m: print(m, file=sys.stderr)
-    lines = read_lines(args.lyrics)
+    lines = read_lines(args.lyrics, args.refrain)
     if not lines:
         sys.exit("no Gujarati lines in " + args.lyrics)
-    english = read_english(args.english, len(lines)) if args.english else None
+    english = read_english(args.english, lines) if args.english else None
     import gu_translit as gt
     lexicon = gt.Lexicon.load(args.lexicon) if args.lexicon else None
     style = gt.Style(args.long_vowels, args.split_endings)
     en_words = transliterate(lines, english, lexicon, style)
 
     em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify)
-    lyr = Lyrics(lines, tokdict, refrain=args.refrain, min_frames=int(COSTS["hold"]))
+    lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(COSTS["hold"]))
     notify(f"finding how the {len(lines)} written lines were sung…")
     scorer = Scorer(em, tokdict, voiced, COSTS)
     path = decode(lyr, scorer, COSTS)
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
+    fill = find_fillers(scorer, sung, sec, COSTS) if args.fillers else None
+    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill)
     title = Path(args.song).stem
-    out, kj = build(lyr, ph, en_words, margins(lyr, scorer, path, sec, ph), title)
+    out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
+                    margins(lyr, scorer, path, sec, ph), title)
 
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{title}_sung.txt").write_text("\n".join(l["gu"] for l in out) + "\n", encoding="utf-8")
     (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
     (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
-    report(out, lines, notify)
+    report(lyr, ph, out, notify)
     notify(f"wrote {title}_sung.txt, {title}_sung_en.txt and {title}_sung.json in {folder}")
 
 
