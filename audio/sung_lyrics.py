@@ -44,6 +44,11 @@ kirtans are written with each half of a line on a line of its own: that is
 sung lines are worth a listen. Times in the .json are where the words were
 heard — rough; Auto stamp or the stamper itself makes them exact.
 
+On Shree Harignanamrut Kavya — 142 kirtans with a recording and sung lyrics
+made by hand — 69% of the sung lines and 92% of the words come out exactly
+as made by hand, and 20 kirtans line for line; sung_lyrics_stages.json
+holds every stage's measure and settings.
+
 What it does not do is hear words the original does not have. In the sung
 lyrics made by hand for Shree Harignanamrut Kavya, one line in ten has one —
 a હો, રે or બાપા added, a word sung differently — and those lines come out

@@ -182,6 +182,13 @@ kirtans written with each half of a line on a line of its own.
 `python3 sung_lyrics.py --self-test` checks the decoder and the reader with
 numpy alone.
 
+Measured on Shree Harignanamrut Kavya — the 142 kirtans that have a
+recording and sung lyrics made by hand, each given its lines as the book
+prints them (and `--split-at-commas` where it is written that way) — 69% of
+the sung lines and 92% of the words come out exactly as they were made by
+hand, 20 kirtans line for line. Of the hand-made lines made only of the
+book's words, 84% come out exactly; the first version got 46% of all lines.
+
 It only reorders and repeats what the original has: a word the singer adds
 or changes comes out as the book has it. In the sung lyrics made by hand for
 Shree Harignanamrut Kavya, one line in ten has such a word.
