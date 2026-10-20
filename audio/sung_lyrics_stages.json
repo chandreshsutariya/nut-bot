@@ -1,5 +1,5 @@
 {
- "about": "Every stage of sung_lyrics.py, each measured the same way, so that any of them can be gone back to. A stage's settings: python3 sung_lyrics.py song.mp3 lyrics.txt --costs NAME. A stage's code: git checkout COMMIT -- audio/sung_lyrics.py. Settings a stage's code did not have yet are given as what it did (tail 125 = a line's last words again cost a repeat and an entry; short 0 = no short lines joined).",
+ "about": "Every stage of sung_lyrics.py, each measured the same way, so that any of them can be gone back to. 'measured' is on the 31 kirtans listed in measured_on; 'measured_all' on all 142 — the one the best is chosen by. A stage's settings: python3 sung_lyrics.py song.mp3 lyrics.txt --costs NAME. A stage's code: git checkout COMMIT -- audio/sung_lyrics.py. Settings a stage's code did not have yet are given as what it did (tail 125 = a line's last words again cost a repeat and an entry; short 0 = no short lines joined).",
  "how_measured": "Shree Harignanamrut Kavya: each kirtan's lines as the book prints them (book_lyrics.py) and its recording in; the sung lyrics out, compared line for line with the sung lyrics made by hand (1 thi 180 Gujarati .docx), verse numbers and punctuation aside; each kirtan laid out with its halves on lines of their own or not (--split-at-commas), whichever is nearer the hand-made lines, as a user who knows the kirtan's style would choose. lines: share of hand-made lines matched exactly; lines_spelling_aside: the same with ઇ/ઈ, ઉ/ઊ and the nasal dot made one; lines_in_book_words: share of the hand-made lines made only of the book's words that come out exactly; words: share of words; exact: kirtans that come out line for line.",
  "measured_on": [
   3,
@@ -34,7 +34,7 @@
   165,
   172
  ],
- "best": "layout2",
+ "best": "layout3",
  "stages": [
   {
    "name": "first",
@@ -66,6 +66,14 @@
     "lines_spelling_aside": 0.4146,
     "lines_in_book_words": 0.4903,
     "words": 0.8581
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 13,
+    "lines": 0.4586,
+    "lines_spelling_aside": 0.4759,
+    "lines_in_book_words": 0.5718,
+    "words": 0.8622
    }
   },
   {
@@ -98,6 +106,14 @@
     "lines_spelling_aside": 0.7533,
     "lines_in_book_words": 0.8759,
     "words": 0.9275
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.693,
+    "lines_spelling_aside": 0.7133,
+    "lines_in_book_words": 0.839,
+    "words": 0.9205
    }
   },
   {
@@ -130,6 +146,14 @@
     "lines_spelling_aside": 0.7842,
     "lines_in_book_words": 0.8831,
     "words": 0.9286
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.6911,
+    "lines_spelling_aside": 0.711,
+    "lines_in_book_words": 0.8279,
+    "words": 0.9209
    }
   },
   {
@@ -162,6 +186,14 @@
     "lines_spelling_aside": 0.7767,
     "lines_in_book_words": 0.8831,
     "words": 0.9371
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 19,
+    "lines": 0.6787,
+    "lines_spelling_aside": 0.6988,
+    "lines_in_book_words": 0.8258,
+    "words": 0.9209
    }
   },
   {
@@ -194,7 +226,56 @@
     "lines_spelling_aside": 0.7411,
     "lines_in_book_words": 0.8749,
     "words": 0.9284
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 21,
+    "lines": 0.6892,
+    "lines_spelling_aside": 0.7097,
+    "lines_in_book_words": 0.8402,
+    "words": 0.9218
+   }
+  },
+  {
+   "name": "layout3",
+   "date": "2026-10-21",
+   "commit": "2421098",
+   "what": "layout2 with a short line joined to its repeat only when each time is under half a line's usual time",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 4,
+    "lines": 0.757,
+    "lines_spelling_aside": 0.7627,
+    "lines_in_book_words": 0.8831,
+    "words": 0.9286
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.693,
+    "lines_spelling_aside": 0.7133,
+    "lines_in_book_words": 0.8373,
+    "words": 0.9209
    }
   }
- ]
+ ],
+ "measured_all_on": "all 142 kirtans that have a recording and sung lyrics made by hand (the 31 included)"
 }
