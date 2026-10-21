@@ -15,12 +15,15 @@ out as the sung lyrics made by hand here are, ready for stamper.html.
     python3 sung_lyrics.py --self-test           # numpy alone: are the decoder and the reader sound?
 
 original.txt is the written lyrics as the book prints them, the refrain
-first, and the book's marks are read as such:
+first — any kirtan, from any book, as Unicode Gujarati text or a Word .docx
+of the one kirtan — and the book's marks are read as such:
     ટેક                 ends the refrain (else the refrain is the first two lines;
                          --refrain N says otherwise)
     …૩  …સ્વા  …મુને…૧   a verse's end: back to the refrain — at the word
                          named, if one is — and the verse's number
     …વદત તમને……         the verse runs on into the refrain from these words
+    બાલપણે૦  રે.૩        a word cut short with ૦ points back to the refrain;
+                         a number after one dot is the verse's
     (૨)  ॥૨॥  a number alone on its line   not sung
     એ… માત તારી         dots followed by the line's own words are a held note
     # a title           a line after # is not sung
@@ -178,11 +181,18 @@ def _split_cue(raw, w):
     return raw, "", False
 
 
+# a word cut short with the abbreviation sign (બાલપણે૦) points back to the
+# refrain, as dots do; a verse's number after a single dot (રે.૬) is one
+ABBREV = re.compile(r"(?<=[\u0A80-\u0AE5\u0AF0-\u0AFF])[૦°॰](?![૦-૯0-9])")
+DOT_NUM = re.compile(r"(?<=[\u0A80-\u0AE5\u0AF0-\u0AFF])\.\s*([૦-૯0-9]+)\s*$")
+
+
 def parse_written(text, refrain=None):
     w = Written()
     w.commas, w.cues, w.src, w.cut = [], [], [], []
     src = -1
     for raw in text.splitlines():
+        raw = DOT_NUM.sub(r"...\1", ABBREV.sub("…", raw))
         if raw.lstrip().startswith("#"):          # a title or a note, not sung
             continue
         if GU_ALPHA.search(raw):
@@ -254,8 +264,32 @@ Written.refrain_like = lambda self, words: self.refrain_at(words, start_only=Tru
 
 
 def read_lines(path, refrain=None):
-    """The written lines of a file, the book's marks read as such."""
-    return parse_written(Path(path).read_text(encoding="utf-8"), refrain)
+    """The written lines of a file — text, or a Word document (.docx) — the
+    book's marks read as such."""
+    return parse_written(read_text(path), refrain)
+
+
+def read_text(path):
+    """A text file's text, or a Word document's: its paragraphs one a line."""
+    path = Path(path)
+    if path.suffix.lower() != ".docx":
+        return path.read_text(encoding="utf-8")
+    import zipfile
+    from xml.etree import ElementTree as ET
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ET.fromstring(zipfile.ZipFile(path).read("word/document.xml"))
+    lines = []
+    for para in root.iter(ns + "p"):
+        bits = []
+        for el in para.iter():
+            if el.tag == ns + "t":
+                bits.append(el.text or "")
+            elif el.tag in (ns + "br", ns + "cr"):
+                bits.append("\n")
+            elif el.tag == ns + "tab":
+                bits.append(" ")
+        lines.append("".join(bits))
+    return "\n".join(lines)
 
 
 def read_english(path, written):
@@ -264,7 +298,7 @@ def read_english(path, written):
     order (# lines left out of both). What the book prints around a line —
     the cue at its end, ટેક, the verse's number — comes off as it does from
     the Gujarati."""
-    return parse_english(Path(path).read_text(encoding="utf-8"), written)
+    return parse_english(read_text(path), written)
 
 
 def parse_english(text, written):
@@ -1082,7 +1116,8 @@ def parse_test():
     """The book's marks, read on made-up lines: a title, the refrain to ટેક,
     a cue naming the refrain's word (…કખ…૧), a held note inside a line
     (એ…), a repeat mark (૨) and a verse's number on a line of its own; and
-    the transliteration paired through all of it."""
+    the transliteration paired through all of it. Then the marks of another
+    book: the refrain's word cut short (ટઠ૦), a number after one dot (રે.૩)."""
     gu = ("# a title\nકખ ગઘ, ચછ જઝ;\nટઠ ડઢ તથ...ટેક\nપફ બભ, મય રલ;\nવશ ષસ હળ.....કખ...૧\n"
           "એ... નમ ધપ, તક;\nગમ ચલ સર (૨)\n........ ૨\n")
     en = ("# a title\nKakh gagh, chachh jajh;\nṭaṭh ḍaḍh tath...Ṭek\nPaph babh, may ral;\n"
@@ -1096,7 +1131,12 @@ def parse_test():
           kinds == [None, ("tek", None), None, ("words", "૧"), None, ("num", "૨")] and
           e == ["Kakh gagh, chachh jajh;", "ṭaṭh ḍaḍh tath", "Paph babh, may ral;", "vash shas haḷ",
                 "E nam dhap, tak;", "gam chal sar"])
-    print("self-test:", "the book's marks are read as such" if ok else f"marks misread: {list(w)} {kinds} {e}")
+    # as Kirtan Niyamavali prints them: the refrain's word cut short (ટઠ૦) and
+    # a verse's number after a single dot (રે.૩)
+    w2 = parse_written("ટઠ ડઢ તથ...\nટઠ૦ ટેક\nપફ બભ મય રે.૩\nવશ ષસ હળ........ટઠ૦ ૪\n")
+    ok = ok and list(w2) == [["ટઠ", "ડઢ", "તથ"], ["પફ", "બભ", "મય", "રે"], ["વશ", "ષસ", "હળ"]] and \
+        w2.refrain == 1 and [c and (c["kind"], c.get("num")) for c in w2.cues] == [("tek", None), ("num", "૩"), ("words", "૪")]
+    print("self-test:", "the book's marks are read as such" if ok else f"marks misread: {list(w)} {kinds} {e} {list(w2)}")
     return ok
 
 
@@ -1116,7 +1156,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description="The lyrics as they are sung, from the lyrics as written and the recording.")
     ap.add_argument("song", help="the recording (mp3, m4a, wav…)")
-    ap.add_argument("lyrics", help="the written lyrics, one line per line, as the book prints them")
+    ap.add_argument("lyrics", help="the written lyrics, one line per line, as the book prints them "
+                                   "(a text file, or a Word .docx of the one kirtan)")
     ap.add_argument("--english", help="their transliteration, one line per Gujarati line "
                                       "(without it, gu_translit.py makes one)")
     ap.add_argument("--lexicon", help="words already transliterated (gu_translit.py learn)")

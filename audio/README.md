@@ -168,11 +168,12 @@ Three tools of their own, beside everything above; nothing above uses them.
     python3 gu_translit.py lyrics.txt [--lexicon words.json]
 
 `sung_lyrics.py` takes a kirtan's original lyrics — as the book prints them,
-each line once, the refrain first — and its recording, and writes the lyrics
-as they are sung: the refrain after every verse, a line or half a line sung
-again, a verse running on into the refrain. It reads the book's own marks
-(ટેક, …૩, …સ્વા, (૨), a held એ…) and lays the lines out the way the sung
-lyrics made by hand here are, verse numbers included. It separates the voice
+each line once, the refrain first, as Unicode text or a Word .docx — and its
+recording, and writes the lyrics as they are sung: the refrain after every
+verse, a line or half a line sung again, a verse running on into the
+refrain. It is not tied to one book: it reads the marks kirtan books print
+(ટેક, …૩, …સ્વા, બાલપણે૦, (૨), ॥૨॥, a held એ…) and lays the lines out the
+way the sung lyrics made by hand here are, verse numbers included. It separates the voice
 (demucs), has the MMS aligner say which letter is sung every 20 ms, and
 finds the order of written lines that fits the singing best. Out come
 `<song>_sung.txt`, `<song>_sung_en.txt` and a kirtan-lyrics `<song>_sung.json`
@@ -202,9 +203,11 @@ came out as made by hand. `--costs NAME` runs with a stage's settings;
 `git checkout COMMIT -- audio/sung_lyrics.py` brings back its code.
 
 `book_lyrics.py` reads a book set in the old Gujarati fonts (Gopika Two and
-its family), where what looks like Gujarati is Latin letters underneath, back
-into Unicode Gujarati, and splits it into its kirtans, one text file each,
-ready for `sung_lyrics.py`. Needs PyMuPDF.
+its family — Shree Harignanamrut Kavya and Kirtan Niyamavali both are), where
+what looks like Gujarati is Latin letters underneath, back into Unicode
+Gujarati, and splits it into its kirtans, one text file each, ready for
+`sung_lyrics.py`. Needs PyMuPDF. A book in Unicode needs no converting: copy
+a kirtan's text into a file and give it to `sung_lyrics.py` as it is.
 
 `gu_translit.py` writes Gujarati in English letters the way the
 transliterations here do (ā, ṭ ḍ ṇ, l̥, sh, chh, Shree…). `learn` collects the

@@ -13,6 +13,10 @@ each one as it is printed — the refrain, the verses, the book's cues (…ટ�
     python3 book_lyrics.py book.pdf --kirtan 41          # one, to the screen
     python3 book_lyrics.py book.pdf --out kirtans/       # every one, a file each
 
+Text set in Kautilya, the family's Devanagari font (a Sanskrit verse in the
+front matter), is left out: only the Gujarati fonts are read. Shree
+Harignanamrut Kavya and Kirtan Niyamavali are both set this way.
+
 Needs PyMuPDF (pip install pymupdf). The table from the old fonts to Unicode
 was worked out from this book against the same kirtans typed in Unicode;
 97% of the words it can be checked on come out letter for letter, and the
@@ -171,7 +175,9 @@ def kirtans(pdf):
     keep.sort(key=lambda s: (s[0], s[1], s[2]))
     lines = []
     for p, y, x, font, size, text in keep:
-        kind = "title" if font.startswith(("TitleTwo", "AdarshTwo", "KautilyaBold")) else \
+        if font.startswith("Kautilya"):      # Devanagari, in a font of its own: not read here
+            continue
+        kind = "title" if font.startswith(("TitleTwo", "AdarshTwo")) else \
                "mark" if font.startswith("ZapfDingbats") else "text" if font.startswith(("GopikaTwo", "ShivaTwo")) else None
         if kind is None:
             continue
