@@ -34,7 +34,7 @@
   165,
   172
  ],
- "best": "tidy",
+ "best": "general",
  "stages": [
   {
    "name": "first",
@@ -321,6 +321,46 @@
    "date": "2026-10-21",
    "commit": "84e8f23",
    "what": "layout3 with the book's vowel signs in Unicode's order (3 words); the original's spelling kept, --spellings to write chosen words another way (a table learned from half the copies made the other half worse)",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 4,
+    "lines": 0.758,
+    "lines_spelling_aside": 0.7627,
+    "lines_in_book_words": 0.8832,
+    "words": 0.9288
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.6932,
+    "lines_spelling_aside": 0.7133,
+    "lines_in_book_words": 0.8374,
+    "words": 0.921
+   }
+  },
+  {
+   "name": "general",
+   "date": "2026-10-21",
+   "commit": "aa901fa",
+   "what": "tidy, reading another book's marks too (બાલપણે૦, રે.૬), a Word .docx original, and leaving the Devanagari font out of book_lyrics.py; Harignanamrut read exactly as before",
    "settings": {
     "repeat": 25.0,
     "back": 60.0,
