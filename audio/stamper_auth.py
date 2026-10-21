@@ -9,9 +9,12 @@ Model:
   * users then log in with username + password
   * the admin password is generated on first run (printed to the console) and
     can be changed with:  python3 stamper_server.py --set-admin-password NEW
+  * admins see the update logs (What's new) of every system: the admin login,
+    and the users ticked Admin in the admin panel — nsswami from the start
 """
 
 import hashlib
+import json
 import secrets
 import sqlite3
 import threading
@@ -39,6 +42,12 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, username TEXT,
 """
 
 
+# Who the admins are, beside the admin login: usernames, kept in the database
+# and changed from the admin panel. These are admins from the very first run
+# (and on a server that had none yet); taken off in the panel, they stay off.
+FIRST_ADMINS = ["nsswami"]
+
+
 def _hash(password, salt):
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1)
 
@@ -51,6 +60,9 @@ def init(db_path):
     _conn.executescript(_SCHEMA)
     _conn.commit()
     with _lock:
+        if not _conn.execute("SELECT 1 FROM meta WHERE k='admins'").fetchone():
+            _conn.execute("INSERT INTO meta VALUES ('admins', ?)", (json.dumps(FIRST_ADMINS),))
+            _conn.commit()
         row = _conn.execute("SELECT v FROM meta WHERE k='admin_hash'").fetchone()
     if row:
         return None
@@ -169,7 +181,39 @@ def list_users():
     with _lock:
         rows = _conn.execute(
             "SELECT username, invite, created FROM users ORDER BY created").fetchall()
-    return [{"username": u, "invite": i, "created": c} for u, i, c in rows]
+    names = {a.lower() for a in admins()}
+    return [{"username": u, "invite": i, "created": c, "admin": u.lower() in names} for u, i, c in rows]
+
+
+# -------------------------------------------------------------------- admins
+def admins():
+    """The usernames that are admins (the admin login is one besides)."""
+    with _lock:
+        row = _conn.execute("SELECT v FROM meta WHERE k='admins'").fetchone()
+    return json.loads(row[0]) if row else list(FIRST_ADMINS)
+
+
+def set_admin(username, on):
+    """Make a username an admin, or not; returns the admins as they now are."""
+    username = (username or "").strip()
+    now = [a for a in admins() if a.lower() != username.lower()]
+    if on and username:
+        now.append(username)
+    now.sort(key=str.lower)
+    with _lock:
+        _conn.execute("INSERT OR REPLACE INTO meta VALUES ('admins', ?)", (json.dumps(now),))
+        _conn.commit()
+    return now
+
+
+def is_admin(session):
+    """Whether a session is an admin's: the admin login, or a user made one."""
+    if not session:
+        return False
+    if session.get("role") == "admin":
+        return True
+    name = (session.get("username") or "").lower()
+    return bool(name) and name in {a.lower() for a in admins()}
 
 
 def delete_user(username):
@@ -343,8 +387,11 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
     <table><thead><tr><th>Code</th><th>Status</th><th></th></tr></thead>
       <tbody id="invRows"></tbody></table>
     <h2>Users</h2>
-    <table><thead><tr><th>Username</th><th>Joined</th><th>Invite</th><th></th></tr></thead>
+    <table><thead><tr><th>Username</th><th>Joined</th><th>Invite</th><th>Admin</th><th></th></tr></thead>
       <tbody id="userRows"></tbody></table>
+    <div class="hint" id="adminsNote"></div>
+    <div class="hint">Admins see the update logs — What's new — of every system in the stamper;
+      nobody else does. The admin login is always an admin.</div>
     <div class="hint">Each invite code allows exactly one signup, then expires.
       Revoking works only on unused codes. Deleting a user also logs them out
       everywhere. Change the admin password with
@@ -375,8 +422,14 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
     $('userRows').innerHTML = us.data.users.map(u =>
       '<tr><td><b>' + u.username + '</b></td><td class="dim">' + fmt(u.created) +
       '</td><td class="code">' + (u.invite || '') + '</td>' +
+      '<td><button class="small" data-admin="' + u.username + '" data-on="' + (u.admin ? 1 : 0) + '">' +
+        (u.admin ? '✓ Admin' : 'Make admin') + '</button></td>' +
       '<td><button class="small danger" data-del="' + u.username + '">Delete</button></td></tr>'
-    ).join('') || '<tr><td colspan="4" class="dim">no users yet</td></tr>';
+    ).join('') || '<tr><td colspan="5" class="dim">no users yet</td></tr>';
+    const have = new Set(us.data.users.map(u => u.username.toLowerCase()));
+    const waiting = (us.data.admins || []).filter(a => !have.has(a.toLowerCase()));
+    $('adminsNote').textContent = waiting.length
+      ? 'Admin once they sign up: ' + waiting.join(', ') + '.' : '';
   }
   function show(admin) {
     $('loginBox').style.display = admin ? 'none' : '';
@@ -409,6 +462,13 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
   document.addEventListener('click', async e => {
     const rv = e.target.dataset && e.target.dataset.revoke;
     const del = e.target.dataset && e.target.dataset.del;
+    const adm = e.target.dataset && e.target.dataset.admin;
+    if (adm) {
+      const on = e.target.dataset.on !== '1';
+      if (on || confirm('Take "' + adm + '" off the admins? They will no longer see the update logs.')) {
+        await j('/api/admin/setadmin', { username: adm, admin: on }); refresh();
+      }
+    }
     if (rv && confirm('Revoke invite ' + rv + '?')) { await j('/api/admin/revoke', { code: rv }); refresh(); }
     if (del && confirm('Delete user "' + del + '"? They will be logged out everywhere.')) {
       await j('/api/admin/deluser', { username: del }); refresh();

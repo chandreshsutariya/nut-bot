@@ -1,0 +1,627 @@
+#!/usr/bin/env python3
+"""
+stamper_versions.py — the stamper's versions, and what each brought.
+
+The update log of the Word Stamper (stamper.html, the server, the aligner,
+the desktop app and the copy to share). The server hands it — with the
+sung-lyrics tools' (sung_lyrics_versions.py) and the English tools' — to
+admins alone (/api/versions); the page shows it under the title and in
+What's new. It is not in the page, so nobody else can read it there.
+
+Newest first. With every change to the stamper, small or large, add an entry
+at the top: a small change takes the next minor number (v4.3 → v4.4), a large
+one the next major (v4.x → v5.0). Every change is a note of its own, in plain
+words — what it does, where it is, its key or button, what it fixed — under a
+heading for what it touches.
+
+    python3 stamper_versions.py              # what's new, every version
+    python3 stamper_versions.py --version    # this version
+    python3 stamper_versions.py --json       # the list, as the server sends it
+"""
+
+import json
+import sys
+import textwrap
+
+VERSIONS = [
+    {"v": "4.3", "date": "21 October 2026", "title": "Update logs, for admins only",
+     "notes": {
+         "Only admins see them": [
+             "The version under the title and What's new — the update logs of every system — show "
+             "only to admins. Everyone else sees neither, and the server hands the logs to no one "
+             "else.",
+             "The admins: nsswami from the start, anyone ticked Admin in the admin panel (/admin) —"
+             " a new switch beside each user — and the admin login itself.",
+             "The sung-lyrics version under the lyrics switch shows to admins only, too.",
+             "The shareable copy, which has no accounts, has no version label and no What's new.",
+         ],
+         "Where the logs live": [
+             "The stamper's log left the page for the server (stamper_versions.py), beside the "
+             "sung-lyrics tools' (sung_lyrics_versions.py) and the English tools'; the server sends"
+             " them to an admin alone (/api/versions).",
+             "What's new has a tab for every system the server has a log for, each with its own "
+             "version.",
+             "With the log out of the page, notes about what only the hosted app does are kept in "
+             "it whole.",
+         ],
+     }},
+
+    {"v": "4.2", "date": "21 October 2026", "title": "The book's lyrics beside the lyrics as sung",
+     "notes": {
+         "Full screen": [
+             "With the book's lyrics kept — the lyrics as sung were made from them — Full screen "
+             "shows three columns side by side: the book's lyrics, the lyrics as sung, and their "
+             "English.",
+             "The book's lyrics are read only there, and scroll on their own: the lyrics as sung "
+             "repeat lines, so a row there is not the same line of the book. The lyrics as sung and"
+             " the English still scroll together, with the line numbers between them.",
+             "Each column says how many lines it has; the window widens to fit three, and on a "
+             "narrow screen they stack.",
+             "Every column heading stays on one line, so the line numbers stay level with the rows "
+             "however narrow the columns get.",
+         ],
+         "Sung lyrics": [
+             "With the lyrics as in the book, the full-screen Gujarati column says so, and that "
+             "Make sung lyrics writes them out as sung.",
+         ],
+         "Fixed": [
+             "Full screen opened from the English section starts in the English column, as it was "
+             "meant to; a dialog no longer starts in a box that can't be typed in.",
+         ],
+     }},
+
+    {"v": "4.1", "date": "21 October 2026", "title": "What's new, in full",
+     "notes": {
+         "What's new": [
+             "Every version lists each change it brought, one note a change, under a heading for "
+             "what it touches — not a summary.",
+             "Older versions are folded: click one to open it. This version opens by itself, and "
+             "each says how many changes it brought.",
+         ],
+         "Sung lyrics": [
+             "What's new has a second tab for the sung-lyrics tool (sung_lyrics.py, with "
+             "gu_translit.py and book_lyrics.py): its own versions from v1.0 on 16 October, each "
+             "change listed, and how each version measured.",
+             "Its version shows under the switch that says which lyrics these are, as the stamper's"
+             " shows under its title; clicking it opens that tab.",
+         ],
+     }},
+
+    {"v": "4.0", "date": "21 October 2026", "title": "From the book's lyrics to a stamped kirtan",
+     "notes": {
+         "Two steps": [
+             "Above the lyrics box, a switch says which lyrics these are: as in the book, or as "
+             "sung.",
+             "With the book's lyrics, ✨ Make sung lyrics in the top bar writes them out the way "
+             "they are sung — every repeat, every return to the refrain — with rough times, and the"
+             " English along with them.",
+             "The lines worth a listen come marked (⚑ Review, or R). Check them before stamping: "
+             "the stamps can only be as right as the lyrics.",
+             "The book's lyrics are kept below the box, with Use the book's lyrics again to go back"
+             " to them.",
+             "Then the switch says as sung, and ✨ Auto stamp stamps every word as before — using "
+             "the voice the first step already separated, without asking about the rough stamps, "
+             "and keeping the marks not yet listened to.",
+             "Lyrics already as sung go straight to Auto stamp; pasting a new song sets the switch "
+             "back to the book's.",
+             "The switch, the book's lyrics and the marks are kept in the project and the autosave.",
+         ],
+         "The server": [
+             "The lyrics as sung are made on the server (/api/sung), on the same queue as auto "
+             "stamping, with the stage and the time taken shown beside the button.",
+             "The voice separated in the first step is kept for 12 hours, so the second step does "
+             "not separate it again; the aligner's model is let go after each song.",
+             "The desktop app carries the sung-lyrics tool.",
+         ],
+         "Also": [
+             "Load words clears the review marks along with the lines they were on.",
+         ],
+     }},
+
+    {"v": "3.0", "date": "21 October 2026", "title": "Lyrics as sung, and lines to review",
+     "notes": {
+         "Lines to review": [
+             "Lyrics made by sung_lyrics.py come with the lines worth a listen marked, and why: "
+             "where it nearly heard a line sung twice, or not sung, and where a second opinion or "
+             "an added word changed it.",
+             "A marked line has ⚑ Listen, which plays it from a second before to a second after, "
+             "with its reasons, and ✓, which takes the mark off.",
+             "⚑ Review in the top bar, or R, goes to the next marked line after where the song is, "
+             "and plays it.",
+             "The marks are kept in the project and the autosave, and written into an exported "
+             "kirtan-lyrics file.",
+             "The marks follow their lines through edits; an edited line counts as listened to. A "
+             "file without marks shows none of it.",
+         ],
+         "Versions": [
+             "The version under the title; clicking it opens What's new — this list. Esc or × "
+             "closes it.",
+         ],
+         "Beside the app": [
+             "sung_lyrics.py writes a kirtan's lyrics the way they are sung — every repeat, every "
+             "return to the refrain — from its original lyrics and its recording, laid out the way "
+             "the hand-made sung lyrics are.",
+             "gu_translit.py writes Gujarati in English letters the way the transliterations here "
+             "are written.",
+             "book_lyrics.py reads a kirtan book set in the old Gujarati fonts back into Unicode, a"
+             " kirtan a file.",
+         ],
+         "Fixed": [
+             "The Review button no longer shows \"Review 0\" when there is nothing to review.",
+         ],
+     }},
+
+    {"v": "2.4", "date": "16 October 2026", "title": "LRC, a Mac look, and better videos",
+     "notes": {
+         "Export": [
+             "Export LRC — word by word: enhanced LRC, every line and every word timed, for music "
+             "players and karaoke apps that light word by word.",
+             "Export LRC — line by line: one time per line, each Gujarati line followed by its "
+             "English at the same time, the way players show a translation.",
+             "LRC — English, word by word, on a button of its own.",
+             "In an LRC a line that ends before the next begins clears the lyric for the gap, as "
+             "the SRT does, and the export offset applies as it does to the SRTs.",
+             "The folder export carries every LRC: word by word and line by line, in both "
+             "languages, and each language line by line on its own.",
+             "Load project / SRT heads the ⋯ menu.",
+         ],
+         "The video": [
+             "Export first asks for the bitrate: Best quality (one quality throughout, the size "
+             "following the picture), High, Standard, Small, or a number of your own — each saying "
+             "how big the file can get. The choice is kept with the project.",
+             "Text that runs off the frame is warned of, under the preview and before exporting, "
+             "with Show to jump to it.",
+             "The sound is in step with the picture to the sample; before, every word lit 44 ms "
+             "before it was heard.",
+             "The lyrics glide a third of a pixel a frame, instead of standing still and then "
+             "jumping a whole pixel.",
+             "One quality in every frame, so the picture no longer sharpens every 2 seconds; the "
+             "sound at 320 kbps AAC at the song's own rate; 4K at 60 fps at the H.264 level that "
+             "can hold it.",
+             "A background video is stepped frame by frame, exact across its loop, and the preview "
+             "runs it in step with the song; H.265 is made frame by frame too.",
+             "Long 4K videos are written as they are made, past 4 GB, without running out of "
+             "memory.",
+             "A failed render says why and offers the real-time recorder, instead of quietly "
+             "starting one.",
+             "Lines read together take the room of all their lines, so a couplet no longer runs "
+             "into the lines either side of it.",
+             "A single word wider than the frame breaks to fit; drag the lyrics on the preview to "
+             "place them.",
+             "The fill arrives with a soft edge, about half a letter wide; the stamping mode moves "
+             "to the Text tab.",
+             "Videos made on an iPad have their sound.",
+         ],
+         "Made on the server": [
+             "The hosted app makes its videos on the server: the same video from a phone, an iPad "
+             "or a laptop, drawn by the code the preview uses and encoded with x264.",
+             "The fonts come from the server too, so nothing installed on a device can change the "
+             "letters.",
+             "A video being made can be stopped at will; closing the page stops it, and so does a "
+             "memory ceiling (--render-max-memory). One video at a time for each account.",
+             "The export button says where the video will be made, and the panel says why when it "
+             "cannot be made on the server.",
+         ],
+         "English": [
+             "An English word is placed by its sound: lined up letter by letter with the Gujarati "
+             "word it is sung in, instead of by its position.",
+             "A word that starts part-way through a Gujarati word lights on the letter where it is "
+             "sung, from the aligner's letter times where a song has them.",
+             "An English word lights on its own stamp on the stamping page and in the full preview;"
+             " in the video only the line being sung lights one.",
+         ],
+         "Editing": [
+             "Line numbers down the middle of the full-screen editor, marking the row being edited.",
+             "⌘Z / Ctrl+Z in the lyrics boxes, a word or a line at a time, and ⇧ to redo; the "
+             "Gujarati and the English keep separate histories.",
+             "An English word added after another gets a moment of its own, in the gap after it.",
+         ],
+         "Look": [
+             "The app looks and behaves like a Mac app: a grey sidebar of grouped cards beside a "
+             "white page, the system typeface, and one blue for everything that can be pressed.",
+             "Line icons in place of emoji; switches for on/off settings, pop-up menus, a segmented"
+             " control for the video tabs, key caps, and a welcome screen.",
+             "The timeline's ruler and waveform are sharp on Retina screens.",
+             "The theme button sits in the top-right corner: sun, moon, or both for \"match my "
+             "system\".",
+         ],
+         "Sharing": [
+             "A shared project opens on someone else's machine exactly as it was saved: the folder "
+             "export now packs the custom fonts, logo and background, as Save project does.",
+             "The lyrics .json keeps the timing offset, so its times no longer come back with the "
+             "offset added twice.",
+         ],
+         "Fixed": [
+             "Tab can no longer leave a dialog; a message no longer wraps at half the window; the ⋯"
+             " menu is no longer clipped under the dock.",
+         ],
+     }},
+
+    {"v": "2.3", "date": "8 October 2026", "title": "English, groups, and the kirtan format",
+     "notes": {
+         "English": [
+             "English words are words of their own, with their own stamps: English word 1 takes "
+             "Gujarati word 1's time, straight down the line, and a word past the end takes the "
+             "last one's.",
+             "A 🌐 row in the timeline, under the Gujarati words, to place an English word by hand: "
+             "move a word, or the seam it shares with the next.",
+             "A word placed by hand is pinned — an amber edge in the timeline, a blue underline in "
+             "the editor — and stays where it was put through a restamp, a save and a reload; "
+             "double-click hands it back. ⌘Z covers it.",
+             "A word added or split in the English leaves the rest of the line where it was.",
+             "The English-only SRT and the two-language SRT take the English words' own times.",
+             "The English is set at the same size as the Gujarati, word under word.",
+         ],
+         "The full-screen editor": [
+             "The Gujarati and English columns scroll together and never wrap, so a row is the same"
+             " line on both sides.",
+             "Each heading carries its line count, and the English one says so when the two differ.",
+         ],
+         "Editing on the page": [
+             "Edit the words on the page (W, or the button in the bar): type over a word to change "
+             "it, or put a space in it to split it; Esc stops.",
+             "An edit on the page writes its line back to the lyrics box, so the two never drift "
+             "apart.",
+             "Splitting a word keeps every stamp after it where it was; both pieces keep the stamp "
+             "they came from.",
+         ],
+         "Groups": [
+             "⛓ Group with next joins a line to the one below it; a run of joins is one group. "
+             "Lines in a group come on screen together in the preview and the video, and move on "
+             "together.",
+             "Each group has a colour of its own — in the editor, and as a band in the timeline — a"
+             " badge saying how many lines are shown together, and a gap before the next group.",
+             "Hovering ⛓ outlines the two lines it would join; the line being worked on keeps its "
+             "group's colour.",
+         ],
+         "The kirtan format": [
+             "Lyrics .json in the ⋮ menu writes the kirtan-lyrics format: one object per line, with"
+             " its Gujarati, transliteration, span, word timings and display groups.",
+             "Load project / SRT and Paste & load read it back, and the folder export carries one.",
+         ],
+         "The video": [
+             "In a group, each line carries its own English directly under it.",
+             "🌊 Fill the line as it is sung: the colour creeps through the line with the words, "
+             "karaoke style, rather than jumping from word to word.",
+             "Word by word is the default everywhere; a project with every word stamped opens word "
+             "by word.",
+         ],
+         "Saving": [
+             "A shared project carries every setting: \"apply the offset to exported SRT\" and re-"
+             "stamp mode were left behind before.",
+         ],
+         "Auto stamping": [
+             "Auto stamping shows what it is doing beside its button — the stage, and how long it "
+             "has been going — and ends with a tick, a warning naming the lines to look at, or the "
+             "error.",
+             "Fixed: auto stamping wiped the English lyrics.",
+         ],
+         "The desktop app": [
+             "The whole app as one installable desktop app for Windows and macOS; if its engine "
+             "fails to start, it opens as the plain app and says so.",
+             "Auto stamping included: the app runs the alignment server on the machine itself.",
+             "run-local.sh and run-local.bat run the server on your own machine, with "
+             "requirements.txt for its Python packages, so losing the hosted one costs nothing.",
+         ],
+     }},
+
+    {"v": "2.2", "date": "20 September 2026", "title": "A copy to share",
+     "notes": {
+         "A copy to share": [
+             "word-stamper.html: the app in one file to hand to others — save it anywhere, double-"
+             "click it, and it runs, with no server, no install, and nothing uploaded.",
+             "Everything that needs no server is in it: stamping, the timeline, the SRTs, the "
+             "video, both themes. It is made from this app each time, so it never falls behind.",
+         ],
+         "The top bar": [
+             "⏱ STAMP moves to the top left, beside the file name, and stays there whatever the "
+             "settings panel is doing.",
+             "🤖 Auto stamp moves there too.",
+             "Stamped out of total, with a progress bar, at the top right.",
+             "The audio's file name shows once.",
+             "⏱ Word times (or T) shows each stamped word's time under it, and is remembered.",
+             "The bar stays one row down to 1024 px wide, giving up labels as the window narrows.",
+         ],
+         "Stamping": [
+             "Clicking a word moves the cursor and leaves the song where it is; double-click plays "
+             "from it.",
+             "⇧← ⇧→ move the cursor a word, ⇧↑ ⇧↓ a line; the plain arrows still move the song.",
+             "The word size on a rail down the right edge, biggest at the top; double-click resets "
+             "it, and it survives a reload.",
+         ],
+         "The timeline": [
+             "Dragging the seam between two words moves just the seam, and both words stay flush; a"
+             " word can no longer be dragged past its neighbours.",
+             "Folding the timeline keeps the player docked: play, speed and the scrubber stay along"
+             " the bottom. ⌄ folds it, ⌃ brings it back.",
+         ],
+         "The menu": [
+             "The menu's buttons wrap their labels instead of running off the edge.",
+             "The English-only SRT button goes; the folder export still carries the English SRT.",
+         ],
+         "Fixed": [
+             "On a phone, the size rail no longer covers the ⋮ button and the lyrics box.",
+         ],
+     }},
+
+    {"v": "2.1", "date": "3 September 2026", "title": "The timeline, a light theme, and polish",
+     "notes": {
+         "Stamping": [
+             "Word by word is the default mode again; Reset returns to it, and a mode saved with a "
+             "project is still honoured.",
+             "M stamps as well as Space, for when a click has left the focus on a button.",
+             "⌘Z / Ctrl+Z undoes, as Backspace does; in a lyrics box they undo the typing instead.",
+         ],
+         "The timeline": [
+             "A timeline editor along the bottom, open by default: a ruler, a block for each "
+             "stamped line over the waveform, and a playhead.",
+             "Drag a block to move its line — its words go with it — or an edge to move where it "
+             "starts or ends; double-click opens the line editor. Every change can be undone.",
+             "A row of word blocks under each line, to drag one word on its own; it can wait until "
+             "the view is zoomed in far enough to read the words.",
+             "Click the ruler or the waveform to jump; zoom with the buttons or ⌘/Ctrl + scroll "
+             "around the pointer; Fit shows the whole song; the view follows the playhead.",
+             "The player and the speed live in the bar along the bottom; ☰ hides the settings panel"
+             " to give the lyrics the full width.",
+             "Blocks with depth, a filled waveform, and an amber playhead that glows.",
+         ],
+         "The video": [
+             "One tick makes the English line take every Gujarati text setting; the lines around "
+             "the sung one can have their own font, size, glow and position.",
+             "The full-screen preview lights the word being sung, with its English, even while "
+             "paused or scrubbing.",
+         ],
+         "Appearance": [
+             "A light theme beside the dark one, or follow the system — chosen under ⋮, kept per "
+             "device, light by default.",
+             "Every colour checked for contrast in both themes; a focus ring on every control; the "
+             "audio player and the scrollbars follow the theme.",
+             "A scale for type, spacing and shadows; buttons in three weights, the main action of "
+             "each section standing out; Clear all looks as dangerous as it is.",
+             "The lyrics come first: word numbers and line buttons appear on hover, the current "
+             "line is tinted, and lines sit as quiet cards.",
+             "The Gujarati is set in Gujarati fonts first, with room for its vowel signs.",
+             "Motion that confirms and never delays, and none while stamping; it is off when the "
+             "system asks for less motion.",
+         ],
+         "Keyboard and access": [
+             "The shortcuts list (?) has every key the app handles, grouped by where it applies.",
+             "Every icon button is named for screen readers, and messages are announced.",
+             "Focus stays inside an open dialog, and returns to what opened it when it closes.",
+         ],
+         "Fixed": [
+             "Loading a project or an SRT over work asks first, naming how many stamps would be "
+             "lost.",
+             "A held key no longer stamps the rest of the song.",
+             "Stamping past the end of the song is refused, instead of piling words onto one time.",
+             "Pasting the next song no longer gives it the last song's timings.",
+             "Messages raised inside a dialog are no longer hidden behind it.",
+             "While stamping, the view jumps with the cursor instead of trailing behind it.",
+         ],
+     }},
+
+    {"v": "2.0", "date": "25 August 2026", "title": "Lyrics videos",
+     "notes": {
+         "The video": [
+             "🎬 Export video: a lyrics video drawn from the stamps, upright (1080×1920) or wide "
+             "(1920×1080), with the song's sound — word by word or line by line, the English under "
+             "each line.",
+             "The lyrics scroll like a songbook page: continuously, at the pace of the stamps, "
+             "several lines on screen and the sung one lit, so a congregation singing along never "
+             "loses its place. Lines on screen sets how many (1–9).",
+             "Or one line at a time — slide, crossfade or cut — for reels.",
+             "A title card until the singing starts.",
+             "The scroll speed and the space between lines (0–250%) are yours to set; lines ahead "
+             "fade with distance.",
+         ],
+         "Text": [
+             "Fonts: the Gujarati-capable fonts on the machine, or your own (.ttf, .otf, .woff2), "
+             "kept in the browser; a weight for each line.",
+             "The English line has its own font, weight, size, gap, glow and colours.",
+             "Colours, glow, a box or text highlight, a shadow (blur, darkness, offset, colour) and"
+             " an outline — the same on the lyrics, the title and the watermark.",
+             "Each line can be moved sideways and turned through a full circle, the Gujarati and "
+             "the English apart.",
+             "Positions from presets, or your own.",
+         ],
+         "Background and logo": [
+             "A background picture or video, fitted to cover, or black, or a green screen.",
+             "A logo — a frame-shaped picture fills the whole frame — and watermark text, each "
+             "placed freely and kept apart.",
+         ],
+         "Quality": [
+             "60 frames a second (or 30 for smaller files), 4K as well as 1080p, and H.265 where "
+             "the browser can.",
+             "Made frame by frame rather than recorded as it plays: exactly 60 fps even at 4K, no "
+             "dropped frames, faster than the song, with AAC sound that Apple players play.",
+             "It keeps going with the window hidden or minimised.",
+             "The result says what really came out — container, codecs, size, frame rate — and "
+             "warns when something fell short.",
+         ],
+         "The panel": [
+             "Settings in tabs — Video, Text, Lines, Extras — with Record & export pinned at the "
+             "bottom.",
+             "The preview keeps its shape, with play, restart, a scrubber and a clock under it, and"
+             " goes full screen.",
+             "Every slider has a number box to read and type into; the stamping mode can be set in "
+             "the panel.",
+             "On a phone: the video at the top, the settings scrolling under it, the record button "
+             "at the bottom.",
+             "Help covers the fonts, the tabs, the animation styles and the project bundle.",
+         ],
+         "Saving": [
+             "Save project asks what to pack — audio, fonts, logo, background — with their sizes; "
+             "whatever is left out is named when the project is opened elsewhere.",
+             "The video settings are kept with the project; the fonts, background and logo survive "
+             "a reload.",
+             "Gujarati-only and English-only SRTs beside the combined one; the folder export "
+             "carries both.",
+         ],
+         "Fixed": [
+             "A long export no longer throws away a finished video past about 17 minutes, and long "
+             "exports need half the memory.",
+             "A custom font stays chosen after a reload, and in a project opened elsewhere.",
+             "The preview no longer disturbs a video being made; closing the panel stops a render.",
+             "A second tab no longer leaves the fonts and pictures loading forever.",
+         ],
+         "The server": [
+             "setup_https.sh: one command sets up HTTPS for the server with a free certificate "
+             "(nginx and certbot), with a certbot of its own when the system's is broken.",
+         ],
+     }},
+
+    {"v": "1.3", "date": "14 August 2026", "title": "The timing offset, and sign-in",
+     "notes": [
+         "The timing offset is set in milliseconds.",
+         "The offset has a section of its own in the sidebar, out of the ⋮ menu.",
+         "Picking an action closes the ⋮ menu; changing a setting in it keeps it open.",
+         "Sign-in for the hosted app: an account needs a one-time invite code, made in an admin "
+         "panel that also lists the users and has a logout button.",
+         "HTTPS served by the app itself (--cert, --key), with secure cookies, and a clear error "
+         "when a certificate file is missing.",
+         "The sign-in and admin pages carry the panel's name.",
+     ]},
+
+    {"v": "1.2", "date": "3 August 2026", "title": "Editing, and English",
+     "notes": {
+         "Stamping": [
+             "Click a stamped word to play from it.",
+             "A third mode, line start + end: a stamp where each line begins and one where it ends.",
+             "A button on each line deletes its stamps.",
+             "In word-by-word mode, Edit edits word by word.",
+             "In line mode the highlight follows the line SRT exactly, and moving a line's start "
+             "moves its words' stamps with it.",
+             "Re-stamping a line's start trims an older end that would now overlap it.",
+         ],
+         "Editing": [
+             "Edit a line's text in the Edit dialog without losing its stamps.",
+             "Split a line with / in the Edit dialog: each new line starts at its first word's own "
+             "stamp, or a fair estimate where that stamp is missing.",
+             "The end set in the Edit dialog carries to the next line's start.",
+             "Editing the lyrics box keeps the stamps: lines split or joined there keep the right "
+             "times.",
+         ],
+         "English": [
+             "Optional English lyrics, one line per Gujarati line, in the line SRT and the preview.",
+             "The English words get stamps of their own in the word SRT, and light with the "
+             "Gujarati.",
+             "The full-screen editor shows the Gujarati and the English side by side.",
+         ],
+         "Layout": [
+             "The audio at the top: a wide bar above the words, with the player on a row of its "
+             "own.",
+             "Export and settings move into a ⋮ menu, and the instructions into Help.",
+             "Drop audio, lyrics (.txt), a project (.json) or an SRT anywhere on the page.",
+             "The speed dropdown goes; the ± steps cover it.",
+         ],
+         "Auto stamping": [
+             "Clearer errors: a missing ffmpeg says so, and the server prints the whole trace.",
+             "The server deletes the separated voice after each job; it was filling the disk.",
+         ],
+     }},
+
+    {"v": "1.1", "date": "13 July 2026", "title": "Auto stamping, and re-stamping",
+     "notes": {
+         "Auto stamping": [
+             "🤖 Auto stamp: the server times every word of the lyrics to the song, and the result "
+             "opens as an ordinary project to fine-tune; the audio stays in the browser.",
+             "Meta's MMS aligner does the timing — about ten times faster than Whisper, and clean "
+             "on every line of the songs it was checked on; Whisper stays as the fallback.",
+             "The voice can be separated from the music first (demucs), for sung kirtans.",
+             "Silence and music between lines are skipped, a sung word's length is capped, and "
+             "lines that came out wrong are named, with what to do.",
+             "A line smeared across the song is found again by transcribing the song and matching "
+             "the line to it; lines out of order are caught too.",
+             "Every line is checked against the transcription and re-timed when the two disagree by"
+             " more than 2 s; line starts snap to where the voice begins.",
+             "align_lyrics.py does the same from the command line, writing a complete project with "
+             "the audio inside.",
+         ],
+         "Stamping": [
+             "Re-stamp mode: the highlight stops following the song, so Space overwrites the word "
+             "or line at the cursor and moves on — for correcting stamps by ear.",
+             "A full-screen lyrics editor (⛶ beside Load words), with bigger type for long kirtans.",
+             "The audio player and the clock sit beside the stamping controls.",
+         ],
+         "Saving and export": [
+             "The folder export carries the project as well, audio inside, so the one .zip both "
+             "delivers the subtitles and reopens the work.",
+             "A project without its audio picks up the audio the browser remembers when the file "
+             "name matches, and otherwise says which file to load.",
+         ],
+     }},
+
+    {"v": "1.0", "date": "6 July 2026", "title": "Word Stamper",
+     "notes": {
+         "Stamping": [
+             "Stamp each word as the song plays: Space stamps the word at the cursor and moves on; "
+             "Backspace undoes the last stamp and rewinds a little.",
+             "Or stamp line by line: one stamp where each line starts.",
+             "Stamped words light up karaoke-style as the song plays, to check the timing; the "
+             "offset box shifts every stamp at once.",
+             "Each line has its own Stamp and Edit buttons, with its time beside it.",
+             "The Edit dialog fine-tunes a line's start and end by ±50 or ±100 ms, and plays the "
+             "lines either side.",
+         ],
+         "Playback": [
+             "Play one line and stop at its end.",
+             "A full-screen live preview of the lyrics as they are sung.",
+             "A clock to the millisecond, with the track's name; the speed in steps of 0.1×; "
+             "Restart from the top.",
+         ],
+         "Keyboard": [
+             "E edits the line at the cursor; − = 0 step the speed down, up, and back to 1×; ? "
+             "lists every key.",
+             "In the Edit dialog: I and O set the start and end from the playing time; ← → nudge "
+             "the start (⇧ the end) and play it again; ↑ ↓ go to the line before or after; Space "
+             "plays; Enter saves.",
+         ],
+         "Saving and export": [
+             "SRT subtitles, line by line and word by word; a line given its own end time ends its "
+             "subtitle there.",
+             "Save project keeps the audio inside the file, and Load project brings everything "
+             "back.",
+             "The browser keeps the work and the audio, so the autosave comes back whole after a "
+             "reload.",
+             "Copy data and Paste & load move a project as text, without the audio.",
+             "Export folder (.zip): both SRTs and the audio, ready to unzip.",
+             "Reset project starts again: it clears the work and unloads the audio, so nothing "
+             "comes back after a reload.",
+         ],
+     }},
+]
+
+
+def current():
+    """The newest version: {"v", "date", "title", "notes"}."""
+    return VERSIONS[0]
+
+
+def label():
+    """How it names itself: "Word Stamper v4.3 (21 October 2026)"."""
+    return f"Word Stamper v{VERSIONS[0]['v']} ({VERSIONS[0]['date']})"
+
+
+def whats_new(width=78):
+    """Every version, newest first, with each change it brought — for a terminal."""
+    out, wrap = [], lambda s, lead: textwrap.fill(s, width, initial_indent=lead,
+                                                  subsequent_indent=" " * len(lead))
+    for k, ver in enumerate(VERSIONS):
+        out += [f"v{ver['v']}  {ver['date']}" + ("  — this version" if k == 0 else ""), wrap(ver["title"], "  ")]
+        groups = ver["notes"].items() if isinstance(ver["notes"], dict) else [("", ver["notes"])]
+        for name, notes in groups:
+            if name:
+                out.append("  " + name)
+            out += [wrap(n, "    - " if name else "  - ") for n in notes]
+        out.append("")
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["--json"]:
+        print(json.dumps({"versions": VERSIONS}, ensure_ascii=False, indent=1))
+    elif args[:1] == ["--version"]:
+        print(label())
+    else:
+        print(whats_new())

@@ -22,7 +22,7 @@ Run:
 API (used by stamper.html; same-origin only):
     GET  /                → stamper.html (302 to /login when not signed in)
     GET  /login, /admin   → auth pages
-    GET  /api/health      → {ok, model, language, user}
+    GET  /api/health      → {ok, model, language, user, admin}
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
     POST /api/sung        → {job}     body: {audioName, audio: dataURL,
@@ -30,8 +30,8 @@ API (used by stamper.html; same-origin only):
                                              english?, separateVocals}
                                       the lyrics as sung (sung_lyrics.py), with
                                       the lines worth a listen marked
-    GET  /api/sung/versions → {versions}  the sung-lyrics tools' versions, newest
-                                      first, with what each brought (What's new)
+    GET  /api/versions    → {systems: [{key, name, versions}]}  every system's
+                                      update log (What's new) — admins only
     GET  /api/job/<id>    → {status, progress, result?, error?}
     POST /api/render      → {job}     body: {project, audioName, bgVideo}
     PUT  /api/render/<id>/audio|bg   → the song / background video, as is
@@ -39,7 +39,9 @@ API (used by stamper.html; same-origin only):
     GET  /api/render/<id> → {status, frames, total, ahead?, eta?, error?}
     GET  /api/render/<id>/file       → the finished MP4 (?download=1)
     GET  /fonts/<file>    → the fonts every device draws with
-    POST /api/login|signup|logout, /api/admin/*  → auth (stamper_auth.py)
+    POST /api/login|signup|logout, /api/admin/*  → auth (stamper_auth.py);
+                                      /api/admin/setadmin {username, admin} makes
+                                      a user an admin, or not
 
 Jobs run one at a time (alignment is CPU-heavy); the whisper model stays
 loaded between jobs.
@@ -68,6 +70,7 @@ cert (certbot) plugs into the same --cert/--key flags without the warning.
 import argparse
 import base64
 import hashlib
+import importlib
 import json
 import re
 import ssl
@@ -84,7 +87,6 @@ from urllib.parse import quote
 import align_lyrics as al
 import stamper_auth as auth
 import stamper_render as render
-import sung_lyrics_versions as slv
 
 # Where stamper.html and friends live. A frozen build (PyInstaller, used by
 # the desktop app) unpacks to a temp directory and rewrites __file__, so it
@@ -113,6 +115,27 @@ def tidy_voices():
                 f.unlink(missing_ok=True)
     except FileNotFoundError:
         pass
+
+
+# Every system's update log — what each of its versions brought — which the
+# server hands to admins alone (/api/versions): (key, name, its module). A
+# system whose module is not here is left out.
+LOGS = [("stamper", "Word Stamper", "stamper_versions"),
+        ("sung", "Sung lyrics", "sung_lyrics_versions"),
+        ("english", "English lyrics", "english_lyrics_versions")]
+
+
+def update_logs():
+    out = []
+    for key, name, module in LOGS:
+        try:
+            versions = importlib.import_module(module).VERSIONS
+        except ImportError:
+            continue
+        out.append({"key": key, "name": name, "versions": versions})
+    return out
+
+
 QUEUE = []
 QUEUE_CV = threading.Condition()
 
@@ -227,6 +250,10 @@ class Handler(BaseHTTPRequestHandler):
             return {"username": "", "role": "user"}
         return auth.get_session(auth.token_from_headers(self.headers))
 
+    # an admin sees the update logs: the admin login, or a user made one
+    def _is_admin(self):
+        return not ARGS.no_auth and auth.is_admin(self._session())
+
     def _require_admin(self):
         s = self._session()
         if not ARGS.no_auth and s and s["role"] == "admin":
@@ -268,12 +295,15 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "model": ARGS.model,
                              "language": ARGS.language, "user": s["username"],
                              "render": render.available(), "renderWhy": render.reason(),
-                             "fonts": render.fonts()})
-        elif path == "/api/sung/versions":
+                             "fonts": render.fonts(), "admin": self._is_admin()})
+        elif path == "/api/versions":
             if not self._session():
                 self._json(401, {"error": "login required"})
                 return
-            self._json(200, {"versions": slv.VERSIONS})
+            if not self._is_admin():
+                self._json(403, {"error": "the update logs are for admins"})
+                return
+            self._json(200, {"systems": update_logs()})
         elif path == "/api/admin/me":
             s = self._session()
             ok = bool(not ARGS.no_auth and s and s["role"] == "admin")
@@ -283,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"invites": auth.list_invites()})
         elif path == "/api/admin/users":
             if self._require_admin():
-                self._json(200, {"users": auth.list_users()})
+                self._json(200, {"users": auth.list_users(), "admins": auth.admins()})
         elif path.startswith("/fonts/"):
             render.serve_font(self, path)
         elif path.startswith("/api/render/"):
@@ -531,6 +561,13 @@ class Handler(BaseHTTPRequestHandler):
                 ok = auth.revoke_invite((payload.get("code") or "").strip().upper())
                 self._json(200 if ok else 400,
                            {"ok": True} if ok else {"error": "code not found or already used"})
+        elif path == "/api/admin/setadmin":
+            if self._require_admin():
+                name = (payload.get("username") or "").strip()
+                if not name:
+                    self._json(400, {"error": "no username"})
+                    return
+                self._json(200, {"ok": True, "admins": auth.set_admin(name, bool(payload.get("admin")))})
         elif path == "/api/admin/deluser":
             if self._require_admin():
                 ok = auth.delete_user((payload.get("username") or "").strip())

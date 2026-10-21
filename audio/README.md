@@ -85,7 +85,7 @@ a machine that has already run it:
 | `stamper_server.py` | serves the app and exposes the alignment API |
 | `stamper_render.py` | makes the videos on the server: headless Chromium draws, x264 encodes |
 | `fonts/` | the fonts the server hands every device (all SIL Open Font License) |
-| `stamper_auth.py` | accounts, invite codes, sessions |
+| `stamper_auth.py` | accounts, invite codes, sessions, who the admins are |
 | `setup_https.sh` | one-time nginx + certbot setup on a public host |
 | `requirements.txt` | the Python side; ffmpeg must also be on PATH |
 | `tests/` | browser regression suite — `cd tests && node run-all.js` |
@@ -95,6 +95,7 @@ a machine that has already run it:
 | `book_lyrics.py` | a kirtan book's PDF in the old Gujarati fonts, as text |
 | `sung_lyrics_stages.json` | every stage of `sung_lyrics.py`: its commit, settings and measured accuracy |
 | `sung_lyrics_versions.py` | the sung-lyrics tools' version, and what each of their versions brought |
+| `stamper_versions.py` | the stamper's version, and what each of its versions brought (admins see it) |
 | `gu_translit.py` | Gujarati in English letters, the way the transliterations here write it |
 
 ## Running it as a server
@@ -104,7 +105,9 @@ a machine that has already run it:
     python3 stamper_server.py --model large-v3 --language gu
 
 The admin password is generated and printed on the **first** run. Invite codes
-are created at `/admin`. Behind nginx with a certificate, see `setup_https.sh`.
+are created at `/admin`, and users made admins there (they see the update logs;
+nsswami is one from the start). Behind nginx with a certificate, see
+`setup_https.sh`.
 
 ## Videos made on the server
 
@@ -255,35 +258,40 @@ words already transliterated, so they come out exactly as written before;
 one way, so `--long-vowels` and `--split-endings` choose between them. When a
 transliteration exists, use it — `sung_lyrics.py --english` does.
 
-## Versions
+## Versions — the update logs, for admins
 
-Two things here carry a version, each with a list of what every one of its
+Each system here carries a version, with a log of what every one of its
 versions brought — every change a note of its own, under a heading for what
-it touches.
+it touches:
 
-The stamper's is under the title, top left (v4.2); click it for **What's
-new**: this version open, every one before it folded, back to v1.0 on 6 July.
-The list lives in `stamper.html` (`VERSIONS`, newest first) and both the label
-and the dialog read it — with every change to the app, small or large, start
-the next version (v4.2 → v4.3 for a small one, v5.0 for a large one) and give
-each change its own note. A note about something only the hosted app has goes
-between the markers `tools/make-share.js` cuts, so `word-stamper.html` leaves
-it out.
+| System | Its log | Now |
+|---|---|---|
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v4.3 |
+| the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
 
-The sung-lyrics tools — `sung_lyrics.py`, `gu_translit.py` and
-`book_lyrics.py` — share one (v3.2), listed in `sung_lyrics_versions.py` the
-same way, with how each version measured and the stage and commit to go back
-to:
+**Only admins see them.** The page holds none of it: the server sends the
+logs (`/api/versions`) to an admin alone, and only then does the page show the
+stamper's version under the title, the sung-lyrics tools' under the "These
+lyrics are" switch, and **What's new** — a tab per system, this version open
+and the rest folded, back to v1.0. Everyone else sees none of it, and the
+shareable `word-stamper.html`, which has no accounts, has none of it at all.
 
-    python3 sung_lyrics.py --version        # sung lyrics v3.2 (21 October 2026)
-    python3 sung_lyrics.py --whats-new      # every version, every change (any of the three)
+The admins are the admin login (the admin password, at `/admin`), nsswami
+from the start, and anyone ticked **Make admin** beside their name in the
+admin panel — where an admin can be taken off again, too. Who they are is kept
+in `stamper_auth.db`.
+
+With every change to a system, small or large, add an entry at the top of its
+log: a small change the next minor number (v4.3 → v4.4), a large one the next
+major (v5.0). The sung-lyrics tools' entries also say how the version measured,
+and the stage and commit to go back to; their log prints on the command line:
+
+    python3 sung_lyrics.py --version        # sung lyrics v3.3 (21 October 2026)
+    python3 sung_lyrics.py --whats-new      # every version, every change (any of the three tools)
+    python3 stamper_versions.py             # the stamper's
 
 The `.json` `sung_lyrics.py` writes names the version that made it
-(`"madeWith"`). In the hosted app (and the desktop app) the server hands the
-list over (`/api/sung/versions`): What's new gets a **Sung lyrics** tab beside
-the stamper's, and the version shows under the "These lyrics are" switch —
-click it to open that tab. With every change to those tools, add an entry at
-the top of that list the same way.
+(`"madeWith"`).
 
 ## Tests
 

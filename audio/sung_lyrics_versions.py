@@ -7,7 +7,8 @@ gu_translit.py and book_lyrics.py beside it — carry one version between
 them, as the stamper carries its own. This list is the one source: each
 tool's --version and --whats-new read it, the kirtan-lyrics file
 sung_lyrics.py writes names the version that made it, and the stamper shows
-it (the server hands it over at /api/sung/versions).
+it to admins alone (the server hands it over at /api/versions, with the
+other systems' logs, to an admin and nobody else).
 
 Newest first. With every change to the tools, small or large, add an entry
 at the top: a small change takes the next minor number (v3.1 → v3.2), a
@@ -29,7 +30,15 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "3.2", "date": "21 October 2026", "title": "Its own version, and what each version brought",
+    {"v": "3.3", "date": "21 October 2026", "title": "Its log, for admins only",
+     "notes": [
+         "The stamper shows this list to admins alone: the server sends it, with the stamper's own "
+         "and the English tools', only to an admin (/api/versions, where /api/sung/versions was).",
+         "Its version under the \"These lyrics are\" switch shows to admins only, too.",
+     ],
+     "measured": "as v3.0 — what it writes is unchanged"},
+
+    {"v": "3.2", "commit": "9a9932b", "date": "21 October 2026", "title": "Its own version, and what each version brought",
      "notes": {
          "Versions": [
              "The tools that make the lyrics as sung — sung_lyrics.py, gu_translit.py and book_lyrics.py — "
