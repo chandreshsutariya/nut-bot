@@ -30,6 +30,8 @@ API (used by stamper.html; same-origin only):
                                              english?, separateVocals}
                                       the lyrics as sung (sung_lyrics.py), with
                                       the lines worth a listen marked
+    GET  /api/sung/versions → {versions}  the sung-lyrics tools' versions, newest
+                                      first, with what each brought (What's new)
     GET  /api/job/<id>    → {status, progress, result?, error?}
     POST /api/render      → {job}     body: {project, audioName, bgVideo}
     PUT  /api/render/<id>/audio|bg   → the song / background video, as is
@@ -82,6 +84,7 @@ from urllib.parse import quote
 import align_lyrics as al
 import stamper_auth as auth
 import stamper_render as render
+import sung_lyrics_versions as slv
 
 # Where stamper.html and friends live. A frozen build (PyInstaller, used by
 # the desktop app) unpacks to a temp directory and rewrites __file__, so it
@@ -266,6 +269,11 @@ class Handler(BaseHTTPRequestHandler):
                              "language": ARGS.language, "user": s["username"],
                              "render": render.available(), "renderWhy": render.reason(),
                              "fonts": render.fonts()})
+        elif path == "/api/sung/versions":
+            if not self._session():
+                self._json(401, {"error": "login required"})
+                return
+            self._json(200, {"versions": slv.VERSIONS})
         elif path == "/api/admin/me":
             s = self._session()
             ok = bool(not ARGS.no_auth and s and s["role"] == "admin")

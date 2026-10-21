@@ -18,14 +18,15 @@ i and u, endings joined; --long-vowels and --split-endings write the others.
     python3 gu_translit.py lyrics.txt --long-vowels --split-endings
     python3 gu_translit.py learn words.json KIRTAN...      # learn the words already written
     python3 gu_translit.py check KIRTAN...                 # how close it comes to them
+    python3 gu_translit.py --version                       # the sung-lyrics tools' version; --whats-new
 
 A KIRTAN is anything that pairs Gujarati with its transliteration: a lyrics
 .json in the kirtan format, a stamper project (.json with lyrics and english),
 or a folder of them. When a transliteration is given, use it — this is only
 for lyrics that have none.
 
-Nothing else changes: this is a file of its own and nothing imports it but
-sung_lyrics.py.
+Nothing imports it but sung_lyrics.py, whose version it shares
+(sung_lyrics_versions.py).
 """
 
 import argparse
@@ -352,6 +353,9 @@ def check(paths, lexicon=None):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    import sung_lyrics_versions as slv
+    if slv.cli(argv):
+        return
     if argv and argv[0] == "learn":
         ap = argparse.ArgumentParser(prog="gu_translit.py learn")
         ap.add_argument("out")

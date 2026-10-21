@@ -1,5 +1,5 @@
 {
- "about": "Every stage of sung_lyrics.py, each measured the same way, so that any of them can be gone back to. 'measured' is on the 31 kirtans listed in measured_on; 'measured_all' on all 142 — the one the best is chosen by. A stage's settings: python3 sung_lyrics.py song.mp3 lyrics.txt --costs NAME. A stage's code: git checkout COMMIT -- audio/sung_lyrics.py. Settings a stage's code did not have yet are given as what it did (tail 125 = a line's last words again cost a repeat and an entry; short 0 = no short lines joined).",
+ "about": "Every stage of sung_lyrics.py, each measured the same way, so that any of them can be gone back to. 'measured' is on the 31 kirtans listed in measured_on; 'measured_all' on all 142 — the one the best is chosen by. A stage's settings: python3 sung_lyrics.py song.mp3 lyrics.txt --costs NAME. A stage's code: git checkout COMMIT -- audio/sung_lyrics.py. Settings a stage's code did not have yet are given as what it did (tail 125 = a line's last words again cost a repeat and an entry; short 0 = no short lines joined). version: the version of the sung-lyrics tools the stage went into (sung_lyrics_versions.py, --whats-new) — for a tuning run or a model tried and left out, the version it was tried on.",
  "how_measured": "Shree Harignanamrut Kavya: each kirtan's lines as the book prints them (book_lyrics.py) and its recording in; the sung lyrics out, compared line for line with the sung lyrics made by hand (1 thi 180 Gujarati .docx), verse numbers and punctuation aside; each kirtan laid out with its halves on lines of their own or not (--split-at-commas), whichever is nearer the hand-made lines, as a user who knows the kirtan's style would choose. lines: share of hand-made lines matched exactly; lines_spelling_aside: the same with ઇ/ઈ, ઉ/ઊ and the nasal dot made one; lines_in_book_words: share of the hand-made lines made only of the book's words that come out exactly; words: share of words; exact: kirtans that come out line for line.",
  "measured_on": [
   3,
@@ -40,6 +40,7 @@
    "name": "first",
    "date": "2026-10-16",
    "commit": "63e4c9c",
+   "version": "1.0",
    "what": "the first version: every word as a sung word, the refrain two lines, one sung phrase a line",
    "settings": {
     "repeat": 25.0,
@@ -80,6 +81,7 @@
    "name": "marks",
    "date": "2026-10-20",
    "commit": "df4cc66",
+   "version": "2.0",
    "what": "reads the book's marks (ટેક, …૩, …સ્વા, …મુને…૧, (૨), a held એ…); lines laid out as by hand, verse numbers",
    "settings": {
     "repeat": 25.0,
@@ -120,6 +122,7 @@
    "name": "layout2",
    "date": "2026-10-20",
    "commit": "d74542b",
+   "version": "2.1",
    "what": "a short line sung twice running on one line; a line's last words again at their own cost (tail)",
    "settings": {
     "repeat": 25.0,
@@ -160,6 +163,7 @@
    "name": "tuned-r1",
    "date": "2026-10-20",
    "commit": "d74542b",
+   "version": "2.1",
    "what": "layout2's code with the costs of one round of tuning on 12 of the kirtans: more words right, a few lines fewer",
    "settings": {
     "gap": 2.5,
@@ -200,6 +204,7 @@
    "name": "tuned2-r1",
    "date": "2026-10-20",
    "commit": "d74542b",
+   "version": "2.1",
    "what": "layout2's code with one round of tuning on 37 other kirtans (13 to 57): better there (70.1% → 71.8% of lines), worse here — those kirtans are sung differently from the book as a whole",
    "settings": {
     "repeat": 25.0,
@@ -240,6 +245,7 @@
    "name": "layout3",
    "date": "2026-10-21",
    "commit": "2421098",
+   "version": "2.2",
    "what": "layout2 with a short line joined to its repeat only when each time is under half a line's usual time",
    "settings": {
     "repeat": 25.0,
@@ -280,6 +286,7 @@
    "name": "tuned3-r1",
    "date": "2026-10-21",
    "commit": "2421098",
+   "version": "2.2",
    "what": "layout3's code with one round of tuning on every other kirtan through the book: those rose from 72.3% to 73.2% of lines, the others fell from 65.8% to 64.4% — no better, so not the default",
    "settings": {
     "repeat": 25.0,
@@ -320,6 +327,7 @@
    "name": "tidy",
    "date": "2026-10-21",
    "commit": "84e8f23",
+   "version": "2.3",
    "what": "layout3 with the book's vowel signs in Unicode's order (3 words); the original's spelling kept, --spellings to write chosen words another way (a table learned from half the copies made the other half worse)",
    "settings": {
     "repeat": 25.0,
@@ -360,6 +368,7 @@
    "name": "general",
    "date": "2026-10-21",
    "commit": "aa901fa",
+   "version": "2.4",
    "what": "tidy, reading another book's marks too (બાલપણે૦, રે.૬), a Word .docx original, and leaving the Devanagari font out of book_lyrics.py; Harignanamrut read exactly as before",
    "settings": {
     "repeat": 25.0,
@@ -408,6 +417,7 @@
    "name": "gujarati-tried",
    "date": "2026-10-21",
    "commit": "f78fb05",
+   "version": "2.5",
    "what": "Meta's MMS-1B with its Gujarati adapter as the listener (--model gujarati), read by its letter spikes: worse than the aligner on the same 47 kirtans; and --added-words",
    "settings": {
     "repeat": 25.0,
@@ -441,6 +451,7 @@
    "name": "added-words",
    "date": "2026-10-21",
    "commit": "93e1608",
+   "version": "2.5",
    "what": "general, with --added-words (off unless asked): Meta's Gujarati model writes in words sung where the lyrics have none when sure of every letter (0.9); the model is no longer a listener",
    "settings": {
     "repeat": 25.0,
@@ -494,6 +505,7 @@
    "name": "second-opinion",
    "date": "2026-10-21",
    "commit": "98f990f",
+   "version": "2.6",
    "what": "added-words, with --second-opinion (off unless asked): Meta's Gujarati model and the aligner weigh where each sung phrase starts and ends; on 47 kirtans +0.2 points of lines and words",
    "settings": {
     "repeat": 25.0,
@@ -551,6 +563,7 @@
    "name": "review",
    "date": "2026-10-21",
    "commit": "dea7351",
+   "version": "3.0",
    "what": "second-opinion, with each sung line worth a listen marked in the .json (review reasons) and shown in the stamper (⚑ Review, R); the lyrics themselves unchanged",
    "settings": {
     "repeat": 25.0,

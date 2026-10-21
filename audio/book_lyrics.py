@@ -12,6 +12,7 @@ each one as it is printed — the refrain, the verses, the book's cues (…ટ�
     python3 book_lyrics.py book.pdf --list               # the kirtans, in order
     python3 book_lyrics.py book.pdf --kirtan 41          # one, to the screen
     python3 book_lyrics.py book.pdf --out kirtans/       # every one, a file each
+    python3 book_lyrics.py --version                     # the sung-lyrics tools' version; --whats-new
 
 Text set in Kautilya, the family's Devanagari font (a Sanskrit verse in the
 front matter), is left out: only the Gujarati fonts are read. Shree
@@ -23,7 +24,7 @@ was worked out from this book against the same kirtans typed in Unicode;
 rest are where the book and the singing differ. A shape it does not know
 is kept as it is, so it shows rather than vanishes.
 
-Nothing else changes: this is a file of its own.
+It shares its version with sung_lyrics.py (sung_lyrics_versions.py).
 """
 
 import argparse
@@ -217,6 +218,9 @@ def as_text(k):
 
 
 def main(argv=None):
+    import sung_lyrics_versions as slv
+    if slv.cli(sys.argv[1:] if argv is None else list(argv)):
+        return
     ap = argparse.ArgumentParser(description="A kirtan book's PDF in the old Gujarati fonts, as text.")
     ap.add_argument("pdf")
     ap.add_argument("--list", action="store_true", help="the kirtans found, in order")

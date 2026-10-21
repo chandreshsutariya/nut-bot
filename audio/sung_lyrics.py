@@ -13,6 +13,7 @@ out as the sung lyrics made by hand here are, ready for stamper.html.
     python3 sung_lyrics.py song.mp3 original.txt --english original_en.txt
     python3 sung_lyrics.py song.mp3 original.txt --split-at-commas
     python3 sung_lyrics.py --self-test           # numpy alone: are the decoder and the reader sound?
+    python3 sung_lyrics.py --version             # which version this is; --whats-new: what each brought
 
 original.txt is the written lyrics as the book prints them, the refrain
 first — any kirtan, from any book, as Unicode Gujarati text or a Word .docx
@@ -89,7 +90,13 @@ The voice is first separated from the music with demucs — on the kirtans
 made by hand that is the difference between one sung line in eight wrong
 and one in seventeen — so a song takes a minute or two; --no-separate skips it.
 
-Nothing else changes: align_lyrics.py, the server and the page are untouched.
+It carries one version with gu_translit.py and book_lyrics.py, and a list of
+what every version brought: sung_lyrics_versions.py. The .json it writes
+names the version that made it ("madeWith"); the stamper shows the list in
+What's new.
+
+The stamper runs it as the first of two steps (the server's /api/sung, through
+make_sung below); on its own it is the command line above.
 Needs torch, torchaudio, uroman, numpy and demucs (requirements.txt), and ffmpeg.
 """
 
@@ -1285,7 +1292,9 @@ def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revis
             "gujarati": " ".join(gu), "transliteration": " ".join(en), "meaning": "",
             "words": [{"gu": g, "tr": e, "start": round(t, 3)} for g, e, t in zip(gu, en, ts)],
         }, **({"review": why} if why else {})))
+    import sung_lyrics_versions as slv
     kj = {"format": "kirtan-lyrics", "version": 2, "title": title, "timingUnit": "seconds",
+          "madeWith": "sung_lyrics.py v" + slv.current()["v"],
           "lines": jl, "displayGroups": [[k + 1] for k in range(len(jl))]}
     return lines, kj
 
@@ -1392,6 +1401,9 @@ def parse_test():
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    import sung_lyrics_versions as slv
+    if slv.cli(args):
+        return
     if args == ["--self-test"]:
         sys.exit(0 if self_test() else 1)
     if args[:1] == ["--learn-spellings"]:
@@ -1404,7 +1416,8 @@ def main(argv=None):
         print(f"{len(table)} words spelled as the copies spell them, written to {args[1]}", file=sys.stderr)
         return
     ap = argparse.ArgumentParser(
-        description="The lyrics as they are sung, from the lyrics as written and the recording.")
+        description="The lyrics as they are sung, from the lyrics as written and the recording. "
+                    f"This is {slv.label()}: --version, and --whats-new for what every version brought.")
     ap.add_argument("song", help="the recording (mp3, m4a, wav…)")
     ap.add_argument("lyrics", help="the written lyrics, one line per line, as the book prints them "
                                    "(a text file, or a Word .docx of the one kirtan)")
@@ -1435,6 +1448,7 @@ def main(argv=None):
     ap.add_argument("--cache-dir", help="keep what the aligner heard here, to run again without it")
     args = ap.parse_args(args)
     notify = lambda m: print(m, file=sys.stderr)
+    notify(slv.label())
     import gu_translit as gt
     try:
         r = make_sung(args.song, read_text(args.lyrics), read_text(args.english) if args.english else None,
