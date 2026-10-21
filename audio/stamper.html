@@ -1475,8 +1475,11 @@
     position: absolute; top: 0; bottom: 0; width: 2px;
     background: var(--tl-playhead);
     box-shadow: 0 0 7px var(--tl-playhead-glow);
-    pointer-events: none; z-index: 6;
+    z-index: 6; cursor: ew-resize; touch-action: none;
   }
+  /* the line is 2px; what takes hold of it is wider */
+  #tlPlayhead::after { content: ''; position: absolute; top: 0; bottom: 0; left: -5px; width: 12px; }
+  body.tl-scrubbing, body.tl-scrubbing * { cursor: ew-resize !important; }
   #tlPlayhead::before {
     content: ''; position: absolute; top: 0; left: -5px;
     width: 12px; height: 10px; background: var(--tl-playhead);
@@ -2388,7 +2391,8 @@
         and ends. In the word row underneath, dragging a word — or the <b>seam</b> between two of
         them — moves only where that word starts; the neighbours keep their own timings and simply
         grow or shrink to meet it, and a word can't be dragged past the ones either side of it.
-        Click the ruler or the waveform to jump there, zoom with the buttons or
+        Click the ruler or the waveform to jump there — or drag along either, or take hold of the
+        <b>red playhead</b> and drag it, to move through the song — zoom with the buttons or
         <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + scroll, and press <b>Fit</b> to see the whole song. Double-click
         a block to open the usual line editor. Everything you change is the same timing the words
         above and the exported SRT use, and <kbd>⌫</kbd> undoes it.</p>
@@ -4647,7 +4651,7 @@
       const x = player.currentTime * tlPxPerSec;
       $('tlPlayhead').style.left = x + 'px';
       // keep the playhead on screen while the song plays
-      if (!player.paused && !tlDrag) {
+      if (!player.paused && !tlDrag && tlScrub === null) {
         const sc = $('tlScroll'), vp = tlViewport();
         if (x < sc.scrollLeft + 40 || x > sc.scrollLeft + vp - 40) {
           sc.scrollLeft = Math.max(0, x - vp * 0.35);
@@ -4720,6 +4724,7 @@
   let tlOpen = false, tlPxPerSec = 60, tlPeaks = null, tlPeakRate = 0, tlPeaksFor = '';
   let tlWantOpen = true;             // the timeline shows by default
   let tlDrag = null;
+  let tlScrub = null;                // the pointer moving the playhead, while it does
 
   const tlDur = () => (isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
   const tlWidth = () => Math.max(1, Math.round(tlDur() * tlPxPerSec));
@@ -4731,7 +4736,11 @@
            Math.floor((sec % 1) * 10);
   }
 
-  // one min/max pair per bucket, so the waveform stays honest when zoomed out
+  // One min/max pair per bucket of 1/200 s, so the waveform stays honest when
+  // zoomed out. Each bucket is cut at its own moment in the song — a bucket of
+  // a whole number of samples (239 where 240 are 1/200 s at 48 kHz) drifted
+  // the drawing from the ruler, 0.8 s late three minutes in — and from every
+  // channel, so a sound in one ear only shows too.
   async function tlBuildPeaks() {
     if (!audioBlob) { tlPeaks = null; return; }
     const key = audioName + ':' + audioBlob.size;
@@ -4743,17 +4752,20 @@
       const buf = await ac.decodeAudioData(await audioBlob.arrayBuffer());
       ac.close();
       const rate = 200;                                   // buckets per second
-      const n = Math.max(1, Math.ceil(buf.duration * rate));
-      const per = Math.floor(buf.length / n) || 1;
+      const sr = buf.sampleRate;
+      const n = Math.max(1, Math.ceil(buf.length * rate / sr));
       const lo = new Float32Array(n), hi = new Float32Array(n);
-      const ch = buf.getChannelData(0);
+      const chans = [];
+      for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
       for (let i = 0; i < n; i++) {
         let mn = 0, mx = 0;
-        const a = i * per, b = Math.min(buf.length, a + per);
-        for (let k = a; k < b; k++) {
-          const v = ch[k];
-          if (v < mn) mn = v;
-          if (v > mx) mx = v;
+        const a = Math.floor(i * sr / rate), b = Math.min(buf.length, Math.floor((i + 1) * sr / rate));
+        for (const ch of chans) {
+          for (let k = a; k < b; k++) {
+            const v = ch[k];
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
         }
         lo[i] = mn; hi[i] = mx;
       }
@@ -8697,13 +8709,33 @@
     sc.scrollLeft = at * tlPxPerSec - (e.clientX - sc.getBoundingClientRect().left);
     tlRedraw();
   }, { passive: false });
-  // clicking the ruler or the waveform jumps there
-  for (const id of ['tlRuler', 'tlWave']) {
+  // Clicking the ruler or the waveform jumps there; dragging there — or
+  // taking hold of the red playhead anywhere along it — moves the song with
+  // the pointer, as an editor scrubs.
+  function tlSeekTo(clientX) {
+    const sc = $('tlScroll');
+    const t = (sc.scrollLeft + clientX - sc.getBoundingClientRect().left) / tlPxPerSec;
+    player.currentTime = Math.max(0, Math.min(tlDur() || 1e9, t));
+  }
+  for (const id of ['tlRuler', 'tlWave', 'tlPlayhead']) {
     $(id).addEventListener('pointerdown', e => {
-      const sc = $('tlScroll');
-      const t = (sc.scrollLeft + e.clientX - sc.getBoundingClientRect().left) / tlPxPerSec;
-      player.currentTime = Math.max(0, Math.min(tlDur() || 1e9, t));
+      if (e.button) return;
+      e.preventDefault();
+      tlScrub = e.pointerId;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      document.body.classList.add('tl-scrubbing');
+      tlSeekTo(e.clientX);
     });
+    $(id).addEventListener('pointermove', e => {
+      if (tlScrub === e.pointerId) tlSeekTo(e.clientX);
+    });
+    const end = e => {
+      if (tlScrub !== e.pointerId) return;
+      tlScrub = null;
+      document.body.classList.remove('tl-scrubbing');
+    };
+    $(id).addEventListener('pointerup', end);
+    $(id).addEventListener('pointercancel', end);
   }
   $('tlBlocks').addEventListener('pointerdown', tlPointerDown);
   $('tlBlocks').addEventListener('pointermove', tlPointerMove);

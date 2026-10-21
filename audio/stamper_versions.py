@@ -24,6 +24,28 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "4.5", "date": "21 October 2026", "title": "A waveform true to the time, and a playhead to drag",
+     "notes": {
+         "The waveform": [
+             "The waveform lies under the ruler the whole song long. It was cut into buckets of a whole number "
+             "of samples — 239 where 1/200 s at 48 kHz is 240 — so it ran late and drifted further the longer "
+             "the song: 0.25 s at one minute, 0.8 s at 3:17 of Murtima Rasbas Banvane. Each bucket is now cut at "
+             "its own moment.",
+             "It shows every channel, not the left alone: a sound in the right ear only shows too.",
+         ],
+         "The playhead": [
+             "Take hold of the red playhead anywhere along it and drag: the song moves with it.",
+             "Dragging along the ruler or the waveform scrubs the same way; a click still jumps there.",
+             "The help guide's page on the timeline says how: drag the red playhead, or along the ruler or the "
+             "waveform.",
+         ],
+         "Checks": [
+             "tests/waveform.test.js: a three-minute stereo song with bursts at known moments — each drawn "
+             "within a hundredth of a second of its time, one in the right ear only too — and the playhead, "
+             "ruler and waveform dragged. Against the page before, 7 of its 9 checks fail.",
+         ],
+     }},
+
     {"v": "4.4", "date": "21 October 2026", "title": "The English tools' log",
      "notes": [
          "What's new has a third tab for admins: the English tools (english_lyrics.py), with their own "
