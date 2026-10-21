@@ -24,6 +24,13 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "4.4", "date": "21 October 2026", "title": "The English tools' log",
+     "notes": [
+         "What's new has a third tab for admins: the English tools (english_lyrics.py), with their own "
+         "versions, from v1.0 — how each measured, and the stage to go back to.",
+         "The desktop app carries that log too (english_lyrics_versions.py).",
+     ]},
+
     {"v": "4.3", "date": "21 October 2026", "title": "Update logs, for admins only",
      "notes": {
          "Only admins see them": [

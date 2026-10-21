@@ -96,6 +96,10 @@ a machine that has already run it:
 | `sung_lyrics_stages.json` | every stage of `sung_lyrics.py`: its commit, settings and measured accuracy |
 | `sung_lyrics_versions.py` | the sung-lyrics tools' version, and what each of their versions brought |
 | `stamper_versions.py` | the stamper's version, and what each of its versions brought (admins see it) |
+| `english_lyrics.py` | the English (transliteration) of the lyrics as sung — a system of its own |
+| `english_lyrics_versions.py` | its version, and what each of its versions brought |
+| `english_lyrics_words.json` | the words already written in English, used before the rules |
+| `english_lyrics_stages.json` | every stage of `english_lyrics.py`: its commit and measured accuracy |
 | `gu_translit.py` | Gujarati in English letters, the way the transliterations here write it |
 
 ## Running it as a server
@@ -258,6 +262,41 @@ words already transliterated, so they come out exactly as written before;
 one way, so `--long-vowels` and `--split-endings` choose between them. When a
 transliteration exists, use it — `sung_lyrics.py --english` does.
 
+## The English of the lyrics as sung
+
+A system of its own beside the sung-lyrics tools: from the lyrics as sung,
+their English — Gujarati in English letters — every sung line its line of
+English and every Gujarati word its English, nothing added or left out, the
+verse numbers and punctuation carried across.
+
+    python3 english_lyrics.py song_sung.txt                    # → song_sung_en.txt
+    python3 english_lyrics.py song_sung.json                   # the .json sung_lyrics.py writes: filled in
+    python3 english_lyrics.py song_sung.txt --given made.txt   # an English made already: used, and checked
+    python3 english_lyrics.py song_sung.txt --book book.txt --book-english book_en.txt [--as-010]
+    python3 english_lyrics.py learn english_lyrics_words.json KIRTAN... [--as-010]
+    python3 english_lyrics.py check KIRTAN... [--folded]
+
+An English already made is used as it is: for these very lines (`--given`),
+or the book's (`--book-english`), word for word onto the sung lines; a given
+word whose letters do not fit its Gujarati is reported, never changed. Only
+what is given nowhere is written by the rules, the way kirtan 010 (Vhala
+Vinanti Suni Amari) is written — ā marked, i and u plain, ṭ ḍ ṇ, l̥ for ળ, the
+a dropped where it is not said (avtār, sarkhā) and kept before -ḍā, -vā, -nār
+(sukhaḍā, tāravā, pāmanār), sukh-kāri, kari ne, avtārnā. The words already
+written (`english_lyrics_words.json`) come before the rules; `learn` makes
+that list from English written by hand, and `--as-010` converts another
+hand's letters (ṣh, ṛu, ḷ, ī, ū) to these.
+
+Every word the rules are not sure of is listed once, with its lines; given the
+`.json`, the first line each is on is marked for review ("English: …"), so the
+stamper's ⚑ Review comes to it. The rules alone write kirtan 010's English
+97.7% word for word (the transliteration before, `gu_translit.py`: 89.3%) and
+30 of its 32 lines; 063 and Jay Divya Murti, written another way, 92.9% and
+95.0% with the marks set aside. These rules were shaped on those three
+kirtans: more English made by hand is the measure that counts, and the list of
+words it adds. `--self-test` checks the rules; `tests/english-lyrics.test.js`
+the tool.
+
 ## Versions — the update logs, for admins
 
 Each system here carries a version, with a log of what every one of its
@@ -266,8 +305,9 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v4.3 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v4.4 |
 | the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
+| the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.0 |
 
 **Only admins see them.** The page holds none of it: the server sends the
 logs (`/api/versions`) to an admin alone, and only then does the page show the
@@ -282,7 +322,7 @@ admin panel — where an admin can be taken off again, too. Who they are is kept
 in `stamper_auth.db`.
 
 With every change to a system, small or large, add an entry at the top of its
-log: a small change the next minor number (v4.3 → v4.4), a large one the next
+log: a small change the next minor number (v4.4 → v4.5), a large one the next
 major (v5.0). The sung-lyrics tools' entries also say how the version measured,
 and the stage and commit to go back to; their log prints on the command line:
 

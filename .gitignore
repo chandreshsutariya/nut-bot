@@ -22,3 +22,5 @@ audio/desktop/.build/
 !audio/tests/package.json
 !audio/fonts/fonts.json
 !audio/sung_lyrics_stages.json
+!audio/english_lyrics_stages.json
+!audio/english_lyrics_words.json
