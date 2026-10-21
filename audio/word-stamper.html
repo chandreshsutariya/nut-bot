@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (63077d5) by tools/make-share.js — do not edit
+  Generated from stamper.html (80045af) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -52,6 +52,7 @@
     --primary-hover: #0a7bec; --primary-press: #0062c4;
     --danger: #ff453a; --danger-fg: #ff6961;
     --danger-bg: rgba(255, 69, 58, .16);
+    --review: #ffd60a; --review-bg: rgba(255, 214, 10, .14);   /* a line worth a listen */
     --scrim: rgba(0, 0, 0, .5);
     --shadow-strong: rgba(0, 0, 0, .62);
     --bar-bg: rgba(22, 22, 24, .78);
@@ -168,6 +169,7 @@
     --primary-hover: #0077ed; --primary-press: #0062c4;
     --danger: #d70015; --danger-fg: #d70015;
     --danger-bg: rgba(215, 0, 21, .08);
+    --review: #8a5a00; --review-bg: rgba(255, 196, 0, .16);
     --scrim: rgba(0, 0, 0, .24);
     --shadow-strong: rgba(0, 0, 0, .22);
     --bar-bg: rgba(255, 255, 255, .8);
@@ -777,6 +779,12 @@
     margin-left: auto; font-variant-numeric: tabular-nums;
     font-size: var(--t-label); color: var(--dim); white-space: nowrap;
   }
+  /* a line the lyrics tool was unsure of: marked until someone has listened */
+  .line.review { border-color: var(--review); }
+  .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
+  .line-head .reviewdone { padding: 3px 8px; }
+  #reviewBtn { color: var(--review); }
+  #reviewBtn b { font-variant-numeric: tabular-nums; }
 
   /* ---------- Overlays & modals ---------- */
   .overlay {
@@ -1643,6 +1651,8 @@
     <button id="timesBtn" aria-pressed="false"
             title="Show every stamped word's time under it (shortcut: T)"><svg class="i"><use href="#i-clock"/></svg><span class="full">Word times</span><span class="short">Times</span></button>
     <button id="timelineBtn" title="Show the timeline tracks" aria-pressed="false"><svg class="i"><use href="#i-timeline"/></svg><span class="k">Timeline</span></button>
+    <button id="reviewBtn" hidden
+            title="Go to the next line worth a listen and play it (shortcut: R)"><svg class="i"><use href="#i-flag"/></svg><span class="k">Review</span> <b>0</b></button>
     <span class="theme-btn" id="themeBtn" title="Appearance — light, dark, or match my system">
       <span id="themeIcon"><svg class="i"><use href="#i-sun"/></svg></span>
       <select id="themeSel" aria-label="Appearance">
@@ -2112,6 +2122,7 @@
       <tr><td><kbd>↵ Enter</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seek −5s / +5s</td></tr>
       <tr><td><kbd>−</kbd> <kbd>=</kbd> <kbd>0</kbd></td><td>Speed −0.1× / +0.1× / back to 1×</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Go to the next line worth a listen and play it (<b><svg class="i"><use href="#i-flag"/></svg> Review</b> in the top bar, when the lyrics came with lines to review)</td></tr>
       <tr class="sc-group"><td colspan="2">Anywhere</td></tr>
       <tr><td><kbd>?</kbd></td><td>Open this list (press again, or <kbd>Esc</kbd>, to close)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close whatever is open — menu, dialog, preview, full screen</td></tr>
@@ -2289,6 +2300,10 @@
   // they have to arrive on screen as one — a group never splits across the
   // reading anchor, and it holds while any of its lines is being sung.
   let lineJoin = {};
+  // Lines worth a listen, and why: { line: [reasons] }. sung_lyrics.py marks
+  // them in the kirtan-lyrics file it writes ("review" on a line); a mark goes
+  // when its line is checked, or edited. Without marks nothing of it shows.
+  let lineReview = {};
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
@@ -2581,8 +2596,19 @@
           '<button class="editline">' + ic('pencil') + 'Edit</button>' +
           '<button class="delline" title="Delete this line\'s stamps" aria-label="Delete this line\'s stamps">' + ic('trash') + '</button>' +
           '<button class="joinline" data-line="' + ln + '"></button>' +
+          (lineReview[ln] ? '<button class="reviewline"></button>' +
+            '<button class="reviewdone" title="Listened — take the mark off" aria-label="Listened — take the mark off">' +
+            ic('check') + '</button>' : '') +
           '<span class="line-badge" data-line="' + ln + '"></span>';
         head.querySelector('.stampline').addEventListener('click', () => stampLine(ln));
+        if (lineReview[ln]) {
+          lineEl.classList.add('review');
+          const rv = head.querySelector('.reviewline');
+          rv.innerHTML = ic('flag') + 'Listen';
+          rv.title = 'Worth a listen: ' + lineReview[ln].join('; ') + ' — click to play it';
+          rv.addEventListener('click', () => playReviewLine(ln));
+          head.querySelector('.reviewdone').addEventListener('click', () => reviewDone(ln));
+        }
         head.querySelector('.editline').addEventListener('click', () => openEditModal(ln));
         head.querySelector('.delline').addEventListener('click', () => deleteLineStamps(ln));
         const jb = head.querySelector('.joinline');
@@ -2612,6 +2638,47 @@
     updateCursor(cursor);
     updateStats();
     updateEnLines();
+    refreshReviewBtn();
+  }
+
+  // ---------- review: the lines worth a listen ----------
+  function reviewLines() {
+    return Object.keys(lineReview).map(Number)
+      .filter(l => l < lineCount && lineReview[l] && lineReview[l].length).sort((a, b) => a - b);
+  }
+  function refreshReviewBtn() {
+    const b = $('reviewBtn'), n = reviewLines().length;
+    b.hidden = n === 0;
+    b.querySelector('b').textContent = n;
+  }
+  // play a marked line from a second before it to a second after
+  function playReviewLine(ln) {
+    if (!player.src) { toast('Load an audio file first', true); return; }
+    const s = lineStartTime(ln);
+    if (s === null) { toast('Line ' + (ln + 1) + ' has no stamp to play from', true); return; }
+    const e = lineEndTime(ln);
+    player.currentTime = Math.max(0, s - 1 + offsetVal());
+    previewEndTime = ((e !== null && e > s) ? e : s + 4) + 1 + offsetVal();
+    const p = player.play();
+    if (p && p.catch) p.catch(() => {});
+    const el = wordsArea.querySelectorAll('.line')[ln];
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    toast('Line ' + (ln + 1) + ': ' + (lineReview[ln] || []).join('; '));
+  }
+  // the next marked line after where the song is, round to the first
+  function nextReview() {
+    const ls = reviewLines();
+    if (!ls.length) { toast('No lines left to review'); return; }
+    const now = player.currentTime - offsetVal();
+    const after = ls.find(l => { const s = lineStartTime(l); return s !== null && s > now + 0.5; });
+    playReviewLine(after !== undefined ? after : ls[0]);
+  }
+  function reviewDone(ln) {
+    delete lineReview[ln];
+    render();
+    saveLocal();
+    const n = reviewLines().length;
+    toast('Line ' + (ln + 1) + ' listened to — ' + (n ? n + ' left to review' : 'all reviewed'));
   }
 
   // ---------- editing the words in place ----------
@@ -4884,7 +4951,9 @@
           letters: w.rom, letterStarts: w.ons.map(round), alignedStart: round(w.at)
         } : null)),
         // the English as its own words, with the times they are actually sung
-        english: ew.map(e => ({ t: e.text, start: round(e.start), pinned: !e.auto }))
+        english: ew.map(e => ({ t: e.text, start: round(e.start), pinned: !e.auto })),
+        // a line still marked to be listened to again keeps its reasons
+        ...(lineReview[ln] && lineReview[ln].length ? { review: lineReview[ln] } : {})
       });
     }
     return {
@@ -4907,7 +4976,7 @@
   // ...and back. Returns a word-stamper project, or null if it isn't one.
   function fromKirtanJson(d) {
     if (!d || d.format !== 'kirtan-lyrics' || !Array.isArray(d.lines)) return null;
-    const lyrics = [], english = [], ws = [], ends = {}, pins = [];
+    const lyrics = [], english = [], ws = [], ends = {}, pins = [], review = {};
     // times that had the offset added on the way out have it taken off again
     const off = d.offset && typeof d.offset === 'object' && Number.isFinite(d.offset.seconds)
       ? d.offset : null;
@@ -4922,6 +4991,7 @@
         Array.isArray(w.letterStarts)
           ? { r: w.letters, o: w.letterStarts.map(un), a: un(w.alignedStart) } : null)));
       if (L.end != null) ends[ln] = un(L.end);
+      if (Array.isArray(L.review) && L.review.length) review[ln] = L.review.map(String);
       // the exact English if the file carries it, else the one-to-one tr
       const ew = Array.isArray(L.english) && L.english.length
         ? L.english.map(e => ({ t: e.t, s: un(e.start), pinned: !!e.pinned }))
@@ -4947,7 +5017,7 @@
       english: english.join('\n'),
       offset: off ? off.seconds : 0, mode: 'word',
       ...(off ? { offsetInExport: !!off.inTimes } : {}),
-      ends, joins, enPins, words: ws
+      ends, joins, enPins, words: ws, review
     };
   }
 
@@ -7833,6 +7903,7 @@
     if (tlOpen) { tlWantOpen = false; closeTimeline(); }
     else { tlWantOpen = true; openTimeline(); saveTlPrefs(); }
   }
+  $('reviewBtn').addEventListener('click', nextReview);
   $('timelineBtn').addEventListener('click', toggleTimeline);
   $('sideBtn').addEventListener('click', () => {
     document.body.classList.toggle('side-hidden');
@@ -8164,6 +8235,7 @@
       restamp: $('restampMode').checked,
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
+      review: lineReview,
       video: vidSettings(),
       words: words.map(w => (w.ons
         ? { t: w.text, l: w.line, s: w.start, r: w.rom, o: w.ons, a: w.at }
@@ -8206,6 +8278,10 @@
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
     lineJoin = {};
+    lineReview = {};
+    if (d.review && typeof d.review === 'object' && !Array.isArray(d.review))
+      for (const l in d.review)
+        if (Array.isArray(d.review[l]) && d.review[l].length) lineReview[+l] = d.review[l].map(String);
     if (Array.isArray(d.joins)) for (const l of d.joins) lineJoin[l] = true;
     // displayGroups, the shape the kirtan-lyrics files use: 1-based line ids
     else if (Array.isArray(d.displayGroups))
@@ -8452,6 +8528,15 @@
       }
     }
     lineJoin = newJoin;
+    const newReview = {};
+    if (keepStamps) {
+      for (const l in lineReview) {
+        const li = +l;
+        if (li < pre) newReview[li] = lineReview[l];
+        else if (li >= oldLines.length - suf) newReview[li + shift] = lineReview[l];
+      }
+    }
+    lineReview = newReview;
     vidUnitsDirty();
     if (!keepStamps) toast('New lyrics — starting with no stamps', true);
     undoStack = [];
@@ -9076,6 +9161,7 @@
     else if (e.code === 'ArrowLeft') { e.preventDefault(); player.currentTime = Math.max(0, player.currentTime - 5); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); player.currentTime += 5; }
     else if (e.code === 'KeyE') { e.preventDefault(); editCursorLine(); }
+    else if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && reviewLines().length) { e.preventDefault(); nextReview(); }
     else if (e.code === 'KeyT') {
       e.preventDefault();
       $('timesBtn').click();

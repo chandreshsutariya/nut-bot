@@ -199,7 +199,14 @@ of, each listed with its time: on 47 of those kirtans it added 5 words, 3
 of them in the hand-made copies — sure, but rarely. `--second-opinion` has
 the same model weigh, with the aligner, where each sung phrase starts and
 ends: +0.2 points of lines and words on those 47 (93.8% → 94.0% of words).
-Both list what they change, with its time, to listen to. It keeps the
+Both list what they change, with its time, to listen to.
+
+Review: each sung line worth a listen is marked in the `.json`, with why —
+where the tool nearly heard it sung twice, or not sung, or where an option
+changed it. Open the file in the stamper: **⚑ Review** in the top bar (or
+`R`) plays the next marked line from a second before it, and ✓ on the line
+takes its mark off. A quarter of the lines get marked; on 140 kirtans, 40%
+of the lines that came out unlike the hand-made copies were among them. It keeps the
 original's spelling, as those copies do 99 times in 100; `--spellings
 table.json` writes chosen words another way, and `--learn-spellings` makes
 such a table from originals and their hand-made copies.

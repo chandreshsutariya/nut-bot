@@ -48,8 +48,15 @@ again part-way kept on one line, unless the singer stopped at its comma; a
 short line sung twice running, on one line, as the tune goes. Some
 kirtans are written with each half of a line on a line of its own: that is
 --split-at-commas. It prints which written lines were repeated, and which
-sung lines are worth a listen. Times in the .json are where the words were
-heard — rough; Auto stamp or the stamper itself makes them exact.
+sung lines are worth a listen, and why; the .json carries the same marks
+("review" on a line), and the stamper shows them: ⚑ Review (or R) plays the
+next marked line from a second before it, ✓ takes a mark off. A line is
+marked where the tool came near to hearing it otherwise — sung twice, or
+not sung — and where --second-opinion or --added-words changed it: on 140
+kirtans a quarter of the lines are marked, and 40% of the lines that came
+out unlike the hand-made copies are among them. Times in the .json are
+where the words were heard — rough; Auto stamp or the stamper itself makes
+them exact.
 
 On Shree Harignanamrut Kavya — 142 kirtans with a recording and sung lyrics
 made by hand — 69% of the sung lines and 92% of the words come out exactly
@@ -121,6 +128,7 @@ COSTS = {
     "gap": 2.5,        # a frame of singing left unexplained (per frame)
     "sil": 3.0,        # a frame of silence inside a word (per frame)
     "hold": 3,         # the fewest frames (20 ms each) a letter is sung for
+    "review_doubt": 116.0,  # (review) a line whose reading came this near another is marked
     "short": 0.5,      # (layout) a line sung twice running shares a line when each
                        # time is under this share of the time a line usually takes
 }
@@ -1219,22 +1227,32 @@ def clock(t):
     return "%d:%04.1f" % (t // 60, t % 60)
 
 
-def margins(lyr, scorer, path, sec, ph, costs=COSTS):
-    """For each sung line, how much better it fits the singing than calling
-    it singing that is not the lyrics, per frame. Lines that only just win
-    are the ones worth a listen."""
-    out = []
-    for p in ph:
-        a, b = int(p["start"] / sec), min(len(path), int(p["end"] / sec) + 1)
-        fit = np.mean([scorer.emit(lyr, t)[path[t]] for t in range(a, b)])
-        gap = np.mean([-costs["gap"] * scorer.v[t] for t in range(a, b)])
-        out.append(float(fit - gap))
+def doubts(lyr, scorer, ph, sec, costs=COSTS):
+    """For each sung phrase, how near the tool came to deciding otherwise:
+    the aligner's fit of the phrase and the next as decoded, against the
+    phrase sung twice (less what a repeat costs), and against the phrase
+    left out. Returns {phrase: (how much better the decoded reading fits,
+    which other reading came nearest: "twice" or "without")}. On 140
+    kirtans the quarter of lines nearest to another reading held 40% of
+    the lines that came out unlike the hand-made copies."""
+    c, hold, out = costs, int(costs["hold"]), {}
+    ids = lambda k: [lyr.word_ids[x] for x in ph[k]["words"]]
+    for k in range(len(ph) - 1):
+        f0 = int(ph[k]["start"] / sec)
+        f1 = min(scorer.lp.shape[0], int(ph[k + 1]["end"] / sec) + 1)
+        if f1 - f0 < 10 or (f1 - f0) * sec > 40:
+            continue
+        base = _fit_words(scorer, f0, f1, ids(k) + ids(k + 1), hold, c)
+        twice = _fit_words(scorer, f0, f1, ids(k) + ids(k) + ids(k + 1), hold, c) - c["repeat"]
+        without = _fit_words(scorer, f0, f1, ids(k + 1), hold, c, open_start=True)
+        out[k] = (base - max(twice, without), "twice" if twice >= without else "without")
     return out
 
 
-def build(lyr, ph, out, en_words, filler_en, margin, title, spellings=None):
+def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revised=(), costs=COSTS):
     """The sung lines in Gujarati and in English, with when each word is
-    sung, and the same as a kirtan-lyrics file."""
+    sung, and the same as a kirtan-lyrics file; each line the reviewer
+    should listen to again carries why ("review")."""
     lines, jl = [], []
     for k, o in enumerate(out):
         gu, en, ts = [], [], []
@@ -1248,14 +1266,25 @@ def build(lyr, ph, out, en_words, filler_en, margin, title, spellings=None):
             en[-1] += "..." + _ascii_digits(o["number"])
         parts = [ph[q] for q in o["parts"]]
         start, end = ts[0], max(it[3] for it in o["items"])
+        why = []
+        near = [doubt[q] for q in o["parts"] if q in doubt and doubt[q][0] < costs["review_doubt"]]
+        if near:
+            other = min(near)[1]
+            why.append("nearly heard as sung twice — a repeat missed or added?" if other == "twice" else
+                       "nearly heard as not sung here — sung, or not?")
+        if any(q in revised for q in o["parts"]):
+            why.append("changed by the second opinion")
+        new_words = [g for g, w, _, _ in o["items"] if w is None]
+        if new_words:
+            why.append("a word the lyrics do not have: " + " ".join(new_words))
         lines.append({"gu": " ".join(gu), "en": " ".join(en), "line": o["line"], "start": start, "end": end,
                       "whole": len(parts) == 1 and len(parts[0]["words"]) == len(lyr.lines[o["line"]]),
-                      "margin": min(margin[q] for q in o["parts"])})
-        jl.append({
+                      "review": why})
+        jl.append(dict({
             "id": k + 1, "start": round(start, 3), "end": round(end, 3),
             "gujarati": " ".join(gu), "transliteration": " ".join(en), "meaning": "",
             "words": [{"gu": g, "tr": e, "start": round(t, 3)} for g, e, t in zip(gu, en, ts)],
-        })
+        }, **({"review": why} if why else {})))
     kj = {"format": "kirtan-lyrics", "version": 2, "title": title, "timingUnit": "seconds",
           "lines": jl, "displayGroups": [[k + 1] for k in range(len(jl))]}
     return lines, kj
@@ -1265,7 +1294,7 @@ def _ascii_digits(n):
     return "".join(str("૦૧૨૩૪૫૬૭૮૯".index(ch)) if ch in "૦૧૨૩૪૫૬૭૮૯" else ch for ch in str(n))
 
 
-def report(lyr, ph, lines, notify, unsure_below=0.7):
+def report(lyr, ph, lines, notify):
     """Which written lines were sung how often, and what is worth a listen."""
     written = lyr.lines
     count = [0] * len(written)
@@ -1282,12 +1311,11 @@ def report(lyr, ph, lines, notify, unsure_below=0.7):
             bits.append("%d part%s sung on %s own" % (parts[li], "s" if parts[li] > 1 else "", "their" if parts[li] > 1 else "its"))
         if bits:
             notify(f"  line {li + 1}: " + ", ".join(bits))
-    unsure = [(k, l) for k, l in enumerate(lines) if l["margin"] < unsure_below]
+    unsure = [(k, l) for k, l in enumerate(lines) if l["review"]]
     if unsure:
-        notify("worth a listen — these only just won over singing that is not the lyrics:")
+        notify(f"worth a listen — {len(unsure)} of the {len(lines)} sung lines (marked in the stamper; R goes to the next):")
         for k, l in unsure:
-            notify(f"  {clock(l['start'])}  sung line {k + 1} (written line {l['line'] + 1}"
-                   f"{'' if l['whole'] else ', part'})")
+            notify(f"  {clock(l['start'])}  sung line {k + 1}: " + "; ".join(l["review"]))
 
 
 def self_test():
@@ -1437,7 +1465,8 @@ def main(argv=None):
     shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill or None, short=costs["short"])
     title = Path(args.song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
-                    margins(lyr, scorer, path, sec, ph, costs), title, load_spellings(args.spellings))
+                    doubts(lyr, scorer, ph, sec, costs), title, load_spellings(args.spellings),
+                    revised=set(revised), costs=costs)
 
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)
@@ -1445,16 +1474,6 @@ def main(argv=None):
     (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
     (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
     report(lyr, ph, out, notify)
-    if args.second_opinion:
-        notify("phrases the second opinion changed — worth a listen:" if revised else
-               "the second opinion changed nothing")
-        for k in revised:
-            notify(f"  {clock(ph[k]['start'])}  " + " ".join(lyr.words[w][2] for w in ph[k]["words"]))
-    if args.added_words:
-        notify("words sung that the lyrics do not have, written in — worth a listen:" if added else
-               "no words heard surely enough that the lyrics do not have")
-        for k, (words, at) in sorted(added.items()):
-            notify(f"  {clock(at)}  {words}")
     notify(f"wrote {title}_sung.txt, {title}_sung_en.txt and {title}_sung.json in {folder}")
 
 
