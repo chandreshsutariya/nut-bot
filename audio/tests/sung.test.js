@@ -116,12 +116,57 @@ const STAMPED = { app: 'word-stamper', v: 1, lyrics: SUNG_TEXT, mode: 'word',
   s = await state();
   ck('after a reload: "as sung", the book\'s lyrics, the mark', s.kind === 'sung' && s.book === BOOK && JSON.stringify(s.marked) === '[false,true,false]');
 
+  console.log('\nfull screen: the book\'s lyrics, the lyrics as sung and their English, side by side');
+  await page.click('#lyricsFullBtn'); await sleep(400);
+  const three = await page.evaluate(() => {
+    const r = id => document.getElementById(id).getBoundingClientRect();
+    const b = r('bookBig'), g = r('lyricsBig'), e = r('lyricsEnBig');
+    const heads = [...document.querySelectorAll('#bigCols .bigcol')].filter(c => !c.hidden).map(c => c.querySelector('label'));
+    return {
+      open: document.getElementById('lyricsModal').classList.contains('show'),
+      shown: !document.getElementById('bookCol').hidden && b.width > 100,
+      inRow: b.right <= g.left && g.right <= e.left && Math.abs(b.top - g.top) < 2 && Math.abs(g.top - e.top) < 2,
+      book: document.getElementById('bookBig').value, ro: document.getElementById('bookBig').readOnly,
+      gu: document.getElementById('lyricsBig').value, en: document.getElementById('lyricsEnBig').value,
+      label: document.getElementById('lyricsBigLabel').textContent,
+      bookN: document.getElementById('bookBigN').textContent, guN: document.getElementById('lyricsBigN').textContent,
+      wide: document.querySelector('#lyricsModal .modal').getBoundingClientRect().width,
+      oneLine: heads.length === 3 && heads.every(h => h.getBoundingClientRect().height <= 20),
+      focus: document.activeElement && document.activeElement.id,
+    };
+  });
+  ck('Full screen shows three columns side by side: the book\'s lyrics, the lyrics as sung, the English',
+    three.open && three.shown && three.inRow);
+  ck('the book\'s lyrics as they were given, read only', three.book === BOOK && three.ro);
+  ck('the lyrics as sung and their English beside them',
+    three.gu.trim() === SUNG_TEXT && three.en.split('\n')[2] === 'Paph babh may ral...1');
+  ck('each says what it is and how many lines it has (' + three.bookN + ', ' + three.guN + ')',
+    /^As sung/.test(three.label) && /2 lines/.test(three.bookN) && /3 lines/.test(three.guN));
+  ck('the window widens for three (' + Math.round(three.wide) + ' px), each heading one line', three.wide > 1150 && three.oneLine);
+  ck('it opens with the caret in the lyrics as sung, not in the book\'s (' + three.focus + ')', three.focus === 'lyricsBig');
+  await page.click('#lyricsFullDone'); await sleep(300);
+  // from the English section's own button, the English column
+  await page.evaluate(() => document.getElementById('lyricsEnFullBtn').click()); await sleep(400);
+  ck('opened from the English, it starts in the English column',
+    await page.evaluate(() => document.activeElement && document.activeElement.id === 'lyricsEnBig'));
+  await page.click('#lyricsFullDone'); await sleep(300);
+  s = await state();
+  ck('closing it leaves all three as they were', s.book === BOOK && s.lyrics.trim() === SUNG_TEXT && s.kind === 'sung');
+
   console.log('\nback to the book');
   await page.click('#bookDetails summary'); await sleep(200);
   await page.click('#backToBookBtn'); await sleep(600);
   s = await state();
   ck('the book\'s lyrics and English are back, on "as in the book"', s.lyrics.trim() === BOOK && s.english === BOOK_EN && s.kind === 'book' && !s.bookShown);
   ck('the button is Make sung lyrics again', /Make sung lyrics/.test(s.btn));
+  await page.click('#lyricsFullBtn'); await sleep(300);
+  const two = await page.evaluate(() => ({
+    hidden: document.getElementById('bookCol').hidden, gu: document.getElementById('lyricsBig').value,
+    label: document.getElementById('lyricsBigLabel').textContent,
+    wide: document.querySelector('#lyricsModal .modal').getBoundingClientRect().width }));
+  ck('full screen is two columns again, the Gujarati said to be as in the book (' + two.label + ')',
+    two.hidden && two.gu.trim() === BOOK && /^As in the book/.test(two.label) && two.wide <= 1100);
+  await page.click('#lyricsFullDone'); await sleep(300);
 
   console.log('\nlyrics already as sung go straight to stamping');
   await page.evaluate(() => { const r = document.querySelector('#lyricsKind input[value="sung"]'); r.click(); });

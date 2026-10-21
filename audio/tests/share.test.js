@@ -158,6 +158,29 @@ const loadProject = async page => {
      served.logout && /someone@example\.com/.test(served.label));
   srv.close();
 
+  console.log('\na project that kept the book\'s lyrics');
+  // made from the book's lyrics on the hosted app, opened here: the book's
+  // lyrics are part of the project, so full screen shows them beside the rest
+  const BOOK = 'aaa bbb ccc...ટેક';
+  await page.evaluate(() => document.getElementById('menuPanel').classList.remove('open'));
+  await page.evaluate(() => document.getElementById('menuBtn').click());
+  await page.evaluate(() => document.getElementById('pasteDataBtn').click());
+  await page.evaluate(p => { document.getElementById('dataText').value = JSON.stringify(p); },
+    Object.assign({}, P, { lyricsKind: 'sung', bookLyrics: BOOK, bookEnglish: 'one two three' }));
+  await page.evaluate(() => [...document.querySelectorAll('#dataBtns button')]
+    .find(x => x.textContent.includes('Load now')).click());
+  await sleep(400);
+  await page.evaluate(() => document.getElementById('lyricsFullBtn').click());
+  await sleep(300);
+  const kept = await page.evaluate(() => ({
+    shown: !document.getElementById('bookCol').hidden,
+    book: document.getElementById('bookBig').value, ro: document.getElementById('bookBig').readOnly,
+    label: document.getElementById('lyricsBigLabel').textContent }));
+  ck('full screen shows them, read only, beside the lyrics and the English',
+     kept.shown && kept.book === BOOK && kept.ro && /^As sung/.test(kept.label));
+  await page.evaluate(() => document.getElementById('lyricsFullDone').click());
+  await sleep(200);
+
   ck('no page errors' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await Promise.race([b.close().catch(() => {}), sleep(5000)]);

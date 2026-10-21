@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (90ec8c8) by tools/make-share.js — do not edit
+  Generated from stamper.html (9a9932b) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -393,7 +393,7 @@
   .filelabel .i { margin-right: 6px; }
   .filelabel.loaded .i { color: var(--accent); }
 
-  #lyrics, #lyricsEn, #lyricsBig, #lyricsEnBig { font-family: var(--font-gu); }
+  #lyrics, #lyricsEn, #lyricsBig, #lyricsEnBig, #bookBig { font-family: var(--font-gu); }
   textarea {
     width: 100%; min-height: 110px; resize: vertical;
     font: inherit; font-size: 14px; line-height: 1.55;
@@ -907,10 +907,20 @@
     width: 94vw; max-width: 1100px; height: 90vh;
     display: flex; flex-direction: column;
   }
+  /* with the book's lyrics kept, a third column: wider, to give each room */
+  .modal.big.three { max-width: 1500px; }
   #bigCols { flex: 1; min-height: 0; display: flex; gap: 12px; margin-bottom: 14px; }
   .bigcol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bigcol > label.hint { display: block; margin: 0 0 6px; line-height: 18px; }
-  #lyricsBig, #lyricsEnBig {
+  .bigcol[hidden] { display: none; }
+  /* one line each, whatever the width: the line numbers sit level with the
+     rows only while every heading is one line tall (#lyricsNums .pad) */
+  .bigcol > label.hint {
+    display: flex; align-items: baseline; gap: 5px;
+    margin: 0 0 6px; line-height: 18px; white-space: nowrap;
+  }
+  .bigcol > label.hint > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bigcol > label.hint > b { flex: none; }
+  #lyricsBig, #lyricsEnBig, #bookBig {
     flex: 1; min-height: 0; resize: none;
     font-size: 19px; line-height: 1.9; padding: 14px;
     /* Line N must be row N in both columns, or scrolling them together is a
@@ -919,6 +929,8 @@
     white-space: pre; overflow-wrap: normal; overflow-x: auto;
   }
   .bigcol .hint b { font-weight: 600; color: var(--text-2); }
+  /* the book's lyrics: a reference to read the others against, not edited here */
+  #bookBig { background: var(--panel2); }
   .bigcol .hint b.mismatch { color: var(--danger); }
   /* Line numbers down the middle. Which Gujarati line a translation belongs to
      is the question this screen exists to answer, and counting rows by eye
@@ -2309,14 +2321,19 @@
       <button id="lyricsFullClose" class="x-btn" title="Close the full-screen editor" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div id="bigCols">
+      <div class="bigcol" id="bookCol" hidden>
+        <label class="hint" title="The lyrics as the book prints them — the lyrics as sung were made from these. Kept with the project; read only here.">
+          <span>The book's lyrics — kept, read only</span> <b id="bookBigN"></b></label>
+        <textarea id="bookBig" readonly></textarea>
+      </div>
       <div class="bigcol">
-        <label class="hint">Gujarati — the stamps come from these lines
+        <label class="hint"><span id="lyricsBigLabel">Gujarati — the stamps come from these lines</span>
           <b id="lyricsBigN"></b></label>
         <textarea id="lyricsBig" placeholder="Paste lyrics here…&#10;Remember: include EVERY sung repetition."></textarea>
       </div>
       <div id="lyricsNums" aria-hidden="true"><div class="pad"></div><div id="lyricsNumsInner"></div></div>
       <div class="bigcol">
-        <label class="hint">English (optional) — one line per Gujarati line
+        <label class="hint"><span>English (optional) — one line per Gujarati line</span>
           <b id="lyricsEnBigN"></b></label>
         <textarea id="lyricsEnBig" placeholder="Line 1 pairs with Gujarati line 1…&#10;Leave a line blank to skip it."></textarea>
       </div>
@@ -2381,10 +2398,11 @@
   let lineReview = {};
   // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
   // the server, the book's are first made into the lyrics as sung; the book's
-  // text is kept (bookText, bookEn) to go back to. onLyricsKind redraws what
-  // shows it — nothing, in the shareable copy.
+  // text is kept (bookText, bookEn) to go back to, and to read the lyrics as
+  // sung against in the full-screen editor. onLyricsKind redraws what shows
+  // it — in the shareable copy, only that editor's column.
   let lyricsKind = 'book', bookText = '', bookEn = '';
-  let onLyricsKind = () => {};
+  let onLyricsKind = () => refreshBookCol();
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
@@ -2436,9 +2454,11 @@
         if (shown) {
           focusReturn = document.activeElement;
           const f = focusablesIn(el);
-          // a text field is what you usually want; otherwise the first control
-          const first = f.find(n => /INPUT|TEXTAREA/.test(n.tagName) && n.type !== 'file') || f[0];
-          if (first) setTimeout(() => first.focus(), 0);
+          // a text field you can type in is what you usually want; otherwise
+          // the first control — unless whatever opened it already put the
+          // focus somewhere inside
+          const first = f.find(n => /INPUT|TEXTAREA/.test(n.tagName) && n.type !== 'file' && !n.readOnly) || f[0];
+          if (first) setTimeout(() => { if (!el.contains(document.activeElement)) first.focus(); }, 0);
         } else if (!dialogOpen() && focusReturn && document.contains(focusReturn)) {
           // the opener may have gone away with its menu — fall back to the
           // button that opens that menu, so focus never lands on nothing
@@ -2733,6 +2753,17 @@
   // shareable copy leaves it out. The sung-lyrics tool keeps a list of its
   // own (sung_lyrics_versions.py).
   const VERSIONS = [
+    { v: '4.2', date: '21 October 2026', title: "The book's lyrics beside the lyrics as sung", notes: {
+      'Full screen': [
+        "With the book's lyrics kept — the lyrics as sung were made from them — Full screen shows three columns side by side: the book's lyrics, the lyrics as sung, and their English.",
+        "The book's lyrics are read only there, and scroll on their own: the lyrics as sung repeat lines, so a row there is not the same line of the book. The lyrics as sung and the English still scroll together, with the line numbers between them.",
+        'Each column says how many lines it has; the window widens to fit three, and on a narrow screen they stack.',
+        'Every column heading stays on one line, so the line numbers stay level with the rows however narrow the columns get.',
+      ],
+      'Fixed': [
+        "Full screen opened from the English section starts in the English column, as it was meant to; a dialog no longer starts in a box that can't be typed in.",
+      ],
+    } },
     { v: '4.1', date: '21 October 2026', title: "What's new, in full", notes: {
       "What's new": [
         'Every version lists each change it brought, one note a change, under a heading for what it touches — not a summary.',
@@ -4424,14 +4455,30 @@
     eb.classList.toggle('mismatch', e > 0 && e !== g);
   }
 
+  // With the book's lyrics kept, they get a column of their own on the left:
+  // the book, the lyrics as sung that were made from it, and their English,
+  // side by side. Read only, and scrolled on its own — the lyrics as sung
+  // repeat lines, so row N there is not line N of the book.
+  function refreshBookCol() {
+    const has = !!bookText;
+    $('bookCol').hidden = !has;
+    $('lyricsModal').querySelector('.modal').classList.toggle('three', has);
+    $('bookBig').value = bookText;
+    const n = bookText.split('\n').filter(l => l.trim()).length;
+    $('bookBigN').textContent = has ? '\u00b7 ' + n + ' lines' : '';
+    let label = has ? 'As sung — the stamps come from these lines' : 'Gujarati — the stamps come from these lines';
+    $('lyricsBigLabel').textContent = label;
+  }
+
   function openLyricsFull(focusEn) {
     $('lyricsBig').value = $('lyrics').value;
     $('lyricsEnBig').value = $('lyricsEn').value;
+    refreshBookCol();
     refreshLyricsCounts();
     refreshLyricsNums();
     $('lyricsModal').classList.add('show');
     $(focusEn ? 'lyricsEnBig' : 'lyricsBig').focus();
-    $('lyricsBig').scrollTop = $('lyricsEnBig').scrollTop = 0;   // level to start
+    $('lyricsBig').scrollTop = $('lyricsEnBig').scrollTop = $('bookBig').scrollTop = 0;   // level to start
   }
   function closeLyricsFull() {
     $('lyrics').value = $('lyricsBig').value;     // keep the sidebar boxes in sync

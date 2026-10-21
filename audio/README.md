@@ -170,7 +170,9 @@ steps. Above the lyrics box, say which lyrics these are:
    verse numbers), with their English, and marks the lines worth a listen.
    Go through them with **⚑ Review** (or `R`), fix what is wrong, ✓ what is
    right: the stamps can only be as good as the lyrics. The book's lyrics
-   are kept below the box, to go back to.
+   are kept below the box, to go back to, and with the project; **Full
+   screen** shows them beside the lyrics as sung and their English, three
+   columns side by side, to read one against the other.
 2. **As sung** — **✨ Auto stamp** stamps every word, as it always has. After
    step 1 it reuses the voice step 1 separated, and keeps the marks not yet
    listened to.
@@ -259,11 +261,11 @@ Two things here carry a version, each with a list of what every one of its
 versions brought — every change a note of its own, under a heading for what
 it touches.
 
-The stamper's is under the title, top left (v4.1); click it for **What's
+The stamper's is under the title, top left (v4.2); click it for **What's
 new**: this version open, every one before it folded, back to v1.0 on 6 July.
 The list lives in `stamper.html` (`VERSIONS`, newest first) and both the label
 and the dialog read it — with every change to the app, small or large, start
-the next version (v4.1 → v4.2 for a small one, v5.0 for a large one) and give
+the next version (v4.2 → v4.3 for a small one, v5.0 for a large one) and give
 each change its own note. A note about something only the hosted app has goes
 between the markers `tools/make-share.js` cuts, so `word-stamper.html` leaves
 it out.
