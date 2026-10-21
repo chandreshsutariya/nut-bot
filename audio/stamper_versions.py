@@ -24,6 +24,35 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "5.0", "date": "21 October 2026", "title": "The English tools in the stamper",
+     "notes": {
+         "The English of the lyrics as sung": [
+             "✨ Make sung lyrics gives the lyrics as sung their English from the English tools "
+             "(english_lyrics.py): the book's English, where you gave it, word for word; every other word "
+             "spelt the way kirtan 010 is written.",
+             "The words those tools are not sure of are marked for review (⚑ Review, or R) — \"English: "
+             "ghanshyām — the a after its n left out\" — beside the marks the sung step makes.",
+         ],
+         "✨ Make English from the Gujarati": [
+             "A new button in the English lyrics section: the English of the Gujarati lyrics in the box, line "
+             "for line — for lyrics pasted as sung, or changed since.",
+             "Every English line already in the box is kept where it fits its Gujarati line; the empty ones, "
+             "and the ones that no longer fit, are written; the words to check are marked.",
+             "Pressed again it adds no mark twice, and a mark stays until it is ticked off.",
+             "It loads the words first when they are not loaded yet, so the marks have lines to go on.",
+         ],
+         "The server": [
+             "POST /api/english: the English of Gujarati lines, answered at once — the English tools are "
+             "light — and /api/sung fills the lyrics as sung with it.",
+             "The desktop app carries the English tools and the words they know.",
+         ],
+         "Checks": [
+             "tests/english-step.test.js (13) runs the real server: /api/english, and the button in the "
+             "page it serves — the English line for line, a line made by hand kept, the mark on its line, "
+             "never doubled.",
+         ],
+     }},
+
     {"v": "4.5", "date": "21 October 2026", "title": "A waveform true to the time, and a playhead to drag",
      "notes": {
          "The waveform": [

@@ -27,7 +27,23 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "1.1", "date": "21 October 2026", "title": "In the stamper",
+     "notes": {
+         "For the stamper": [
+             "fill_kirtan(): the lyrics as sung that the stamper's Make sung lyrics makes get their English "
+             "here — the book's English, where it was given, word for word; every other word from the words "
+             "file and the rules — line and word, with the words to check marked for review.",
+             "english_for(): the English of Gujarati lines, for the stamper's ✨ Make English from the "
+             "Gujarati — every English line already there kept where it fits its line — with the review marks it "
+             "brings, how many words it wrote, and its version.",
+             "review_marks(): the marks, line by line — each word to check on the first line it is on, and a "
+             "line whose given English would not lie over its words, said so.",
+         ],
+     },
+     "measured": "as v1.0 — the English it writes is unchanged"},
+
     {"v": "1.0", "date": "21 October 2026", "title": "The English of the lyrics as sung", "stage": "first",
+     "commit": "597e364",
      "notes": {
          "What it does": [
              "english_lyrics.py writes the English — Gujarati in English letters — of the lyrics as sung: every "

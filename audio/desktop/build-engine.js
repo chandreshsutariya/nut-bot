@@ -76,7 +76,7 @@ for (const h of HIDDEN) args.push('--hidden-import', h);
 // the pages the server serves, which it reads from beside itself at runtime
 for (const f of ['stamper.html', 'stamper_auth.py', 'align_lyrics.py', 'sung_lyrics.py', 'gu_translit.py',
                  'stamper_versions.py', 'sung_lyrics_versions.py',
-                 'english_lyrics_versions.py']) {
+                 'english_lyrics_versions.py', 'english_lyrics.py', 'english_lyrics_words.json']) {
   args.push('--add-data', path.join(REPO, f) + (WIN ? ';.' : ':.'));
 }
 // the fonts every device draws the video with — the same files the hosted

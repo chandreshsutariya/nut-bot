@@ -558,21 +558,61 @@ def read_pairs(path):
     return []
 
 
+def review_marks(result):
+    """The review marks the English brings, by line (from 0): each word to
+    check on the first line it is on, and a line whose given English would not
+    lie over its words."""
+    marks = defaultdict(list)
+    for ls, g, e, why in result["doubts"]:
+        marks[ls[0] - 1].append(f"English: {_letters(e)} — {why}" +
+                                (f" (written so on {len(ls)} lines)" if len(ls) > 1 else ""))
+    for n in result["unpaired"]:
+        marks[n - 1].append("English: the English given for this line did not fit its words — written by the rules")
+    return dict(marks)
+
+
 def fill_json(d, result, label):
     """The kirtan-lyrics file with its English filled in, line and word, and
     the lines with a word to check marked for review."""
+    marks = review_marks(result)
     for n, line in enumerate(d.get("lines", [])):
         line["transliteration"] = result["lines"][n]
         # a line's words are its Gujarati, word by word (sung_lyrics.py writes them so)
         for w, (_, en, _, _) in zip(line.get("words", []), result["words"][n]):
             w["tr"] = en
-        # a word to check is marked once, on the first line it is on
-        why = [f"English: {_letters(e)} — {d_}" + (f" (written so on {len(ls)} lines)" if len(ls) > 1 else "")
-               for (ls, g, e, d_) in result["doubts"] if ls[0] == n + 1]
-        if why:
-            line["review"] = list(line.get("review", [])) + why
+        if marks.get(n):
+            line["review"] = list(line.get("review", [])) + marks[n]
     d["englishWith"] = label
     return d
+
+
+# ------------------------------------------------------------------ for the stamper
+
+def _label():
+    import english_lyrics_versions as elv
+    return "english_lyrics.py v" + elv.current()["v"]
+
+
+def fill_kirtan(kj, book=None, book_english=None, words=None):
+    """The kirtan-lyrics file of the lyrics as sung (sung_lyrics.make_sung's)
+    with its English made here — the book's English, where it was given, word
+    for word — line and word, and the words to check marked for review. What
+    the stamper's server does with the lyrics as sung."""
+    lines = [l.get("gujarati", "") for l in kj.get("lines", [])]
+    return fill_json(kj, make_english(lines, None, book, book_english, words), _label())
+
+
+def english_for(lines, english=None, words=None):
+    """For the stamper's Make English: the English of these Gujarati lines,
+    each English line already there used where it fits its line (english: a
+    list, line for line). Returns {"english": [a line each], "review": {line
+    from 0: [why]}, "unpaired": [...], "doubts": how many words to check,
+    "made": how many words it wrote (from its words or its rules, not given),
+    "version"}."""
+    r = make_english(lines, english or None, None, None, words)
+    made = sum(1 for ws in r["words"] for _, _, src, _ in ws if src not in ("given", "number"))
+    return {"english": r["lines"], "review": review_marks(r), "unpaired": r["unpaired"],
+            "doubts": len(r["doubts"]), "made": made, "version": _label()}
 
 
 # ------------------------------------------------------------------ measuring
@@ -701,7 +741,7 @@ def main(argv=None):
     src = Path(a.lyrics)
     if d is not None and isinstance(d.get("lines"), list):
         out = Path(a.out) if a.out else src
-        out.write_text(json.dumps(fill_json(d, r, "english_lyrics.py v" + elv.current()["v"]),
+        out.write_text(json.dumps(fill_json(d, r, _label()),
                                   ensure_ascii=False, indent=2), encoding="utf-8")
     else:
         out = Path(a.out) if a.out else src.with_name(src.stem + "_en.txt")

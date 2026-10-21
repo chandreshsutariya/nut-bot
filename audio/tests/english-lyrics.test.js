@@ -87,6 +87,27 @@ ck('a word to check is marked once, on its first line (' + marks.length + ' mark
   marks.filter(m => m.includes('ghanshyām')).length === 1 && (d.lines[0].review || []).some(m => m.includes('ghanshyām')));
 ck('the file names the version that made its English', d.englishWith === 'english_lyrics.py v' + v0 && d.madeWith === 'sung_lyrics.py v3.3');
 
+console.log('\nwhat the stamper\'s server calls');
+const fk = spawnSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(ROOT)})
+import english_lyrics as el
+mk = lambda g: {"gujarati": g, "transliteration": "", "words": [{"gu": w, "tr": ""} for w in g.split()]}
+kj = {"lines": [mk("શ્રી ઘનશ્યામ સુખકારી પધાર્યા,"), mk("મુને આપો મૂર્તિ")]}
+el.fill_kirtan(kj, ["શ્રી ઘનશ્યામ સુખકારી", "મુને આપો મૂર્તિ તમારી"], ["Shree Ghanashyām sukhakāri", "mune āpo mūrti tamāri"])
+plain = {"lines": [mk("શ્રી ઘનશ્યામ સુખકારી પધાર્યા,")]}
+el.fill_kirtan(plain)
+r = el.english_for(["શ્રી ઘનશ્યામ પધાર્યા,", "અવતારના અવતારી"], ["Shree Ghanashyām padhāryā,", ""])
+print(json.dumps({"kj": kj, "plain": plain, "r": r}, ensure_ascii=False))
+`], { encoding: 'utf8' });
+let fkj = null; try { fkj = JSON.parse(fk.stdout); } catch (e) { console.log(fk.stderr); }
+ck('fill_kirtan: the lyrics as sung take the book\'s English, word for word (' + (fkj && fkj.kj.lines.map(l => l.transliteration).join(' / ')) + ')',
+  fkj && fkj.kj.lines[0].transliteration === 'Shree Ghanashyām sukhakāri padhāryā,' && fkj.kj.lines[1].transliteration === 'Mune āpo mūrti' &&
+  fkj.kj.lines[0].words[1].tr === 'Ghanashyām' && /^english_lyrics\.py v/.test(fkj.kj.englishWith));
+ck('without the book\'s English, its own, with the words to check marked', fkj && fkj.plain.lines[0].transliteration.startsWith('Shree ghanshyām') &&
+  (fkj.plain.lines[0].review || []).some(x => x.startsWith('English: ghanshyām')));
+ck('english_for: an English line already there kept, the empty one made (' + (fkj && fkj.r.english.join(' / ')) + ')',
+  fkj && fkj.r.english[0] === 'Shree Ghanashyām padhāryā,' && fkj.r.english[1] === 'Avtārnā avtāri' && fkj.r.made === 2);
+
 console.log('\nlearning and measuring');
 put('k.json', JSON.stringify({ format: 'kirtan-lyrics', lines: [{ gujarati: 'મુને આપો મૂર્તિ તમારી,', transliteration: 'mune āpo murti tamāri,' },
   { gujarati: 'અંગો અંગ અતિ મરમાળી,', transliteration: 'Ango anga ati maramāḍi,' }] }));

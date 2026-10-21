@@ -174,7 +174,9 @@ steps. Above the lyrics box, say which lyrics these are:
 
 1. **As in the book** — the top bar's **✨ Make sung lyrics** writes them out
    the way they are sung (every repeat, every return to the refrain, the
-   verse numbers), with their English, and marks the lines worth a listen.
+   verse numbers), with their English — from the English tools (below): the
+   book's English word for word where you gave it, the rest spelt by them —
+   and marks the lines worth a listen, and the English words to check.
    Go through them with **⚑ Review** (or `R`), fix what is wrong, ✓ what is
    right: the stamps can only be as good as the lyrics. The book's lyrics
    are kept below the box, to go back to, and with the project; **Full
@@ -287,6 +289,11 @@ written (`english_lyrics_words.json`) come before the rules; `learn` makes
 that list from English written by hand, and `--as-010` converts another
 hand's letters (ṣh, ṛu, ḷ, ī, ū) to these.
 
+In the stamper (with the server) the English tools make the English of the
+lyrics as sung in step 1, and **✨ Make English from the Gujarati** in the
+English lyrics section makes it for whatever Gujarati is in the box — every
+English line already there kept where it fits its line (`POST /api/english`).
+
 Every word the rules are not sure of is listed once, with its lines; given the
 `.json`, the first line each is on is marked for review ("English: …"), so the
 stamper's ⚑ Review comes to it. The rules alone write kirtan 010's English
@@ -305,9 +312,9 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v4.4 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.0 |
 | the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
-| the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.0 |
+| the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Only admins see them.** The page holds none of it: the server sends the
 logs (`/api/versions`) to an admin alone, and only then does the page show the
@@ -322,8 +329,8 @@ admin panel — where an admin can be taken off again, too. Who they are is kept
 in `stamper_auth.db`.
 
 With every change to a system, small or large, add an entry at the top of its
-log: a small change the next minor number (v4.4 → v4.5), a large one the next
-major (v5.0). The sung-lyrics tools' entries also say how the version measured,
+log: a small change the next minor number (v5.0 → v5.1), a large one the next
+major (v6.0). The sung-lyrics tools' entries also say how the version measured,
 and the stage and commit to go back to; their log prints on the command line:
 
     python3 sung_lyrics.py --version        # sung lyrics v3.3 (21 October 2026)

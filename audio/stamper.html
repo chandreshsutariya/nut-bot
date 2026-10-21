@@ -1711,6 +1711,10 @@
       <summary class="disclose"><svg class="i"><use href="#i-english"/></svg>English lyrics <span class="opt">optional</span></summary>
       <textarea id="lyricsEn" style="min-height:90px;margin-top:8px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
       <button id="lyricsEnFullBtn" class="quiet" style="width:100%;margin-top:6px;" title="Edit Gujarati + English side by side, full screen"><svg class="i"><use href="#i-expand"/></svg>Full screen</button>
+      <!-- #auto -->
+      <button id="makeEnBtn" class="quiet" style="width:100%;margin-top:6px;display:none;"
+              title="Write the English of the Gujarati lyrics, Gujarati in English letters, line for line — every English line already here is kept where it fits its line — and mark the words to check"><svg class="i"><use href="#i-sparkles"/></svg>Make English from the Gujarati</button>
+      <!-- #auto-end -->
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
         word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
         word before it, so it is sung at a moment of its own — splitting one word in two leaves
@@ -4335,6 +4339,7 @@
         $('autoSection').style.display = '';
         $('autoStampBtn').style.display = '';
         $('lyricsKind').style.display = '';
+        $('makeEnBtn').style.display = '';
         refreshLyricsKind();
       }
       /* #auto-end */
@@ -4465,6 +4470,7 @@
     refreshLyricsKind();
     saveLocal();
   }));
+  $('makeEnBtn').addEventListener('click', makeEnglish);
   $('backToBookBtn').addEventListener('click', () => {
     if (!bookText) return;
     if (!confirm("Put the book's lyrics back in the box? The lyrics as sung, and their stamps, are replaced.")) return;
@@ -4481,6 +4487,45 @@
     saveLocal();
     toast("The book's lyrics are back — Make sung lyrics to make them again");
   });
+
+  // The English of the lyrics in the box, from the English tools on the server
+  // (english_lyrics.py): every English line already there kept where it fits
+  // its Gujarati line, the rest written by their rules, and the words they are
+  // not sure of marked for review — the same English Make sung lyrics gives.
+  async function makeEnglish() {
+    const lines = $('lyrics').value.split(/\n+/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length) { toast('Paste the Gujarati lyrics first', true); return; }
+    const btn = $('makeEnBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/english', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lines, english: enLines().slice(0, lines.length) }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(d.english)) throw new Error(d.error || 'server error ' + res.status);
+      if (!lineCount) loadWords();               // the marks go on the lines, so the lines come first
+      $('lyricsEn').value = d.english.join('\n');
+      if ($('lyricsEnBig')) $('lyricsEnBig').value = $('lyricsEn').value;
+      $('enDetails').open = true;
+      // A mark stays until someone ticks it off, as every review mark does — the
+      // English made last time comes back as English already there, so its
+      // words are no longer in doubt, but they were not checked either.
+      for (const [l, why] of Object.entries(d.review || {})) {
+        const have = lineReview[l] || [];
+        lineReview[l] = have.concat(why.filter(x => !have.includes(x)));
+      }
+      updateEnLines(); refreshEnDom(); render(); refreshReviewBtn();
+      saveLocal();
+      toast('English for ' + lines.length + ' lines' +
+            (d.doubts ? ' — ' + d.doubts + ' word(s) to check: ⚑ Review, or R' : ''), d.doubts > 0);
+    } catch (err) {
+      toast('Making the English failed: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
 
   async function makeSung() {
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }

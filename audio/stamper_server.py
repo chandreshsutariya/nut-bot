@@ -28,8 +28,13 @@ API (used by stamper.html; same-origin only):
     POST /api/sung        → {job}     body: {audioName, audio: dataURL,
                                              lyrics (as the book prints them),
                                              english?, separateVocals}
-                                      the lyrics as sung (sung_lyrics.py), with
-                                      the lines worth a listen marked
+                                      the lyrics as sung (sung_lyrics.py), their
+                                      English (english_lyrics.py), and the lines
+                                      worth a listen marked
+    POST /api/english     → {english, review, ...}  body: {lines, english?}
+                                      the English of these Gujarati lines
+                                      (english_lyrics.py), any English line
+                                      already there kept where it fits
     GET  /api/versions    → {systems: [{key, name, versions}]}  every system's
                                       update log (What's new) — admins only
     GET  /api/job/<id>    → {status, progress, result?, error?}
@@ -85,6 +90,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import align_lyrics as al
+import english_lyrics as el
 import stamper_auth as auth
 import stamper_render as render
 
@@ -176,6 +182,13 @@ def worker():
                 finally:
                     sl._mms.clear()   # the aligner's model is big: let it go until the next song
                 kj = r["kirtan"]
+                # their English from the English tools: the book's English,
+                # where it was given, word for word; the rest by its rules
+                book_en = payload.get("english") or ""
+                if book_en.strip():
+                    el.fill_kirtan(kj, payload["lyrics"].split("\n"), book_en.split("\n"))
+                else:
+                    el.fill_kirtan(kj)
                 job["result"] = {"kirtan": kj, "lines": len(kj["lines"]),
                                  "marked": sum(1 for ln in kj["lines"] if ln.get("review"))}
                 job["status"] = "done"
@@ -472,6 +485,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"error": str(e)})
                 return
             self._json(200, {"ok": True})
+            return
+
+        if path == "/api/english":
+            # the English of Gujarati lines: quick and small, so answered at once
+            if not self._session():
+                self._json(401, {"error": "login required"})
+                return
+            payload = self._read_json(limit=2 * 1024 * 1024)
+            if not payload or not isinstance(payload.get("lines"), list):
+                self._json(400, {"error": "lines missing"})
+                return
+            lines = [str(l) for l in payload["lines"]]
+            given = payload.get("english")
+            given = [str(l) for l in given] if isinstance(given, list) else None
+            try:
+                self._json(200, el.english_for(lines, given))
+            except Exception as e:
+                traceback.print_exc()
+                self._json(500, {"error": "making the English failed: " + str(e)})
             return
 
         if path in ("/api/align", "/api/sung"):
