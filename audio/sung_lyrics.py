@@ -63,8 +63,11 @@ as the book has them. --added-words has Meta's Gujarati model (a 4 GB
 download, once; a minute more a song) listen for words sung where the
 lyrics have none, and writes in those it is sure of, each listed with its
 time to listen to: on 47 of those kirtans it added 5 words, 3 of them in
-the hand-made copies. --fillers listens for હો, રે, બાપા… with the
-aligner's letters; most of what it hears is not there, so it is off.
+the hand-made copies. --second-opinion has the same model weigh, with the
+aligner, where each sung phrase starts and ends, and lists what it changes:
+on those 47 kirtans +0.2 points of lines and of words (93.8% → 94.0%).
+--fillers listens for હો, રે, બાપા… with the aligner's letters; most of
+what it hears is not there, so it is off.
 
 How: Meta's MMS aligner (torchaudio MMS_FA, the one align_lyrics.py uses)
 scores, every 20 ms, how likely each letter is. The written lyrics are made
@@ -972,6 +975,83 @@ def find_new_words(heard, sung, lyr, sure=0.9, room=0.1):
     return found
 
 
+def ctc_likelihood(em, tok, words):
+    """How likely, to a model that hears Gujarati letters, these words are as
+    what is sung over these frames: all the ways of placing the letters,
+    summed (CTC). With the number of letters, for an allowance per letter
+    (the sum likes fewer letters)."""
+    import torch
+    ids = []
+    for k, w in enumerate(words):
+        if k and "|" in tok:
+            ids.append(tok["|"])
+        ids += [tok[ch] for ch in w if ch in tok and ch not in NOT_LETTERS]
+    if not ids or len(ids) > em.shape[0]:
+        return -1e9, len(ids)
+    loss = torch.nn.functional.ctc_loss(torch.from_numpy(np.ascontiguousarray(em)).unsqueeze(1), torch.tensor([ids]),
+                                        torch.tensor([em.shape[0]]), torch.tensor([len(ids)]),
+                                        blank=tok["<pad>"], reduction="sum", zero_infinity=True)
+    return -float(loss), len(ids)
+
+
+def second_opinion(ph, lyr, scorer, gem, gtok, sec, costs, allowance=6.0, weight=0.5, margin=5.0, shift=2):
+    """The Gujarati model's second opinion on where each sung phrase starts
+    and ends: the phrase's first and last word moved up to `shift` words
+    either way within its line, each reading weighed over the same frames
+    (the word before to the word after) by both models — the Gujarati
+    model's likelihood, with `allowance` a letter, less `weight` times what
+    the aligner loses (its fit, and the costs of going into and out of the
+    line there). A reading that gains `margin` replaces the tool's. On 47
+    kirtans it changed 17 phrases, for +0.2 points of lines and of words:
+    it helps where the aligner struggles, and costs a little where it does
+    well. Returns the phrases, and the places of those it changed."""
+    c = costs
+    out, changed = [dict(p) for p in ph], []
+
+    def edge(row, a, b):
+        wa, wb = row[a], row[b]
+        enter = 0.0 if a == 0 else c["cue_enter"] if lyr.cue_entry[wa] else c["enter_comma"] if lyr.comma_before[wa] else c["enter"]
+        leave = 0.0 if lyr.last_in_line[wb] else c["exit_comma"] if lyr.comma_after[wb] else c["exit"]
+        return enter + leave
+
+    def text(ids):
+        return [_bare(lyr.words[i][2]) for i in ids if _bare(lyr.words[i][2])]
+
+    for k in range(1, len(ph) - 1):
+        p = ph[k]
+        row = [int(x) for x in lyr.table[p["inst"]] if x < lyr.W]
+        q0, q1 = int(lyr.pos_of[p["words"][0]]), int(lyr.pos_of[p["words"][-1]])
+        before, after = ph[k - 1]["words"][-1], ph[k + 1]["words"][0]
+        f0 = int(ph[k - 1]["times"][-1] / sec)
+        f1 = min(gem.shape[0], scorer.lp.shape[0], int(ph[k + 1]["ends"][0] / sec) + 1)
+        if f1 - f0 < 10 or (f1 - f0) * sec > 40:
+            continue
+
+        def weigh(a, b):
+            ids = row[a:b + 1]
+            g, n = ctc_likelihood(gem[f0:f1], gtok, text([before]) + text(ids) + text([after]))
+            fit = _fit_words(scorer, f0, f1, [lyr.word_ids[before]] + [lyr.word_ids[i] for i in ids] + [lyr.word_ids[after]],
+                             int(c["hold"]), c)
+            return g + allowance * n, fit - edge(row, a, b)
+
+        g0, a0 = weigh(q0, q1)
+        best, pick = margin, None
+        for a in range(max(0, q0 - shift), min(len(row), q0 + shift + 1)):
+            for b in range(max(a, q1 - shift), min(len(row), q1 + shift + 1)):
+                if (a, b) != (q0, q1):
+                    g, al = weigh(a, b)
+                    gain = (g - g0) - weight * max(0.0, a0 - al)
+                    if gain > best:
+                        best, pick = gain, (a, b)
+        if pick:
+            ids = row[pick[0]:pick[1] + 1]
+            step = (p["end"] - p["start"]) / max(1, len(ids))
+            out[k] = dict(p, words=ids, times=[p["start"] + i * step for i in range(len(ids))],
+                          ends=[p["start"] + (i + 1) * step for i in range(len(ids))], sung=[None] * len(ids))
+            changed.append(k)
+    return out, changed
+
+
 def _fit_words(scorer, f0, f1, words, hold, costs, open_start=False, open_end=False):
     """The best score of these words sung one after another over frames
     f0..f1 — each letter held `hold` frames or more, a pause allowed between
@@ -1311,6 +1391,9 @@ def main(argv=None):
                     help="each part of a line between commas on a line of its own, as some kirtans are written")
     ap.add_argument("--fillers", action="store_true",
                     help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
+    ap.add_argument("--second-opinion", action="store_true",
+                    help="have Meta's Gujarati model (downloads ~4 GB once) weigh where each sung phrase "
+                         "starts and ends, with the aligner; each phrase it changes is listed with its time")
     ap.add_argument("--added-words", action="store_true",
                     help="have Meta's Gujarati model (downloads ~4 GB once) listen for words sung that the "
                          "lyrics do not have, and write in those it is sure of; each is listed with its time")
@@ -1342,12 +1425,15 @@ def main(argv=None):
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
     fill = find_fillers(scorer, lyr, sung, sec, costs) if args.fillers else {}
-    added = {}
-    if args.added_words:
-        notify("listening for words the lyrics do not have…")
+    added, revised = {}, []
+    if args.added_words or args.second_opinion:
+        notify("listening again, with Meta's Gujarati model…")
         gem, gtok, gsec, _ = song_emissions(args.song, not args.no_separate, args.cache_dir, notify, "gujarati")
-        added = find_new_words(heard_words(gem, gtok, gsec), sung, lyr, sure=costs.get("new_word_sure", 0.9))
-        fill = {**fill, **added}
+        if args.second_opinion:
+            ph, revised = second_opinion(ph, lyr, scorer, gem, gtok, sec, costs)
+        if args.added_words:
+            added = find_new_words(heard_words(gem, gtok, gsec), sung, lyr, sure=costs.get("new_word_sure", 0.9))
+            fill = {**fill, **added}
     shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill or None, short=costs["short"])
     title = Path(args.song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
@@ -1359,6 +1445,11 @@ def main(argv=None):
     (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
     (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
     report(lyr, ph, out, notify)
+    if args.second_opinion:
+        notify("phrases the second opinion changed — worth a listen:" if revised else
+               "the second opinion changed nothing")
+        for k in revised:
+            notify(f"  {clock(ph[k]['start'])}  " + " ".join(lyr.words[w][2] for w in ph[k]["words"]))
     if args.added_words:
         notify("words sung that the lyrics do not have, written in — worth a listen:" if added else
                "no words heard surely enough that the lyrics do not have")

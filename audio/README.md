@@ -196,7 +196,10 @@ for Shree Harignanamrut Kavya, one line in ten has such a word.
 `--added-words` has Meta's Gujarati model (a 4 GB download, once) listen
 for words sung where the lyrics have none and write in those it is sure
 of, each listed with its time: on 47 of those kirtans it added 5 words, 3
-of them in the hand-made copies — sure, but rarely. It keeps the
+of them in the hand-made copies — sure, but rarely. `--second-opinion` has
+the same model weigh, with the aligner, where each sung phrase starts and
+ends: +0.2 points of lines and words on those 47 (93.8% → 94.0% of words).
+Both list what they change, with its time, to listen to. It keeps the
 original's spelling, as those copies do 99 times in 100; `--spellings
 table.json` writes chosen words another way, and `--learn-spellings` makes
 such a table from originals and their hand-made copies.
