@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (e61950e) by tools/make-share.js — do not edit
+  Generated from stamper.html (0c99bea) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -779,6 +779,18 @@
     margin-left: auto; font-variant-numeric: tabular-nums;
     font-size: var(--t-label); color: var(--dim); white-space: nowrap;
   }
+  /* which lyrics the box holds — the book's, or as sung — for the two steps */
+  .kind-switch {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px;
+    font-size: var(--t-small); color: var(--dim);
+  }
+  .kind-switch label {
+    position: relative; display: inline-flex; align-items: center; padding: 3px 11px;
+    border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); cursor: pointer;
+  }
+  .kind-switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .kind-switch label:has(input:checked) { background: var(--primary-bg); color: var(--primary-fg); }
+  .kind-switch label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
   /* a line the lyrics tool was unsure of: marked until someone has listened */
   .line.review { border-color: var(--review); }
   .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
@@ -2342,6 +2354,12 @@
   // them in the kirtan-lyrics file it writes ("review" on a line); a mark goes
   // when its line is checked, or edited. Without marks nothing of it shows.
   let lineReview = {};
+  // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
+  // the server, the book's are first made into the lyrics as sung; the book's
+  // text is kept (bookText, bookEn) to go back to. onLyricsKind redraws what
+  // shows it — nothing, in the shareable copy.
+  let lyricsKind = 'book', bookText = '', bookEn = '';
+  let onLyricsKind = () => {};
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
@@ -2686,6 +2704,9 @@
   // next. A note about something only the hosted app has sits between the
   // markers tools/make-share.js cuts, so the shareable copy leaves it out.
   const VERSIONS = [
+    { v: '4.0', date: '21 October 2026', title: 'Review marks follow the lines', notes: [
+      'Load words clears the review marks along with the lines they were on.',
+    ] },
     { v: '3.0', date: '21 October 2026', title: 'Lyrics as sung, and lines to review', notes: [
       'Lines to review: lyrics made by sung_lyrics.py come with the lines worth a listen marked, and why. ⚑ Review in the top bar — or R — plays the next one from a second before it; ✓ on the line takes its mark off.',
       'The version under the title, and this list of what each version brought.',
@@ -3496,6 +3517,7 @@
     undoStack = [];
     lineEnds = {};
     lineJoin = {};
+    lineReview = {};
     vidUnitsDirty();
     awaitingEnd = false;
     refreshStampBtn();
@@ -8381,6 +8403,7 @@
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       review: lineReview,
+      lyricsKind, bookLyrics: bookText, bookEnglish: bookEn,
       video: vidSettings(),
       words: words.map(w => (w.ons
         ? { t: w.text, l: w.line, s: w.start, r: w.rom, o: w.ons, a: w.at }
@@ -8423,6 +8446,10 @@
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
     lineJoin = {};
+    lyricsKind = d.lyricsKind === 'book' ? 'book' : 'sung';
+    bookText = typeof d.bookLyrics === 'string' ? d.bookLyrics : '';
+    bookEn = typeof d.bookEnglish === 'string' ? d.bookEnglish : '';
+    onLyricsKind();
     lineReview = {};
     if (d.review && typeof d.review === 'object' && !Array.isArray(d.review))
       for (const l in d.review)
@@ -8683,7 +8710,11 @@
     }
     lineReview = newReview;
     vidUnitsDirty();
-    if (!keepStamps) toast('New lyrics — starting with no stamps', true);
+    if (!keepStamps) {
+      lyricsKind = 'book'; bookText = ''; bookEn = '';
+      onLyricsKind();
+      toast('New lyrics — starting with no stamps', true);
+    }
     undoStack = [];
     awaitingEnd = false; refreshStampBtn();
     activeIdx = -1;

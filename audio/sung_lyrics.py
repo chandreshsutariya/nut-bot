@@ -1435,46 +1435,69 @@ def main(argv=None):
     ap.add_argument("--cache-dir", help="keep what the aligner heard here, to run again without it")
     args = ap.parse_args(args)
     notify = lambda m: print(m, file=sys.stderr)
-    costs = load_costs(args.costs)
-    lines = read_lines(args.lyrics, args.refrain)
-    if not lines:
-        sys.exit("no Gujarati lines in " + args.lyrics)
-    english = read_english(args.english, lines) if args.english else None
     import gu_translit as gt
-    lexicon = gt.Lexicon.load(args.lexicon) if args.lexicon else None
-    style = gt.Style(args.long_vowels, args.split_endings)
-    en_words = transliterate(lines, english, lexicon, style)
+    try:
+        r = make_sung(args.song, read_text(args.lyrics), read_text(args.english) if args.english else None,
+                      separate=not args.no_separate, cache_dir=args.cache_dir, notify=notify,
+                      refrain=args.refrain, split_at_commas=args.split_at_commas, costs=load_costs(args.costs),
+                      spellings=load_spellings(args.spellings),
+                      lexicon=gt.Lexicon.load(args.lexicon) if args.lexicon else None,
+                      style=gt.Style(args.long_vowels, args.split_endings), fillers=args.fillers,
+                      added_words=args.added_words, opinion=args.second_opinion)
+    except ValueError as e:
+        sys.exit(f"{e} in {args.lyrics}")
+    out, kj, title = r["out"], r["kirtan"], r["title"]
+    folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{title}_sung.txt").write_text("\n".join(l["gu"] for l in out) + "\n", encoding="utf-8")
+    (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
+    (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
+    report(r["lyr"], r["ph"], out, notify)
+    notify(f"wrote {title}_sung.txt, {title}_sung_en.txt and {title}_sung.json in {folder}")
 
-    em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify)
+
+def make_sung(song, lyrics, english=None, separate=True, cache_dir=None, notify=None, refrain=None,
+              split_at_commas=False, costs=None, spellings=None, lexicon=None, style=None, fillers=False,
+              added_words=False, opinion=False, title=None):
+    """The whole of it, for whoever calls: the lyrics as written (text, as the
+    book prints them) and the recording in; the lyrics as sung out. english is
+    the transliteration of the written lines, if there is one. Returns
+    {"out": the sung lines, "kirtan": the kirtan-lyrics file (with each line
+    worth a listen marked), "lyr", "ph", "title"}. opinion is --second-opinion.
+    Raises ValueError when the lyrics have no Gujarati lines."""
+    import gu_translit as gt
+    notify = notify or (lambda m: None)
+    costs = dict(COSTS, **(costs or {}))
+    lines = parse_written(lyrics, refrain)
+    if not lines:
+        raise ValueError("no Gujarati lines")
+    written_en = parse_english(english, lines) if english and english.strip() else None
+    style = style or gt.Style(False, False)
+    en_words = transliterate(lines, written_en, lexicon, style)
+
+    em, tokdict, sec, voiced = song_emissions(song, separate, cache_dir, notify)
     lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(costs["hold"]))
     notify(f"finding how the {len(lines)} written lines were sung…")
     scorer = Scorer(em, tokdict, voiced, costs)
     path = decode(lyr, scorer, costs)
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
-    fill = find_fillers(scorer, lyr, sung, sec, costs) if args.fillers else {}
+    fill = find_fillers(scorer, lyr, sung, sec, costs) if fillers else {}
     added, revised = {}, []
-    if args.added_words or args.second_opinion:
+    if added_words or opinion:
         notify("listening again, with Meta's Gujarati model…")
-        gem, gtok, gsec, _ = song_emissions(args.song, not args.no_separate, args.cache_dir, notify, "gujarati")
-        if args.second_opinion:
+        gem, gtok, gsec, _ = song_emissions(song, separate, cache_dir, notify, "gujarati")
+        if opinion:
             ph, revised = second_opinion(ph, lyr, scorer, gem, gtok, sec, costs)
-        if args.added_words:
+        if added_words:
             added = find_new_words(heard_words(gem, gtok, gsec), sung, lyr, sure=costs.get("new_word_sure", 0.9))
             fill = {**fill, **added}
-    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill or None, short=costs["short"])
-    title = Path(args.song).stem
+    shaped = format_lines(lyr, ph, split_at_commas=split_at_commas, fillers=fill or None, short=costs["short"])
+    title = title or Path(song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
-                    doubts(lyr, scorer, ph, sec, costs), title, load_spellings(args.spellings),
+                    doubts(lyr, scorer, ph, sec, costs), title, spellings,
                     revised=set(revised), costs=costs)
-
-    folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{title}_sung.txt").write_text("\n".join(l["gu"] for l in out) + "\n", encoding="utf-8")
-    (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
-    (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
-    report(lyr, ph, out, notify)
-    notify(f"wrote {title}_sung.txt, {title}_sung_en.txt and {title}_sung.json in {folder}")
+    return {"out": out, "kirtan": kj, "lyr": lyr, "ph": ph, "title": title, "added": added}
 
 
 def voicing(audio, frames):

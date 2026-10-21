@@ -25,6 +25,11 @@ API (used by stamper.html; same-origin only):
     GET  /api/health      → {ok, model, language, user}
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
+    POST /api/sung        → {job}     body: {audioName, audio: dataURL,
+                                             lyrics (as the book prints them),
+                                             english?, separateVocals}
+                                      the lyrics as sung (sung_lyrics.py), with
+                                      the lines worth a listen marked
     GET  /api/job/<id>    → {status, progress, result?, error?}
     POST /api/render      → {job}     body: {project, audioName, bgVideo}
     PUT  /api/render/<id>/audio|bg   → the song / background video, as is
@@ -60,12 +65,14 @@ cert (certbot) plugs into the same --cert/--key flags without the warning.
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 import ssl
 import sys
 import tempfile
 import threading
+import time
 import traceback
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -88,6 +95,21 @@ ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3"}
 
 ARGS = None
 JOBS = {}                     # id -> {status, progress, result, error}
+# The voice separated from a song by its sung-lyrics job, kept by the song's
+# contents so the auto stamping after it does not separate it again; and what
+# the aligner heard, to make the sung lyrics again quickly. Kept 12 hours.
+VOICES = Path(tempfile.gettempdir()) / "stamper-voices"
+VOICES_KEEP = 12 * 3600
+
+
+def tidy_voices():
+    """Forget the separated voices older than VOICES_KEEP."""
+    try:
+        for f in VOICES.iterdir():
+            if time.time() - f.stat().st_mtime > VOICES_KEEP:
+                f.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass
 QUEUE = []
 QUEUE_CV = threading.Condition()
 
@@ -115,13 +137,39 @@ def worker():
             def progress(msg):
                 job["progress"] = str(msg)
 
+            tidy_voices()
+            separate = bool(payload.get("separateVocals"))
+            if payload.get("_kind") == "sung":
+                # the lyrics as sung, from the lyrics as the book prints them
+                import sung_lyrics as sl
+                VOICES.mkdir(parents=True, exist_ok=True)
+                try:
+                    r = sl.make_sung(tmp.name, payload["lyrics"], payload.get("english") or None,
+                                     separate=separate, cache_dir=str(VOICES), notify=progress,
+                                     title=Path(payload.get("audioName") or "song").stem)
+                finally:
+                    sl._mms.clear()   # the aligner's model is big: let it go until the next song
+                kj = r["kirtan"]
+                job["result"] = {"kirtan": kj, "lines": len(kj["lines"]),
+                                 "marked": sum(1 for ln in kj["lines"] if ln.get("review"))}
+                job["status"] = "done"
+                job["progress"] = "done"
+                continue
+            # a voice the sung-lyrics step already separated from this very song
+            vocals = None
+            if separate:
+                h = hashlib.sha1(Path(tmp.name).read_bytes()).hexdigest()[:16]
+                if (VOICES / f"{h}-voice.flac").exists():
+                    vocals = str(VOICES / f"{h}-voice.flac")
+
             r = al.run_pipeline(
                 tmp.name,
                 lines,
                 model_name=payload.get("model") or ARGS.model,
                 language=payload.get("language") or ARGS.language,
-                separate=bool(payload.get("separateVocals")),
+                separate=separate,
                 progress=progress,
+                vocals=vocals,
             )
             project = r["project"]
             project["audioName"] = payload.get("audioName") or project.get("audioName")
@@ -388,7 +436,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True})
             return
 
-        if path == "/api/align":
+        if path in ("/api/align", "/api/sung"):
             if not self._session():
                 self._json(401, {"error": "login required"})
                 return
@@ -410,6 +458,7 @@ class Handler(BaseHTTPRequestHandler):
             if payload.get("model") and payload["model"] not in ALLOWED_MODELS:
                 self._json(400, {"error": "unknown model"})
                 return
+            payload["_kind"] = "sung" if path == "/api/sung" else "align"
             job_id = uuid.uuid4().hex[:12]
             JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…"}
             with QUEUE_CV:
@@ -560,4 +609,12 @@ def main():
 
 
 if __name__ == "__main__":
+    # The voice is separated by running "python -m demucs"; a frozen build (the
+    # desktop app) has no python to run that with, so it is run as this very
+    # program, and here it does what python would.
+    if getattr(sys, "frozen", False) and sys.argv[1:3] == ["-m", "demucs"]:
+        import runpy
+        sys.argv = ["demucs"] + sys.argv[3:]
+        runpy.run_module("demucs", run_name="__main__")
+        sys.exit(0)
     main()

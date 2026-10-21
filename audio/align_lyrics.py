@@ -555,11 +555,14 @@ def align(model, audio_path, lines, language, vad=False):
 
 def run_pipeline(audio_path, lines, model_name="medium", language="gu",
                  separate=False, vad=False, device=None, progress=None,
-                 thorough=True, aligner="auto"):
+                 thorough=True, aligner="auto", vocals=None):
     """The full alignment pipeline, callable from the CLI or a server.
 
     aligner: "mms" (torchaudio MMS_FA, needs uroman), "whisper", or "auto"
     (MMS when available — it is decisively better on sung content).
+
+    vocals: the voice already separated from this song (the server keeps the
+    one its sung-lyrics step made); with it, separate is not run again.
 
     Returns {"matched", "bad", "word_srt", "line_srt", "project"} where
     project is a stamper.html project dict (no audio embedded — the caller
@@ -573,7 +576,11 @@ def run_pipeline(audio_path, lines, model_name="medium", language="gu",
             "Ubuntu: `apt install ffmpeg`), then reopen the terminal and restart."
         )
     audio_path = Path(audio_path)
-    align_input = isolate_vocals(audio_path, notify) if separate else audio_path
+    if vocals:
+        notify("using the voice already separated from this song")
+        align_input, separate = Path(vocals), False
+    else:
+        align_input = isolate_vocals(audio_path, notify) if separate else audio_path
     try:
         return _align_pipeline(audio_path, align_input, lines, model_name,
                                language, vad, device, notify, thorough, aligner)

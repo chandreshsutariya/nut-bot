@@ -821,6 +821,18 @@
     margin-left: auto; font-variant-numeric: tabular-nums;
     font-size: var(--t-label); color: var(--dim); white-space: nowrap;
   }
+  /* which lyrics the box holds — the book's, or as sung — for the two steps */
+  .kind-switch {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 8px;
+    font-size: var(--t-small); color: var(--dim);
+  }
+  .kind-switch label {
+    position: relative; display: inline-flex; align-items: center; padding: 3px 11px;
+    border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); cursor: pointer;
+  }
+  .kind-switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .kind-switch label:has(input:checked) { background: var(--primary-bg); color: var(--primary-fg); }
+  .kind-switch label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
   /* a line the lyrics tool was unsure of: marked until someone has listened */
   .line.review { border-color: var(--review); }
   .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
@@ -1631,11 +1643,26 @@
 
   <section>
     <h2>Lyrics</h2>
+    <!-- #auto -->
+    <div id="lyricsKind" class="kind-switch" role="radiogroup" aria-label="These lyrics are" style="display:none;">
+      <span>These lyrics are</span>
+      <label title="As the book prints them — first make the lyrics as sung from them"><input type="radio" name="lyricsKind" value="book" checked>As in the book</label>
+      <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
+    </div>
+    <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
       <button id="loadWordsBtn" class="primary">Load words</button>
       <button id="lyricsFullBtn" class="quiet" title="Edit the lyrics full screen"><svg class="i"><use href="#i-expand"/></svg>Full screen</button>
     </div>
+    <!-- #auto -->
+    <details id="bookDetails" style="display:none;">
+      <summary class="disclose"><svg class="i"><use href="#i-captions"/></svg>The book's lyrics <span class="opt">kept</span></summary>
+      <textarea id="bookLyrics" readonly style="min-height:90px;margin-top:8px;"></textarea>
+      <button id="backToBookBtn" class="quiet" style="width:100%;margin-top:6px;"
+              title="Put the book's lyrics back in the box, to make the lyrics as sung again">Use the book's lyrics again</button>
+    </details>
+    <!-- #auto-end -->
     <details id="enDetails">
       <summary class="disclose"><svg class="i"><use href="#i-english"/></svg>English lyrics <span class="opt">optional</span></summary>
       <textarea id="lyricsEn" style="min-height:90px;margin-top:8px;" placeholder="One English line per Gujarati line…&#10;Line 1 pairs with Gujarati line 1, and so on."></textarea>
@@ -1714,8 +1741,11 @@
       </label>
     </div>
     <div class="hint" id="autoStatus"></div>
-    <div class="hint">Start it with <b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b> in the top bar. It uses the loaded audio
-      and the lyrics box, and takes a few minutes.</div>
+    <div class="hint">Two steps, from the top bar, with the loaded audio. With the lyrics <b>as in the book</b>,
+      <b><svg class="i"><use href="#i-sparkles"/></svg> Make sung lyrics</b> writes them out as they are sung — every repeat, every
+      return to the refrain — and marks the lines worth a listen (<b><svg class="i"><use href="#i-flag"/></svg> Review</b>, or R).
+      Check them: the stamps depend on it. Then, with the lyrics <b>as sung</b>,
+      <b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b> stamps every word. Each takes a few minutes.</div>
   </section>
   <!-- #auto-end -->
 
@@ -2410,6 +2440,12 @@
   // them in the kirtan-lyrics file it writes ("review" on a line); a mark goes
   // when its line is checked, or edited. Without marks nothing of it shows.
   let lineReview = {};
+  // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
+  // the server, the book's are first made into the lyrics as sung; the book's
+  // text is kept (bookText, bookEn) to go back to. onLyricsKind redraws what
+  // shows it — nothing, in the shareable copy.
+  let lyricsKind = 'book', bookText = '', bookEn = '';
+  let onLyricsKind = () => {};
   let previewEndTime = null;   // auto-pause target for segment/edit previews
   let previewing = false;      // fullscreen preview overlay open
   let editingLine = null;      // line index open in the edit modal
@@ -2754,6 +2790,14 @@
   // next. A note about something only the hosted app has sits between the
   // markers tools/make-share.js cuts, so the shareable copy leaves it out.
   const VERSIONS = [
+    { v: '4.0', date: '21 October 2026', title: "From the book's lyrics to a stamped kirtan", notes: [
+      /* #auto */
+      'Above the lyrics box, say which lyrics these are: as in the book, or as sung.',
+      "With the book's lyrics, ✨ Make sung lyrics writes them out the way they are sung — every repeat, every return to the refrain — with the lines worth a listen marked (⚑ Review, or R). Check them: the stamps depend on it. The book's lyrics are kept, to go back to.",
+      'With the lyrics as sung, ✨ Auto stamp stamps every word as before, using the voice the first step already separated, and keeping the marks not yet listened to.',
+      /* #auto-end */
+      'Load words clears the review marks along with the lines they were on.',
+    ] },
     { v: '3.0', date: '21 October 2026', title: 'Lyrics as sung, and lines to review', notes: [
       'Lines to review: lyrics made by sung_lyrics.py come with the lines worth a listen marked, and why. ⚑ Review in the top bar — or R — plays the next one from a second before it; ✓ on the line takes its mark off.',
       'The version under the title, and this list of what each version brought.',
@@ -3576,6 +3620,7 @@
     undoStack = [];
     lineEnds = {};
     lineJoin = {};
+    lineReview = {};
     vidUnitsDirty();
     awaitingEnd = false;
     refreshStampBtn();
@@ -4227,6 +4272,8 @@
       if (d && d.ok) {
         $('autoSection').style.display = '';
         $('autoStampBtn').style.display = '';
+        $('lyricsKind').style.display = '';
+        refreshLyricsKind();
       }
       /* #auto-end */
       /* #server */
@@ -4273,9 +4320,11 @@
   }
 
   async function autoStamp() {
+    if (lyricsKind === 'book') return makeSung();
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     if (!$('lyrics').value.trim()) { toast('Paste lyrics first', true); return; }
-    if (words.some(w => w.start !== null) &&
+    // the rough times the sung-lyrics step gave are there to be replaced
+    if (words.some(w => w.start !== null) && !fromSungStep &&
         !confirm('Auto stamping replaces the current stamps. Continue?')) return;
     const btn = $('autoStampBtn');
     btn.disabled = true;
@@ -4302,7 +4351,13 @@
         const s = await (await fetch('/api/job/' + job)).json();
         if (s.status === 'error') throw new Error(s.error || 'alignment failed');
         if (s.status === 'done') {
+          // what the stamped project does not carry: the marks still to
+          // review, and the book's lyrics the sung ones were made from
+          const keep = { review: lineReview, n: lineCount, book: bookText, en: bookEn };
           loadProject(s.result.project, true); // audio stays; no IDB prompt
+          lyricsKind = 'sung'; bookText = keep.book; bookEn = keep.en; fromSungStep = false;
+          if (lineCount === keep.n) lineReview = keep.review;
+          render(); onLyricsKind();
           saveLocal();
           const warn = s.result.warnings || [];
           $('autoStatus').textContent = warn.map(w => '⚠ ' + w).join('  ·  ');
@@ -4322,6 +4377,98 @@
     } finally {
       btn.disabled = false;
       btn.innerHTML = label;
+      refreshLyricsKind();
+    }
+  }
+
+  // ---------- step one: the lyrics as sung, from the book's ----------
+  let fromSungStep = false;   // the stamps are the rough ones it gave, to be stamped properly
+  function refreshLyricsKind() {
+    const box = $('lyricsKind');
+    if (!box) return;
+    box.querySelectorAll('input').forEach(r => { r.checked = r.value === lyricsKind; });
+    const btn = $('autoStampBtn');
+    if (!btn.disabled) btn.innerHTML = ic('sparkles') + (lyricsKind === 'book' ? 'Make sung lyrics' : 'Auto stamp');
+    btn.title = lyricsKind === 'book'
+      ? "Write the book's lyrics out as they are sung, and mark the lines worth a listen — then check them"
+      : 'Let the server align the lyrics to the audio by itself';
+    $('bookDetails').style.display = bookText ? '' : 'none';
+    $('bookLyrics').value = bookText;
+  }
+  onLyricsKind = refreshLyricsKind;
+  document.querySelectorAll('#lyricsKind input').forEach(r => r.addEventListener('change', () => {
+    lyricsKind = r.value;
+    refreshLyricsKind();
+    saveLocal();
+  }));
+  $('backToBookBtn').addEventListener('click', () => {
+    if (!bookText) return;
+    if (!confirm("Put the book's lyrics back in the box? The lyrics as sung, and their stamps, are replaced.")) return;
+    const en = bookEn;
+    $('lyrics').value = bookText;
+    if ($('lyricsBig')) $('lyricsBig').value = bookText;
+    remapWordsFromLyrics();
+    loadWords();
+    lyricsKind = 'book'; bookText = ''; bookEn = '';
+    $('lyricsEn').value = en;
+    if ($('lyricsEnBig')) $('lyricsEnBig').value = en;
+    updateEnLines(); refreshEnDom();
+    refreshLyricsKind();
+    saveLocal();
+    toast("The book's lyrics are back — Make sung lyrics to make them again");
+  });
+
+  async function makeSung() {
+    if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
+    const book = $('lyrics').value, en = $('lyricsEn').value;
+    if (!book.trim()) { toast("Paste the book's lyrics first", true); return; }
+    if (words.some(w => w.start !== null) &&
+        !confirm("Making the lyrics as sung replaces the lyrics box and its stamps — the book's lyrics are kept. Continue?")) return;
+    const btn = $('autoStampBtn');
+    btn.disabled = true;
+    btn.innerHTML = ic('sparkles') + 'Making…';
+    const status = (m, state) => { $('autoStatus').textContent = m; autoLive(m, state); };
+    try {
+      status('Uploading audio…');
+      const res = await fetch('/api/sung', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioName,
+          audio: await blobToDataURL(audioBlob),
+          lyrics: book,
+          english: en,
+          separateVocals: $('autoVocals').checked,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
+      const { job } = await res.json();
+      for (;;) {
+        await new Promise(r => setTimeout(r, 2000));
+        const s = await (await fetch('/api/job/' + job)).json();
+        if (s.status === 'error') throw new Error(s.error || 'making the lyrics as sung failed');
+        if (s.status === 'done') {
+          loadProject(s.result.kirtan, true);       // the sung lyrics, rough times, the marks
+          lyricsKind = 'sung'; bookText = book; bookEn = en; fromSungStep = true;
+          refreshLyricsKind();
+          saveLocal();
+          const n = s.result.marked || 0;
+          $('autoStatus').textContent = (n ? n + ' of ' + s.result.lines + ' sung lines marked to review — ⚑ Review, or R. ' : '') +
+            'When the lyrics are right, Auto stamp stamps every word.';
+          autoLive(n ? n + ' line(s) to review, then Auto stamp' : 'Sung lyrics made — now Auto stamp', n ? 'warn' : 'done');
+          toast('Lyrics as sung: ' + s.result.lines + ' lines' + (n ? ', ' + n + ' to review (⚑ Review, or R)' : '') +
+                '. Then Auto stamp.', n > 0);
+          break;
+        }
+        status(s.progress || s.status);
+      }
+    } catch (err) {
+      $('autoStatus').textContent = 'Failed: ' + err.message;
+      autoLive('Failed — ' + err.message, 'warn');
+      toast('Making the lyrics as sung failed: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      refreshLyricsKind();
     }
   }
   /* #auto-end */
@@ -8789,6 +8936,7 @@
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       review: lineReview,
+      lyricsKind, bookLyrics: bookText, bookEnglish: bookEn,
       video: vidSettings(),
       words: words.map(w => (w.ons
         ? { t: w.text, l: w.line, s: w.start, r: w.rom, o: w.ons, a: w.at }
@@ -8831,6 +8979,10 @@
     refreshStampBtn();
     lineEnds = (d.ends && typeof d.ends === 'object') ? d.ends : {};
     lineJoin = {};
+    lyricsKind = d.lyricsKind === 'book' ? 'book' : 'sung';
+    bookText = typeof d.bookLyrics === 'string' ? d.bookLyrics : '';
+    bookEn = typeof d.bookEnglish === 'string' ? d.bookEnglish : '';
+    onLyricsKind();
     lineReview = {};
     if (d.review && typeof d.review === 'object' && !Array.isArray(d.review))
       for (const l in d.review)
@@ -9091,7 +9243,11 @@
     }
     lineReview = newReview;
     vidUnitsDirty();
-    if (!keepStamps) toast('New lyrics — starting with no stamps', true);
+    if (!keepStamps) {
+      lyricsKind = 'book'; bookText = ''; bookEn = '';
+      onLyricsKind();
+      toast('New lyrics — starting with no stamps', true);
+    }
     undoStack = [];
     awaitingEnd = false; refreshStampBtn();
     activeIdx = -1;

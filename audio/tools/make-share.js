@@ -35,6 +35,7 @@ const SWAPS = [
   // the What's new list: the version that brought it is named for what else it brought
   ["title: 'Auto stamping, and re-stamping'", "title: 'Re-stamping'"],
   ["title: 'The timing offset, and sign-in'", "title: 'The timing offset'"],
+  ["title: \"From the book's lyrics to a stamped kirtan\"", "title: 'Review marks follow the lines'"],
 
   ['Use it to overwrite AI stamps while the song plays.',
    'Use it to overwrite stamps you have already made, while the song plays.'],

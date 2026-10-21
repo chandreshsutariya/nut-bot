@@ -159,9 +159,30 @@ For a hard ceiling the operating system enforces as well, run the server
 under one: `MemoryMax=12G` in a systemd unit, `docker run --memory=12g`, or
 pm2's `max_memory_restart` (which restarts the whole server).
 
+## From the book's lyrics to a stamped kirtan
+
+With the server, the stamper takes a kirtan from the book's lyrics in two
+steps. Above the lyrics box, say which lyrics these are:
+
+1. **As in the book** — the top bar's **✨ Make sung lyrics** writes them out
+   the way they are sung (every repeat, every return to the refrain, the
+   verse numbers), with their English, and marks the lines worth a listen.
+   Go through them with **⚑ Review** (or `R`), fix what is wrong, ✓ what is
+   right: the stamps can only be as good as the lyrics. The book's lyrics
+   are kept below the box, to go back to.
+2. **As sung** — **✨ Auto stamp** stamps every word, as it always has. After
+   step 1 it reuses the voice step 1 separated, and keeps the marks not yet
+   listened to.
+
+Lyrics that are already as sung skip step 1. The server's `/api/sung` runs
+`sung_lyrics.py` (below); the separated voice is kept for 12 hours in the
+system's temp folder (`stamper-voices`). The shareable `word-stamper.html`
+has neither step.
+
 ## The lyrics as sung, and their transliteration
 
-Three tools of their own, beside everything above; nothing above uses them.
+Three tools of their own, beside everything above; the server's step 1 is
+`sung_lyrics.py`.
 
     python3 book_lyrics.py book.pdf --out kirtans/          # a book in the old fonts, as text
     python3 sung_lyrics.py song.mp3 original.txt            # the lyrics as sung
