@@ -34,7 +34,7 @@
   165,
   172
  ],
- "best": "general",
+ "best": "added-words",
  "stages": [
   {
    "name": "first",
@@ -394,8 +394,103 @@
     "lines_spelling_aside": 0.7133,
     "lines_in_book_words": 0.8374,
     "words": 0.921
+   },
+   "measured_sample47": {
+    "kirtans": 47,
+    "exact": 5,
+    "lines": 0.6736,
+    "lines_spelling_aside": 0.6939,
+    "lines_in_book_words": 0.8239,
+    "words": 0.9384
+   }
+  },
+  {
+   "name": "gujarati-tried",
+   "date": "2026-10-21",
+   "commit": "f78fb05",
+   "what": "Meta's MMS-1B with its Gujarati adapter as the listener (--model gujarati), read by its letter spikes: worse than the aligner on the same 47 kirtans; and --added-words",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5
+   },
+   "model": "gujarati",
+   "measured_sample47": {
+    "kirtans": 47,
+    "exact": 3,
+    "lines": 0.516,
+    "lines_spelling_aside": 0.5258,
+    "lines_in_book_words": 0.5784,
+    "words": 0.6552
+   }
+  },
+  {
+   "name": "added-words",
+   "date": "2026-10-21",
+   "commit": "93e1608",
+   "what": "general, with --added-words (off unless asked): Meta's Gujarati model writes in words sung where the lyrics have none when sure of every letter (0.9); the model is no longer a listener",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 4,
+    "lines": 0.758,
+    "lines_spelling_aside": 0.7627,
+    "lines_in_book_words": 0.8832,
+    "words": 0.9288
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.6932,
+    "lines_spelling_aside": 0.7133,
+    "lines_in_book_words": 0.8374,
+    "words": 0.921
+   },
+   "measured_sample47": {
+    "kirtans": 47,
+    "lines": 0.674,
+    "words": 0.9386,
+    "with": "--added-words",
+    "words_added": 5,
+    "added_in_the_copies": 3,
+    "without": {
+     "lines": 0.674,
+     "words": 0.9384
+    }
    }
   }
  ],
- "measured_all_on": "all 142 kirtans that have a recording and sung lyrics made by hand (the 31 included)"
+ "measured_all_on": "all 142 kirtans that have a recording and sung lyrics made by hand (the 31 included)",
+ "measured_sample47_on": "47 kirtans, every third through the book with 152 and 153 left out, on which Meta's Gujarati model was tried: 3 6 9 12 15 18 21 24 27 30 33 36 39 42 45 48 51 54 57 60 63 66 70 73 76 79 82 85 88 91 94 97 100 103 106 122 135 140 143 146 149 159 163 166 170 173 179"
 }
