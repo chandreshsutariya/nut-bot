@@ -1,0 +1,76 @@
+{
+ "about": "Every stage of english_lyrics.py, each measured the same way, so that any of them can be gone back to (its code: git checkout COMMIT -- audio/english_lyrics.py). Measured by the rules alone — no words file, which would hold the very kirtan measured — against English made by hand: kirtan 010 as it is written (the way chosen), 063 and Jay Divya Murti folded, being written another way.",
+ "how_measured": "english_lyrics.py check KIRTAN for 010; check --folded for 063 and Jay (every mark but the long a, w/v, f/ph, hyphens and where the endings go set aside). words: share of the hand-made words written exactly so, case and punctuation aside; lines: lines with every word so; flagged: share of the words listed to check; wrong_flagged: of the words unlike the hand-made English, how many were listed.",
+ "measured_on": {
+  "010": "~/Downloads/010 Vhala Vinanti Suni Amari/010 Vhala Vinanti Suni Amari_lyrics.json",
+  "063": "~/Downloads/063 Murtima Rasbas Banvane/063 Murtima Rasbas Banvane_lyrics.json",
+  "Jay": "audio/jay-divya-murti-ghanshyam.json"
+ },
+ "best": "first",
+ "stages": [
+  {
+   "name": "gu_translit",
+   "date": "2026-10-16",
+   "commit": "63e4c9c",
+   "version": null,
+   "what": "the baseline: the rules of gu_translit.py, the transliteration the sung-lyrics tools came with (the inner a kept, but dropped before -nā/-nī/-ne…), measured the same way",
+   "measured": {
+    "010": {
+     "words": 0.8931,
+     "lines": 21,
+     "of_lines": 32,
+     "of_words": 131
+    },
+    "063": {
+     "words": 0.9048,
+     "lines": 27,
+     "of_lines": 38,
+     "of_words": 126
+    },
+    "Jay": {
+     "words": 0.9157,
+     "lines": 27,
+     "of_lines": 48,
+     "of_words": 261
+    }
+   }
+  },
+  {
+   "name": "first",
+   "date": "2026-10-21",
+   "commit": "597e364",
+   "version": "1.0",
+   "what": "english_lyrics.py v1.0: kirtan 010's letters (ru for ૃ, visarga unwritten inside a word, the nasal unwritten before a vowel); the inner a dropped between single consonants (not in the first syllable, after a nasal, before a cluster but one ending in y/r/v, before -ḍā/-vā/-nār, nor joining a consonant to r or y); -kāri/-nidhi after a hyphen; ne and mā apart after a vowel",
+   "measured": {
+    "010": {
+     "words": 0.9771,
+     "lines": 30,
+     "of_lines": 32,
+     "of_words": 131,
+     "flagged": 0.069,
+     "wrong": 3,
+     "wrong_flagged": 2
+    },
+    "063": {
+     "words": 0.9286,
+     "lines": 29,
+     "of_lines": 38,
+     "of_words": 126,
+     "flagged": 0.087,
+     "wrong": 9,
+     "wrong_flagged": 5
+    },
+    "Jay": {
+     "words": 0.9502,
+     "lines": 36,
+     "of_lines": 48,
+     "of_words": 261,
+     "flagged": 0.126,
+     "wrong": 13,
+     "wrong_flagged": 9
+    }
+   },
+   "caveat": "the rules were shaped on these same three kirtans: not a held-out measure"
+  }
+ ]
+}
