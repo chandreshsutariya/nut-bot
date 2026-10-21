@@ -334,6 +334,18 @@ def letters_of(word):
     return r or "a"
 
 
+NOT_LETTERS = ("-", "*", "<pad>", "<s>", "</s>", "<unk>", "|")
+
+
+def letters_for(word, tokdict):
+    """A word's letters as the listening model knows them: the Gujarati
+    model's own letters, as the word is spelled; or the aligner's a–z."""
+    if "ક" in tokdict:
+        got = [ch for ch in word if ch in tokdict and ch not in NOT_LETTERS]
+        return got or ["ા"]
+    return letters_of(word)
+
+
 # ------------------------------------------------------------- the spelling
 
 # How the sung lyrics made by hand spell the original's words, where the two
@@ -479,6 +491,43 @@ def emissions(audio, notify):
     return em, _mms["dict"], seconds
 
 
+GUJARATI_MODEL = "facebook/mms-1b-all"
+
+
+def emissions_gujarati(audio, notify):
+    """As emissions(), from Meta's MMS-1B model with its Gujarati adapter,
+    which was taught Gujarati speech in Gujarati letters: every 20 ms, how
+    likely each letter is (ક, ા, ્, ં…)."""
+    import torch
+    if "guj" not in _mms:
+        notify("loading Meta's Gujarati model (downloads ~4 GB once)…")
+        from transformers import AutoProcessor, Wav2Vec2ForCTC
+        proc = AutoProcessor.from_pretrained(GUJARATI_MODEL, target_lang="guj")
+        model = Wav2Vec2ForCTC.from_pretrained(GUJARATI_MODEL, target_lang="guj", ignore_mismatched_sizes=True)
+        model.eval()
+        dev = device()
+        try:
+            model = model.to(dev)
+        except Exception:
+            dev = "cpu"
+        _mms["guj"] = (model, proc, dict(proc.tokenizer.get_vocab()), dev)
+    model, proc, vocab, dev = _mms["guj"]
+    chunk, out = 30 * SR, []
+    with torch.inference_mode():
+        for off in range(0, len(audio), chunk):
+            piece = audio[off:off + chunk]
+            if len(piece) < 400:
+                break
+            x = proc(piece, sampling_rate=SR, return_tensors="pt").input_values.to(dev)
+            out.append(torch.log_softmax(model(x).logits[0].float(), dim=-1).cpu())
+    em = torch.cat(out, 0).numpy().astype(np.float32)
+    if dev == "mps":
+        torch.mps.empty_cache()
+    elif dev == "cuda":
+        torch.cuda.empty_cache()
+    return em, vocab, len(audio) / SR / em.shape[0]
+
+
 # ---------------------------------------------------- the path through the lyrics
 
 class Lyrics:
@@ -514,8 +563,12 @@ class Lyrics:
                 self.words.append((n, q, w))
         W = len(self.words)
         memo = {}
-        self.letters = [memo.setdefault(w, letters_of(w)) for _, _, w in self.words]
+        self.letters = [memo.setdefault(w, letters_for(w, tokdict)) for _, _, w in self.words]
+        fallback = tokdict.get("a", min(i for k, i in tokdict.items() if k not in NOT_LETTERS))
+        self.word_ids = [[tokdict.get(ch, fallback) for ch in lt] for lt in self.letters]
         kind, tok, word, m0, m1, m2 = [], [], [], [], [], []
+        ctc = "<pad>" in tokdict
+        blank = tokdict.get("<pad>", 0)
         self.G = np.zeros(W, dtype=np.int64)      # each word's gap state
         self.E = np.zeros(W, dtype=np.int64)      # each word's last letter
         self.G_end = -1
@@ -534,14 +587,25 @@ class Lyrics:
             self.G[wi] = len(kind)
             kind.append(0); tok.append(0); word.append(wi)
             m0.append(True); m1.append(flows); m2.append(False)
-            for k, ch in enumerate(lt):
-                for h in range(hold):
-                    kind.append(1); tok.append(tokdict.get(ch, tokdict["a"])); word.append(wi)
-                    m0.append(h == hold - 1)      # only the last frame of a letter repeats
-                    m1.append(True)
-                    # a word's first letter can follow the last word's last
-                    # letter straight on, past the gap between them
-                    m2.append(not h and not k and flows)
+            if ctc:
+                # a model that hears each letter as a brief spike, with
+                # "nothing new" (its blank) between: letter, blank, letter…,
+                # the blank passed by between two different letters
+                for k, ch in enumerate(lt):
+                    if k:
+                        kind.append(2); tok.append(blank); word.append(wi); m0.append(True); m1.append(True); m2.append(False)
+                    kind.append(1); tok.append(tokdict.get(ch, fallback)); word.append(wi)
+                    m0.append(True); m1.append(True)
+                    m2.append((not k and flows) or (k > 0 and ch != lt[k - 1]))
+            else:
+                for k, ch in enumerate(lt):
+                    for h in range(hold):
+                        kind.append(1); tok.append(tokdict.get(ch, fallback)); word.append(wi)
+                        m0.append(h == hold - 1)      # only the last frame of a letter repeats
+                        m1.append(True)
+                        # a word's first letter can follow the last word's last
+                        # letter straight on, past the gap between them
+                        m2.append(not h and not k and flows)
             self.E[wi] = len(kind) - 1
             prev_block = block
         if self.G_end < 0:
@@ -639,10 +703,23 @@ class Scorer:
     sings; a letter costs `sil` a frame in silence."""
 
     def __init__(self, em, tokdict, voiced, costs):
-        blank, star = tokdict["-"], tokdict.get("*")
         self.c = costs
         self.tok_of = tokdict
-        keep = [i for i in range(em.shape[1]) if i not in (blank, star)]
+        self.em = em
+        skip = {tokdict[k] for k in NOT_LETTERS if k in tokdict}
+        keep = [i for i in range(em.shape[1]) if i not in skip]
+        self.ctc = "<pad>" in tokdict
+        if self.ctc:
+            # every frame scored as the model gives it, its blank included:
+            # a letter is a spike, a word's blanks and the gaps between words
+            # are the frames of nothing new (or of a word's end, |)
+            self.raw = em.astype(np.float32)
+            self.blank = em[:, tokdict["<pad>"]].astype(np.float32)
+            self.pause = np.logaddexp(em[:, tokdict["<pad>"]], em[:, tokdict["|"]]).astype(np.float32) \
+                if "|" in tokdict else self.blank
+        if "ક" in tokdict:            # the Gujarati model: its Gujarati letters only, not its a–z and digits
+            keep = sorted(i for k, i in tokdict.items() if len(k) == 1 and "\u0A80" <= k <= "\u0AFF"
+                          and not "\u0AE6" <= k <= "\u0AEF")
         lp = np.full_like(em, -1e4)
         sub = em[:, keep]
         m = sub.max(axis=1, keepdims=True)
@@ -657,9 +734,14 @@ class Scorer:
     def emit(self, lyr, t):
         if self._lyr is not lyr:
             self._lyr = lyr
-            self._is_c, self._is_g = lyr.kind == 1, lyr.kind == 0
+            self._is_c, self._is_g, self._is_b = lyr.kind == 1, lyr.kind == 0, lyr.kind == 2
             self._tok = lyr.tok[self._is_c]
         e = np.empty(lyr.S, dtype=np.float32)
+        if self.ctc:
+            e[self._is_c] = self.raw[t][self._tok]
+            e[self._is_b] = self.blank[t]
+            e[self._is_g] = self.pause[t] - self.c.get("ctc_gap", 0.0) * self.v[t]
+            return e
         v = self.v[t]
         e[self._is_c] = self.lp[t][self._tok] - self.c["sil"] * (1 - v)
         e[self._is_g] = -self.c["gap"] * v
@@ -819,61 +901,154 @@ FILLERS = ["હો", "રે", "જી", "બાપા", "કે", "હાં", 
 CLOSES = {"રે", "હો", "હાં"}
 
 
-def find_fillers(scorer, sung, sec, costs, fillers=FILLERS, gain=None):
-    """The fillers sung between the written words: in each pause between two
-    sung words, and before the first and after the last, the filler that fits
-    the singing there better than a pause does, by at least `gain`. Returns
-    {k: (filler, when)}: heard between sung word k-1 and sung word k (k = 0
-    before the first, k = len(sung) after the last)."""
-    gain = costs.get("filler_gain", 25.0) if gain is None else gain
+def find_fillers(scorer, lyr, sung, sec, costs, fillers=FILLERS, gain=None):
+    """The fillers sung between the written words. At every join of two sung
+    words — and before the first, after the last — the two words and the
+    singing they cover are fitted again with each filler between them, the
+    words free to give it room; a filler that fits the singing better than
+    the two words alone, by at least `gain`, was sung. Returns {k: (filler,
+    when)}: heard between sung word k-1 and sung word k (k = 0 before the
+    first, k = len(sung) after the last)."""
+    gain = costs.get("filler_gain", 30.0) if gain is None else gain
     hold = int(costs.get("hold", 3))
-    lp, v = scorer.lp, scorer.v
-    T = lp.shape[0]
     tok = scorer.tok_of
-    cands = [(f, [tok.get(ch, tok["a"]) for ch in letters_of(f)]) for f in fillers]
+    cands = [(f, [tok[ch] for ch in letters_for(f, tok) if ch in tok]) for f in fillers]
+    T = scorer.lp.shape[0]
     found = {}
     for k in range(len(sung) + 1):
-        t0 = int(round((sung[k - 1][2] if k else max(0.0, sung[0][1] - 3.0)) / sec))
-        t1 = int(round((sung[k][1] if k < len(sung) else min(T * sec, sung[-1][2] + 3.0)) / sec))
-        if t1 - t0 < 6:
+        head = [lyr.word_ids[sung[k - 1][0]]] if k else []
+        tail = [lyr.word_ids[sung[k][0]]] if k < len(sung) else []
+        t0 = sung[k - 1][1] if k else max(0.0, sung[0][1] - 3.0)
+        t1 = sung[k][2] if k < len(sung) else min(T * sec, sung[-1][2] + 3.0)
+        f0, f1 = int(t0 / sec), min(T, int(round(t1 / sec)))
+        if f1 - f0 < 2:
             continue
-        g = -costs["gap"] * v[t0:t1]
-        base = float(g.sum())
+        ends = (not head, not tail)
+        base = _fit_words(scorer, f0, f1, head + tail, hold, costs, *ends)
         best = None
         for f, ids in cands:
-            if t1 - t0 < len(ids) * hold + 2:
-                continue
-            sc = _fit(lp[t0:t1], v[t0:t1], g, ids, hold, costs["sil"]) - base
+            sc = _fit_words(scorer, f0, f1, head + [ids] + tail, hold, costs, *ends) - base
             if sc > gain and (best is None or sc > best[0]):
                 best = (sc, f)
         if best:
-            found[k] = (best[1], t0 * sec)
+            at = sung[k - 1][2] if k else max(0.0, sung[0][1] - 1.0)
+            found[k] = (best[1], at)
     return found
 
 
-def _fit(lp, v, g, ids, hold, sil):
-    """The best score of: a pause, then the filler's letters (each held at
-    least `hold` frames), then a pause, over these frames."""
-    NEG = -1e30
-    n = len(ids) * hold
-    S = n + 2
-    cur = np.full(S, NEG)
-    cur[0] = g[0]
-    cur[1] = lp[0, ids[0]] - sil * (1 - v[0])
-    for t in range(1, len(g)):
-        e = np.empty(S)
-        e[0] = e[-1] = g[t]
-        for j in range(n):
-            e[1 + j] = lp[t, ids[j // hold]] - sil * (1 - v[t])
-        new = np.full(S, NEG)
-        new[0] = cur[0] + e[0]
-        for j in range(n):
-            s = 1 + j
-            stay = cur[s] if (j % hold == hold - 1) else NEG
-            new[s] = max(stay, cur[s - 1]) + e[s]
-        new[-1] = max(cur[-1], cur[-2]) + e[-1]
-        cur = new
-    return max(cur[-1], cur[-2])
+def heard_words(em, tok, sec):
+    """What a model that hears Gujarati letters reads in the song, word by
+    word: (text, start s, end s, how sure: its least sure letter). Read off
+    its best letter every 20 ms, a word ending at its word mark (|) or at a
+    pause of half a second."""
+    names = {i: ch for ch, i in tok.items()}
+    best = em.argmax(axis=1)
+    sure = np.exp(em[np.arange(len(best)), best] - np.logaddexp.reduce(em, axis=1))
+    out, cur, prev, quiet = [], None, None, 0
+    for f, i in enumerate(best):
+        ch = names.get(int(i))
+        if ch in NOT_LETTERS:
+            quiet = quiet + 1 if ch == "<pad>" else 0
+            if cur and (ch == "|" or quiet * sec >= 0.5):
+                out.append(cur)
+                cur = None
+        elif i != prev:
+            quiet = 0
+            if cur is None:
+                cur = ["", f * sec, f * sec, 1.0]
+            cur[0] += ch
+            cur[2] = (f + 1) * sec
+            cur[3] = min(cur[3], float(sure[f]))
+        prev = i
+    if cur:
+        out.append(cur)
+    return [tuple(c) for c in out]
+
+
+def _edits(a, b):
+    """Letters to change to make one word the other."""
+    d = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        p, d[0] = d[0], i
+        for j in range(1, len(b) + 1):
+            p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] != b[j - 1]))
+    return d[len(b)]
+
+
+def find_new_words(heard, sung, lyr, sure=0.9, room=0.1):
+    """Words the singer sang that the lyrics do not have: words the Gujarati
+    model heard, every letter of it at least `sure`, where no sung word of
+    the lyrics is (`room` seconds of give at either side). Not kept: a piece
+    of a word (beginning with a vowel sign), or a word a letter or so from
+    the word sung just before or after — that word, heard a little off its
+    time or spelled otherwise. A word a letter from one of the usual fillers
+    is that filler (બપા is બાપા). Cautious on purpose: lined up word by word
+    with the lyrics instead, the model's readings of ornaments came out as
+    added words nineteen times in twenty. Returns {k: (words, when)}, as
+    find_fillers does: between sung words k-1 and k."""
+    starts = [a for _, a, _ in sung]
+    spans = sorted((a, b) for _, a, b in sung)
+    found = {}
+    for text, a, b, how in heard:
+        word = _bare(text)
+        if how < sure or not re.match(r"[\u0A85-\u0AB9]", word) or len(word) < 2:
+            continue                                    # unsure, or a piece of a word
+        if any(x - room < b and a < y + room for x, y in spans):
+            continue                                    # a word of the lyrics is sung there
+        k = sum(1 for s in starts if s < a)
+        near = [_spelling_key(lyr.words[sung[j][0]][2]) for j in (k - 1, k) if 0 <= j < len(sung)]
+        key = _spelling_key(word)
+        if any(n.startswith(key) or n.endswith(key) or _edits(key, n) <= max(1, len(key) // 3) for n in near):
+            continue                                    # the word before or after, heard again
+        word = next((f for f in FILLERS if _edits(key, _spelling_key(f)) <= 1 and len(f) > 1), word)
+        found[k] = ((found[k][0] + " " if k in found else "") + word, found[k][1] if k in found else a)
+    return found
+
+
+def _fit_words(scorer, f0, f1, words, hold, costs, open_start=False, open_end=False):
+    """The best score of these words sung one after another over frames
+    f0..f1 — each letter held `hold` frames or more, a pause allowed between
+    two words — from the first letter at f0 to the last at f1 (or with a
+    pause before or after, where open). A word that cannot fit scores -1e30."""
+    NEG = np.float32(-1e30)
+    lp, v = scorer.lp, scorer.v
+    tok, is_gap, stay, skip = [], [], [], []
+    if open_start:
+        tok.append(0); is_gap.append(True); stay.append(True); skip.append(False)
+    for j, ids in enumerate(words):
+        if j:
+            tok.append(0); is_gap.append(True); stay.append(True); skip.append(False)
+        for q, i in enumerate(ids):
+            for h in range(hold):
+                tok.append(i); is_gap.append(False); stay.append(h == hold - 1)
+                # a word's first letter may follow the last word's straight on
+                skip.append(h == 0 and q == 0 and (j > 0 or open_start))
+    if open_end:
+        tok.append(0); is_gap.append(True); stay.append(True); skip.append(False)
+    S = len(tok)
+    if S == 0 or f1 - f0 < S - sum(is_gap):
+        return float(NEG)
+    tok = np.array(tok); is_gap = np.array(is_gap); stay = np.array(stay); skip = np.array(skip)
+    gap, sil = np.float32(costs["gap"]), np.float32(costs["sil"])
+
+    def emit(t):
+        e = lp[t][tok] - sil * (1 - v[t])
+        return np.where(is_gap, -gap * v[t], e).astype(np.float32)
+
+    cur = np.full(S, NEG, dtype=np.float32)
+    cur[0] = 0
+    if open_start and S > 1:
+        cur[1] = 0
+    cur += emit(f0)
+    for t in range(f0 + 1, f1):
+        a = np.where(stay, cur, NEG)
+        b = np.concatenate(([NEG], cur[:-1]))
+        c = np.where(skip, np.concatenate(([NEG, NEG], cur[:-2])), NEG)
+        cur = np.maximum(np.maximum(a, b), c) + emit(t)
+    last = cur[-1]
+    if open_end and S > 1:
+        last = max(last, cur[-2])
+    return float(last)
 
 
 def format_lines(lyr, ph, numbers=True, split_at_commas=False, fillers=None, short=0.5):
@@ -1169,10 +1344,16 @@ def main(argv=None):
                     help="each part of a line between commas on a line of its own, as some kirtans are written")
     ap.add_argument("--fillers", action="store_true",
                     help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
+    ap.add_argument("--added-words", action="store_true",
+                    help="have Meta's Gujarati model (downloads ~4 GB once) listen for words sung that the "
+                         "lyrics do not have, and write in those it is sure of; each is listed with its time")
     ap.add_argument("--spellings", help="spell the original's words as in this table (default: "
                                          "sung_lyrics_spellings.json beside this file; 'none' keeps the original's)")
     ap.add_argument("--costs", help="decode with a stored stage's settings (its name in sung_lyrics_stages.json) "
                                      "or those in a .json file; default: the best stage's, as in this file")
+    ap.add_argument("--model", choices=("aligner", "gujarati"), default="aligner",
+                    help="what listens: the MMS aligner, in romanised letters (default), or Meta's MMS-1B "
+                         "with its Gujarati adapter, in Gujarati letters (downloads ~4 GB once)")
     ap.add_argument("--no-separate", action="store_true",
                     help="listen to the mix as it is, without separating the voice (faster, less accurate)")
     ap.add_argument("--out-dir", help="where to write (default: next to the song)")
@@ -1189,15 +1370,21 @@ def main(argv=None):
     style = gt.Style(args.long_vowels, args.split_endings)
     en_words = transliterate(lines, english, lexicon, style)
 
-    em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify)
+    em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify, args.model)
     lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(costs["hold"]))
     notify(f"finding how the {len(lines)} written lines were sung…")
     scorer = Scorer(em, tokdict, voiced, costs)
     path = decode(lyr, scorer, costs)
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
-    fill = find_fillers(scorer, sung, sec, costs) if args.fillers else None
-    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill, short=costs["short"])
+    fill = find_fillers(scorer, lyr, sung, sec, costs) if args.fillers else {}
+    added = {}
+    if args.added_words:
+        notify("listening for words the lyrics do not have…")
+        gem, gtok, gsec, _ = song_emissions(args.song, not args.no_separate, args.cache_dir, notify, "gujarati")
+        added = find_new_words(heard_words(gem, gtok, gsec), sung, lyr, sure=costs.get("new_word_sure", 0.9))
+        fill = {**fill, **added}
+    shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill or None, short=costs["short"])
     title = Path(args.song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
                     margins(lyr, scorer, path, sec, ph, costs), title, load_spellings(args.spellings))
@@ -1208,6 +1395,11 @@ def main(argv=None):
     (folder / f"{title}_sung_en.txt").write_text("\n".join(l["en"] for l in out) + "\n", encoding="utf-8")
     (folder / f"{title}_sung.json").write_text(json.dumps(kj, ensure_ascii=False, indent=2), encoding="utf-8")
     report(lyr, ph, out, notify)
+    if args.added_words:
+        notify("words sung that the lyrics do not have, written in — worth a listen:" if added else
+               "no words heard surely enough that the lyrics do not have")
+        for k, (words, at) in sorted(added.items()):
+            notify(f"  {clock(at)}  {words}")
     notify(f"wrote {title}_sung.txt, {title}_sung_en.txt and {title}_sung.json in {folder}")
 
 
@@ -1228,24 +1420,40 @@ def voicing(audio, frames):
     return 1 / (1 + np.exp(-(db - (loud - 25)) / 3))
 
 
-def song_emissions(song, separate, cache_dir, notify):
-    key = None
+def song_emissions(song, separate, cache_dir, notify, model="aligner"):
+    """What the listening model hears in the song (voice separated first,
+    unless not), kept in cache_dir to run again without it: the model's
+    letters frame by frame, and the separated voice itself, so that another
+    model can listen without separating it again."""
+    key = voice = None
     if cache_dir:
         h = hashlib.sha1(Path(song).read_bytes()).hexdigest()[:16]
-        key = Path(cache_dir) / f"{h}{'-v' if separate else ''}.npz"
+        key = Path(cache_dir) / f"{h}{'-v' if separate else ''}{'-guj' if model == 'gujarati' else ''}.npz"
+        voice = Path(cache_dir) / f"{h}-voice.flac" if separate else None
         if key.exists():
             z = np.load(key, allow_pickle=True)
             return z["em"], z["dict"].item(), float(z["sec"]), z["voiced"]
-    src, tmp = song, None
-    if separate:
-        src, tmp = isolate_vocals(song, notify)
-    try:
-        audio = load_audio(src)
-    finally:
-        if tmp:
-            shutil.rmtree(tmp, ignore_errors=True)
+    if voice is not None and voice.exists():
+        import soundfile
+        audio = soundfile.read(str(voice), dtype="float32")[0]
+    else:
+        src, tmp = song, None
+        if separate:
+            src, tmp = isolate_vocals(song, notify)
+        try:
+            audio = load_audio(src)
+        finally:
+            if tmp:
+                shutil.rmtree(tmp, ignore_errors=True)
+        if voice is not None:
+            try:
+                import soundfile
+                voice.parent.mkdir(parents=True, exist_ok=True)
+                soundfile.write(str(voice), audio, SR, subtype="PCM_16")
+            except ImportError:
+                pass
     notify("listening…")
-    em, tokdict, sec = emissions(audio, notify)
+    em, tokdict, sec = (emissions_gujarati if model == "gujarati" else emissions)(audio, notify)
     voiced = voicing(audio, em.shape[0])
     if key:
         key.parent.mkdir(parents=True, exist_ok=True)
