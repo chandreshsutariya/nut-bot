@@ -190,9 +190,13 @@ the sung lines and 92% of the words come out exactly as they were made by
 hand, 20 kirtans line for line. Of the hand-made lines made only of the
 book's words, 84% come out exactly; the first version got 46% of all lines.
 
-It only reorders and repeats what the original has: a word the singer adds
-or changes comes out as the book has it. In the sung lyrics made by hand for
-Shree Harignanamrut Kavya, one line in ten has such a word. It keeps the
+It mostly reorders and repeats what the original has: a word the singer
+adds or changes comes out as the book has it. In the sung lyrics made by hand
+for Shree Harignanamrut Kavya, one line in ten has such a word.
+`--added-words` has Meta's Gujarati model (a 4 GB download, once) listen
+for words sung where the lyrics have none and write in those it is sure
+of, each listed with its time: on 47 of those kirtans it added 5 words, 3
+of them in the hand-made copies — sure, but rarely. It keeps the
 original's spelling, as those copies do 99 times in 100; `--spellings
 table.json` writes chosen words another way, and `--learn-spellings` makes
 such a table from originals and their hand-made copies.

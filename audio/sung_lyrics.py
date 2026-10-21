@@ -56,11 +56,15 @@ made by hand — 69% of the sung lines and 92% of the words come out exactly
 as made by hand, and 20 kirtans line for line; sung_lyrics_stages.json
 holds every stage's measure and settings.
 
-What it does not do is hear words the original does not have. In the sung
+Words the original does not have it mostly does not hear. In the sung
 lyrics made by hand for Shree Harignanamrut Kavya, one line in ten has one —
 a હો, રે or બાપા added, a word sung differently — and those lines come out
-as the book has them. --fillers listens for the usual added words between
-the written ones; on those kirtans it finds few of them, so it is off.
+as the book has them. --added-words has Meta's Gujarati model (a 4 GB
+download, once; a minute more a song) listen for words sung where the
+lyrics have none, and writes in those it is sure of, each listed with its
+time to listen to: on 47 of those kirtans it added 5 words, 3 of them in
+the hand-made copies. --fillers listens for હો, રે, બાપા… with the
+aligner's letters; most of what it hears is not there, so it is off.
 
 How: Meta's MMS aligner (torchaudio MMS_FA, the one align_lyrics.py uses)
 scores, every 20 ms, how likely each letter is. The written lyrics are made
@@ -334,16 +338,8 @@ def letters_of(word):
     return r or "a"
 
 
+# what a model hears that is not a letter: its blank, its star, its marks
 NOT_LETTERS = ("-", "*", "<pad>", "<s>", "</s>", "<unk>", "|")
-
-
-def letters_for(word, tokdict):
-    """A word's letters as the listening model knows them: the Gujarati
-    model's own letters, as the word is spelled; or the aligner's a–z."""
-    if "ક" in tokdict:
-        got = [ch for ch in word if ch in tokdict and ch not in NOT_LETTERS]
-        return got or ["ા"]
-    return letters_of(word)
 
 
 # ------------------------------------------------------------- the spelling
@@ -497,7 +493,10 @@ GUJARATI_MODEL = "facebook/mms-1b-all"
 def emissions_gujarati(audio, notify):
     """As emissions(), from Meta's MMS-1B model with its Gujarati adapter,
     which was taught Gujarati speech in Gujarati letters: every 20 ms, how
-    likely each letter is (ક, ા, ્, ં…)."""
+    likely each letter is (ક, ા, ્, ં…). It reads the singing well, but hears
+    each letter in a frame or two, too briefly to follow the lyrics by: as
+    the listener it got 66% of the words right where the aligner gets 94%.
+    So it only listens for words the lyrics do not have (--added-words)."""
     import torch
     if "guj" not in _mms:
         notify("loading Meta's Gujarati model (downloads ~4 GB once)…")
@@ -563,12 +562,9 @@ class Lyrics:
                 self.words.append((n, q, w))
         W = len(self.words)
         memo = {}
-        self.letters = [memo.setdefault(w, letters_for(w, tokdict)) for _, _, w in self.words]
-        fallback = tokdict.get("a", min(i for k, i in tokdict.items() if k not in NOT_LETTERS))
-        self.word_ids = [[tokdict.get(ch, fallback) for ch in lt] for lt in self.letters]
+        self.letters = [memo.setdefault(w, letters_of(w)) for _, _, w in self.words]
+        self.word_ids = [[tokdict.get(ch, tokdict["a"]) for ch in lt] for lt in self.letters]
         kind, tok, word, m0, m1, m2 = [], [], [], [], [], []
-        ctc = "<pad>" in tokdict
-        blank = tokdict.get("<pad>", 0)
         self.G = np.zeros(W, dtype=np.int64)      # each word's gap state
         self.E = np.zeros(W, dtype=np.int64)      # each word's last letter
         self.G_end = -1
@@ -587,25 +583,14 @@ class Lyrics:
             self.G[wi] = len(kind)
             kind.append(0); tok.append(0); word.append(wi)
             m0.append(True); m1.append(flows); m2.append(False)
-            if ctc:
-                # a model that hears each letter as a brief spike, with
-                # "nothing new" (its blank) between: letter, blank, letter…,
-                # the blank passed by between two different letters
-                for k, ch in enumerate(lt):
-                    if k:
-                        kind.append(2); tok.append(blank); word.append(wi); m0.append(True); m1.append(True); m2.append(False)
-                    kind.append(1); tok.append(tokdict.get(ch, fallback)); word.append(wi)
-                    m0.append(True); m1.append(True)
-                    m2.append((not k and flows) or (k > 0 and ch != lt[k - 1]))
-            else:
-                for k, ch in enumerate(lt):
-                    for h in range(hold):
-                        kind.append(1); tok.append(tokdict.get(ch, fallback)); word.append(wi)
-                        m0.append(h == hold - 1)      # only the last frame of a letter repeats
-                        m1.append(True)
-                        # a word's first letter can follow the last word's last
-                        # letter straight on, past the gap between them
-                        m2.append(not h and not k and flows)
+            for k, ch in enumerate(lt):
+                for h in range(hold):
+                    kind.append(1); tok.append(tokdict.get(ch, tokdict["a"])); word.append(wi)
+                    m0.append(h == hold - 1)      # only the last frame of a letter repeats
+                    m1.append(True)
+                    # a word's first letter can follow the last word's last
+                    # letter straight on, past the gap between them
+                    m2.append(not h and not k and flows)
             self.E[wi] = len(kind) - 1
             prev_block = block
         if self.G_end < 0:
@@ -705,21 +690,8 @@ class Scorer:
     def __init__(self, em, tokdict, voiced, costs):
         self.c = costs
         self.tok_of = tokdict
-        self.em = em
         skip = {tokdict[k] for k in NOT_LETTERS if k in tokdict}
         keep = [i for i in range(em.shape[1]) if i not in skip]
-        self.ctc = "<pad>" in tokdict
-        if self.ctc:
-            # every frame scored as the model gives it, its blank included:
-            # a letter is a spike, a word's blanks and the gaps between words
-            # are the frames of nothing new (or of a word's end, |)
-            self.raw = em.astype(np.float32)
-            self.blank = em[:, tokdict["<pad>"]].astype(np.float32)
-            self.pause = np.logaddexp(em[:, tokdict["<pad>"]], em[:, tokdict["|"]]).astype(np.float32) \
-                if "|" in tokdict else self.blank
-        if "ક" in tokdict:            # the Gujarati model: its Gujarati letters only, not its a–z and digits
-            keep = sorted(i for k, i in tokdict.items() if len(k) == 1 and "\u0A80" <= k <= "\u0AFF"
-                          and not "\u0AE6" <= k <= "\u0AEF")
         lp = np.full_like(em, -1e4)
         sub = em[:, keep]
         m = sub.max(axis=1, keepdims=True)
@@ -734,14 +706,9 @@ class Scorer:
     def emit(self, lyr, t):
         if self._lyr is not lyr:
             self._lyr = lyr
-            self._is_c, self._is_g, self._is_b = lyr.kind == 1, lyr.kind == 0, lyr.kind == 2
+            self._is_c, self._is_g = lyr.kind == 1, lyr.kind == 0
             self._tok = lyr.tok[self._is_c]
         e = np.empty(lyr.S, dtype=np.float32)
-        if self.ctc:
-            e[self._is_c] = self.raw[t][self._tok]
-            e[self._is_b] = self.blank[t]
-            e[self._is_g] = self.pause[t] - self.c.get("ctc_gap", 0.0) * self.v[t]
-            return e
         v = self.v[t]
         e[self._is_c] = self.lp[t][self._tok] - self.c["sil"] * (1 - v)
         e[self._is_g] = -self.c["gap"] * v
@@ -912,7 +879,7 @@ def find_fillers(scorer, lyr, sung, sec, costs, fillers=FILLERS, gain=None):
     gain = costs.get("filler_gain", 30.0) if gain is None else gain
     hold = int(costs.get("hold", 3))
     tok = scorer.tok_of
-    cands = [(f, [tok[ch] for ch in letters_for(f, tok) if ch in tok]) for f in fillers]
+    cands = [(f, [tok[ch] for ch in letters_of(f) if ch in tok]) for f in fillers]
     T = scorer.lp.shape[0]
     found = {}
     for k in range(len(sung) + 1):
@@ -1351,9 +1318,6 @@ def main(argv=None):
                                          "sung_lyrics_spellings.json beside this file; 'none' keeps the original's)")
     ap.add_argument("--costs", help="decode with a stored stage's settings (its name in sung_lyrics_stages.json) "
                                      "or those in a .json file; default: the best stage's, as in this file")
-    ap.add_argument("--model", choices=("aligner", "gujarati"), default="aligner",
-                    help="what listens: the MMS aligner, in romanised letters (default), or Meta's MMS-1B "
-                         "with its Gujarati adapter, in Gujarati letters (downloads ~4 GB once)")
     ap.add_argument("--no-separate", action="store_true",
                     help="listen to the mix as it is, without separating the voice (faster, less accurate)")
     ap.add_argument("--out-dir", help="where to write (default: next to the song)")
@@ -1370,7 +1334,7 @@ def main(argv=None):
     style = gt.Style(args.long_vowels, args.split_endings)
     en_words = transliterate(lines, english, lexicon, style)
 
-    em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify, args.model)
+    em, tokdict, sec, voiced = song_emissions(args.song, not args.no_separate, args.cache_dir, notify)
     lyr = Lyrics(lines, tokdict, refrain=lines.refrain, min_frames=int(costs["hold"]))
     notify(f"finding how the {len(lines)} written lines were sung…")
     scorer = Scorer(em, tokdict, voiced, costs)
