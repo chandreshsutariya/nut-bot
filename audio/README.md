@@ -191,7 +191,10 @@ book's words, 84% come out exactly; the first version got 46% of all lines.
 
 It only reorders and repeats what the original has: a word the singer adds
 or changes comes out as the book has it. In the sung lyrics made by hand for
-Shree Harignanamrut Kavya, one line in ten has such a word.
+Shree Harignanamrut Kavya, one line in ten has such a word. It keeps the
+original's spelling, as those copies do 99 times in 100; `--spellings
+table.json` writes chosen words another way, and `--learn-spellings` makes
+such a table from originals and their hand-made copies.
 
 Every stage of it is kept in `sung_lyrics_stages.json`, measured the same way
 on the same kirtans: its commit, its settings and how many lines and words

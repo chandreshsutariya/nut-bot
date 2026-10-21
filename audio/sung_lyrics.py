@@ -26,7 +26,11 @@ first, and the book's marks are read as such:
     # a title           a line after # is not sung
 book_lyrics.py writes a book set in the old Gujarati fonts out this way.
 --english is the transliteration, one line per Gujarati line, word for word,
-marks and all; without it gu_translit.py makes one.
+marks and all; without it gu_translit.py makes one. The words keep the
+original's spelling (the hand-made copies here keep it 99 times in 100);
+--spellings table.json writes chosen words another way, and
+    python3 sung_lyrics.py --learn-spellings table.json ORIGINAL SUNG [ORIGINAL SUNG ...]
+makes that table from originals and their hand-made sung lyrics.
 
 Writes, next to the song (or into --out-dir):
     <song>_sung.txt      the Gujarati, one sung line a line
@@ -81,6 +85,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -293,6 +298,68 @@ def letters_of(word):
         _uroman = uroman.Uroman()
     r = re.sub(r"[^a-z']", "", _uroman.romanize_string(word).lower())
     return r or "a"
+
+
+# ------------------------------------------------------------- the spelling
+
+# How the sung lyrics made by hand spell the original's words, where the two
+# differ: learned with --learn-spellings, used unless --spellings none.
+SPELLINGS = Path(__file__).with_name("sung_lyrics_spellings.json")
+_FOLD = str.maketrans({"ી": "િ", "ૂ": "ુ", "ઈ": "ઇ", "ઊ": "ઉ", "ં": None, "ઁ": None, "઼": None})
+_VSIGN = "[\u0ABE-\u0AC5\u0AC7-\u0AC9\u0ACB\u0ACC]"
+
+
+def _spelling_key(word):
+    """A word with the marks spellers differ on made one: long and short i
+    and u, the nasal dot."""
+    return re.sub("(" + _VSIGN + ")\\1+", r"\1", _bare(word).translate(_FOLD))
+
+
+def learn_spellings(pairs):
+    """How the sung lyrics made by hand spell the original's words. pairs:
+    (original text, sung text), a kirtan each. Every word of a copy that
+    differs from a word of its original only in those marks is counted as
+    a spelling of it; where the copies spell a word another way more often
+    than the original does, that way is kept. Returns {original: copies'}."""
+    seen = defaultdict(Counter)
+    for orig, sung in pairs:
+        own = defaultdict(set)
+        for line in parse_written(orig):
+            for w in line:
+                if _bare(w):
+                    own[_spelling_key(w)].add(_bare(w))
+        for w in sung.split():
+            mine = own.get(_spelling_key(w)) if _bare(w) else None
+            if mine and len(mine) == 1:
+                seen[next(iter(mine))][_bare(w)] += 1
+    table = {}
+    for b, hs in sorted(seen.items()):
+        h, c = hs.most_common(1)[0]
+        # a sign written twice, or the nasal dot before its vowel, is a slip
+        if h != b and c > hs.get(b, 0) and not re.search("(" + _VSIGN + ")\\1|ં" + _VSIGN, h):
+            table[b] = h
+    return table
+
+
+def load_spellings(spec=None):
+    """The table of spellings to write the original's words in: the one
+    beside this file, or a .json given; none keeps the original's own."""
+    if spec == "none":
+        return {}
+    p = Path(spec) if spec else SPELLINGS
+    if not p.exists():
+        if spec:
+            sys.exit(f"no spellings file {spec}")
+        return {}
+    d = json.loads(p.read_text(encoding="utf-8"))
+    return d.get("spellings", d)
+
+
+def respell(word, table):
+    """A word as the copies spell it, its punctuation kept."""
+    core = _bare(word)
+    new = table.get(core) if core else None
+    return word.replace(core, new, 1) if new and core in word else word
 
 
 # ---------------------------------------------------------------- the sound
@@ -909,14 +976,14 @@ def margins(lyr, scorer, path, sec, ph, costs=COSTS):
     return out
 
 
-def build(lyr, ph, out, en_words, filler_en, margin, title):
+def build(lyr, ph, out, en_words, filler_en, margin, title, spellings=None):
     """The sung lines in Gujarati and in English, with when each word is
     sung, and the same as a kirtan-lyrics file."""
     lines, jl = [], []
     for k, o in enumerate(out):
         gu, en, ts = [], [], []
         for g, w, t, _ in o["items"]:
-            gu.append(g)
+            gu.append(respell(g, spellings or {}))
             ts.append(t)
             en.append(filler_en(g) if w is None else en_words[lyr.inst[lyr.inst_of[w]][1]][int(lyr.pos_of[w])])
         en[0] = _capital(en[0])                   # a sung line starts with a capital
@@ -1034,8 +1101,18 @@ def parse_test():
 
 
 def main(argv=None):
-    if (sys.argv[1:] if argv is None else argv) == ["--self-test"]:
+    args = sys.argv[1:] if argv is None else argv
+    if args == ["--self-test"]:
         sys.exit(0 if self_test() else 1)
+    if args[:1] == ["--learn-spellings"]:
+        # --learn-spellings OUT.json ORIGINAL SUNG [ORIGINAL SUNG ...]
+        if len(args) < 4 or len(args) % 2:
+            sys.exit("usage: sung_lyrics.py --learn-spellings OUT.json ORIGINAL SUNG [ORIGINAL SUNG ...]")
+        files = [Path(f).read_text(encoding="utf-8") for f in args[2:]]
+        table = learn_spellings(list(zip(files[0::2], files[1::2])))
+        Path(args[1]).write_text(json.dumps({"spellings": table}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"{len(table)} words spelled as the copies spell them, written to {args[1]}", file=sys.stderr)
+        return
     ap = argparse.ArgumentParser(
         description="The lyrics as they are sung, from the lyrics as written and the recording.")
     ap.add_argument("song", help="the recording (mp3, m4a, wav…)")
@@ -1051,13 +1128,15 @@ def main(argv=None):
                     help="each part of a line between commas on a line of its own, as some kirtans are written")
     ap.add_argument("--fillers", action="store_true",
                     help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
+    ap.add_argument("--spellings", help="spell the original's words as in this table (default: "
+                                         "sung_lyrics_spellings.json beside this file; 'none' keeps the original's)")
     ap.add_argument("--costs", help="decode with a stored stage's settings (its name in sung_lyrics_stages.json) "
                                      "or those in a .json file; default: the best stage's, as in this file")
     ap.add_argument("--no-separate", action="store_true",
                     help="listen to the mix as it is, without separating the voice (faster, less accurate)")
     ap.add_argument("--out-dir", help="where to write (default: next to the song)")
     ap.add_argument("--cache-dir", help="keep what the aligner heard here, to run again without it")
-    args = ap.parse_args(argv)
+    args = ap.parse_args(args)
     notify = lambda m: print(m, file=sys.stderr)
     costs = load_costs(args.costs)
     lines = read_lines(args.lyrics, args.refrain)
@@ -1080,7 +1159,7 @@ def main(argv=None):
     shaped = format_lines(lyr, ph, split_at_commas=args.split_at_commas, fillers=fill, short=costs["short"])
     title = Path(args.song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
-                    margins(lyr, scorer, path, sec, ph, costs), title)
+                    margins(lyr, scorer, path, sec, ph, costs), title, load_spellings(args.spellings))
 
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)

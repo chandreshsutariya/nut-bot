@@ -140,7 +140,17 @@ def to_unicode(s):
                     text = b + text[len(a):]
                     break
         out.append(text)
-    return "".join(out).replace("।।", "॥")
+    return _tidy("".join(out).replace("।।", "॥"))
+
+
+_SIGN = "[\u0ABE-\u0AC5\u0AC7-\u0AC9\u0ACB\u0ACC]"
+
+
+def _tidy(s):
+    """Signs in the order Unicode keeps them: the nasal dot after the vowel
+    sign it was drawn before (ઘંુ is ઘું), and a vowel sign drawn twice once."""
+    s = re.sub("ં(" + _SIGN + ")", r"\1ં", s)
+    return re.sub("(" + _SIGN + ")\\1+", r"\1", s)
 
 
 # ------------------------------------------------------------------ the book
