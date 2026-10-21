@@ -32,6 +32,10 @@ const OUT = path.join(ROOT, 'word-stamper.html');
 
 // prose that names the feature without being part of it
 const SWAPS = [
+  // the What's new list: the version that brought it is named for what else it brought
+  ["title: 'Auto stamping, and re-stamping'", "title: 'Re-stamping'"],
+  ["title: 'The timing offset, and sign-in'", "title: 'The timing offset'"],
+
   ['Use it to overwrite AI stamps while the song plays.',
    'Use it to overwrite stamps you have already made, while the song plays.'],
 

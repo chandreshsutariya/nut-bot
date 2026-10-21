@@ -50,15 +50,21 @@ const load = async (page, data) => {
 
   console.log('\nwithout marks nothing shows');
   await load(page, PLAIN);
-  ck('no Review button', await page.evaluate(() => document.getElementById('reviewBtn').hidden));
+  ck('no Review button on the screen', await page.evaluate(() => {
+    const el = document.getElementById('reviewBtn');
+    return el.hidden && getComputedStyle(el).display === 'none' && el.getBoundingClientRect().width === 0;
+  }));
   ck('no marked line', await page.evaluate(() => !document.querySelector('#wordsArea .line.review, #wordsArea .reviewline')));
 
   console.log('\nwith marks');
   await load(page, K);
   await (await page.$('#audioFile')).uploadFile(WAV);
   await sleep(1200);
-  ck('the Review button shows, counting 2', await page.evaluate(() =>
-    !document.getElementById('reviewBtn').hidden && document.querySelector('#reviewBtn b').textContent === '2'));
+  ck('the Review button shows, counting 2', await page.evaluate(() => {
+    const el = document.getElementById('reviewBtn');
+    return getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0 &&
+      document.querySelector('#reviewBtn b').textContent === '2';
+  }));
   const marked = await page.evaluate(() => [...document.querySelectorAll('#wordsArea .line')].map(l => l.classList.contains('review')));
   ck('lines 2 and 4 are marked, 1 and 3 not', JSON.stringify(marked) === JSON.stringify([false, true, false, true]));
   ck('the mark says why', await page.evaluate(() =>

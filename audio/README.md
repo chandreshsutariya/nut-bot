@@ -230,6 +230,16 @@ words already transliterated, so they come out exactly as written before;
 one way, so `--long-vowels` and `--split-endings` choose between them. When a
 transliteration exists, use it — `sung_lyrics.py --english` does.
 
+## Versions
+
+The version is under the title, top left (v3.0); click it for **What's new**:
+what this version brought, and every version before it. The list lives in
+`stamper.html` (`VERSIONS`, newest first) and both the label and the dialog
+read it — with every change to the app, add what it brings there, starting a
+new version when it is time. A note about something only the hosted app has
+goes between the markers `tools/make-share.js` cuts, so `word-stamper.html`
+leaves it out.
+
 ## Tests
 
     cd tests

@@ -826,6 +826,7 @@
   .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
   .line-head .reviewdone { padding: 3px 8px; }
   #reviewBtn { color: var(--review); }
+  #reviewBtn[hidden] { display: none; }   /* the bar's buttons set their own display */
   #reviewBtn b { font-variant-numeric: tabular-nums; }
 
   /* ---------- Overlays & modals ---------- */
@@ -857,6 +858,30 @@
     letter-spacing: -.01em;
   }
   #helpModal .modal { max-width: 640px; }
+  #versionsModal .modal { max-width: 620px; }
+  /* the title, with the version under it */
+  .brand { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+  #versionBtn {
+    margin-left: 38px; padding: 0 6px; min-height: 0; border-radius: var(--r-pill);
+    background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  }
+  #versionBtn:hover { background: var(--fill-hover); color: var(--text); }
+  #versionsBody {
+    max-height: 68vh; overflow-y: auto; padding-right: 8px;
+    font-size: 13.5px; line-height: 1.55; color: var(--text-2);
+  }
+  #versionsBody .ver { padding: 12px 0 10px; border-top: 1px solid var(--border); }
+  #versionsBody .ver:first-child { border-top: 0; padding-top: 0; }
+  #versionsBody h3 {
+    font-family: var(--font-display); font-size: var(--t-lead); font-weight: 650;
+    color: var(--text); display: flex; align-items: baseline; gap: 10px;
+  }
+  #versionsBody .ver-date { font-size: var(--t-small); font-weight: 400; color: var(--dim); }
+  #versionsBody .ver.now .ver-date { color: var(--tint); }
+  #versionsBody .ver-title { color: var(--text); font-weight: 600; margin: 2px 0 6px; }
+  #versionsBody ul { margin: 0; padding-left: 18px; }
+  #versionsBody li { margin-bottom: 4px; }
   #shortcutsModal .modal { max-width: 560px; }
   input#editLineText {
     width: 100%; color: var(--text); font-size: var(--t-lead);
@@ -1565,7 +1590,10 @@
 
 <div id="sidebar">
   <div id="topRow">
-    <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
+    <div class="brand">
+      <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
+      <button id="versionBtn" title="What's new — this version, and the ones before it"></button>
+    </div>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
       <label class="filelabel" for="loadProjectFile"><svg class="i"><use href="#i-open"/></svg>Load project / SRT</label>
@@ -2211,6 +2239,16 @@
   </div>
 </div>
 
+<div class="overlay" id="versionsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b>What's new</b>
+      <button id="versionsClose" class="x-btn" title="Close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="versionsBody"></div>
+  </div>
+</div>
+
 <div class="overlay" id="helpModal">
   <div class="modal">
     <div class="modal-head">
@@ -2707,6 +2745,125 @@
     updateStats();
     updateEnLines();
     refreshReviewBtn();
+  }
+
+  // ---------- versions: what each one brought ----------
+  // Newest first. The label under the title and the What's new dialog both
+  // read this list, so a new version is one new entry at the top — with every
+  // change to the app, add what it brings to the newest entry or start the
+  // next. A note about something only the hosted app has sits between the
+  // markers tools/make-share.js cuts, so the shareable copy leaves it out.
+  const VERSIONS = [
+    { v: '3.0', date: '21 October 2026', title: 'Lyrics as sung, and lines to review', notes: [
+      'Lines to review: lyrics made by sung_lyrics.py come with the lines worth a listen marked, and why. ⚑ Review in the top bar — or R — plays the next one from a second before it; ✓ on the line takes its mark off.',
+      'The version under the title, and this list of what each version brought.',
+      'Beside the app, sung_lyrics.py writes a kirtan\'s lyrics the way they are sung — every repeat, every return to the refrain — from its original lyrics and its recording, laid out the way the hand-made sung lyrics are.',
+      'gu_translit.py writes Gujarati in English letters the way the transliterations here are written; book_lyrics.py reads a kirtan book set in the old Gujarati fonts back into Unicode.',
+    ] },
+    { v: '2.4', date: '16 October 2026', title: 'LRC, a Mac look, and better videos', notes: [
+      'Export asks for the video\'s bitrate, and says when text runs off the frame.',
+      'Videos made on an iPad have their sound.',
+      /* #server */
+      'The hosted app makes its videos on the server — the same video from a phone, an iPad or a laptop — and a video being made can be stopped at will.',
+      /* #server-end */
+      'LRC export: word by word (eLRC), and line by line with the English; the English on its own, word by word.',
+      'The app looks and behaves like a Mac app.',
+      'An English word is placed by its sound, and a split word lights on the letter where it is sung.',
+      'Line numbers in the lyrics editor; video text that would run off wraps, and can be dragged into place; undo in the lyrics boxes.',
+      'A shared project opens on someone else\'s machine exactly as it was saved.',
+    ] },
+    { v: '2.3', date: '8 October 2026', title: 'English, groups, and the kirtan format', notes: [
+      'English words are words of their own, with their own stamps, and a 🌐 row in the timeline.',
+      'Groups: lines read together arrive together, each group in a colour of its own.',
+      'Lyrics .json in the kirtan-lyrics format, out and back in.',
+      'The two lyrics columns scroll together and say when they disagree; the English at full size; the words edited on the page.',
+      'Videos: each line keeps its own English; a fill style; word by word by default.',
+      /* #auto */
+      'Auto stamping says what it is doing beside its button, and no longer wipes the English.',
+      /* #auto-end */
+      'A shared project carries every setting.',
+      'The desktop app: the whole thing as one installable app.',
+    ] },
+    { v: '2.2', date: '20 September 2026', title: 'A copy to share', notes: [
+      'word-stamper.html: a copy of the app to hand to others, one file that needs no server.',
+      'The header: one file name, and the progress where you can see it.',
+      'Timeline: dragging a word moves the seam between two words, not the whole block.',
+      'Clicking a word moves the cursor, and nothing else; ⏱ STAMP moves to the top left.',
+      'The stamped-times switch sits beside Timeline, and says what it is.',
+    ] },
+    { v: '2.1', date: '3 September 2026', title: 'The timeline, a light theme, and polish', notes: [
+      'A timeline editor for the stamps, docked at the bottom, with a row of words under each line.',
+      'A light theme beside the dark one, and light by default.',
+      'Word by word by default; M stamps too; ⌘Z / Ctrl+Z undoes.',
+      'Every key the app handles is in the shortcuts list (?).',
+      'Keyboard focus stays inside a dialog and comes back when it closes; icon buttons and messages are named for screen readers.',
+      'A warning before loading over work in progress. Fixed: a held key stamping the rest of the song, stamps piling up past the song\'s end, the next song inheriting the last one\'s timings.',
+      'A new design: a type and spacing scale, the lyrics as the hero, the Gujarati set properly.',
+    ] },
+    { v: '2.0', date: '25 August 2026', title: 'Lyrics videos', notes: [
+      '🎬 Export video: a lyrics video of the song for a congregation to sing along with, the lyrics scrolling as they are sung.',
+      'A title card until the singing starts, and animation styles.',
+      'Fonts, your own fonts too, colours, shadow and outline, a logo; text placed and turned freely; the space between lines.',
+      '60 fps, 4K and H.265, from a frame-accurate renderer.',
+      'Split SRTs, and a project bundle.',
+    ] },
+    { v: '1.3', date: '14 August 2026', title: 'The timing offset, and sign-in', notes: [
+      'The timing offset in milliseconds, in a section of its own.',
+      /* #server */
+      'Sign-in for the hosted app, with one-time invites and an admin panel; HTTPS.',
+      /* #server-end */
+    ] },
+    { v: '1.2', date: '3 August 2026', title: 'Editing, and English', notes: [
+      'Click a stamped word to play from it; the audio bar sits above the words.',
+      'A line start + end stamping mode, and a button to delete a line\'s stamps.',
+      'Drop audio, lyrics, projects and SRTs anywhere on the page.',
+      'Edit a line\'s text, or split it with /, without losing its stamps; editing the lyrics keeps the stamps too.',
+      'Export and settings move into the ⋮ menu, the instructions into Help.',
+      'Optional English lyrics, line by line, with their words stamped too; a full-screen lyrics editor with the Gujarati and the English side by side.',
+    ] },
+    { v: '1.1', date: '13 July 2026', title: 'Auto stamping, and re-stamping', notes: [
+      /* #auto */
+      '🤖 Auto stamp: the lyrics timed to the song by themselves on the server (Whisper and Meta\'s MMS aligner), the voice separated from the music first when asked.',
+      /* #auto-end */
+      'A re-stamp mode, to correct stamps while the song plays.',
+      'The folder export takes the project along.',
+    ] },
+    { v: '1.0', date: '6 July 2026', title: 'Word Stamper', notes: [
+      'Stamp each word — or each line — as the song plays, and export SRT subtitles.',
+      'Keyboard shortcuts, and a help guide.',
+      'Save and load a project with its audio; start again; export a folder (.zip) with both SRTs and the audio.',
+    ] },
+  ];
+
+  function renderVersions() {
+    const body = $('versionsBody');
+    body.innerHTML = '';
+    VERSIONS.forEach((ver, k) => {
+      const sec = document.createElement('section');
+      sec.className = 'ver' + (k === 0 ? ' now' : '');
+      const h = document.createElement('h3');
+      h.textContent = 'v' + ver.v;
+      const d = document.createElement('span');
+      d.className = 'ver-date';
+      d.textContent = ver.date + (k === 0 ? ' — this version' : '');
+      h.appendChild(d);
+      const t = document.createElement('p');
+      t.className = 'ver-title';
+      t.textContent = ver.title;
+      const ul = document.createElement('ul');
+      for (const n of ver.notes) {
+        const li = document.createElement('li');
+        li.textContent = n;
+        ul.appendChild(li);
+      }
+      sec.append(h, t, ul);
+      body.appendChild(sec);
+    });
+  }
+  function openVersions() {
+    renderVersions();
+    $('versionsModal').classList.add('show');
+    $('versionsBody').scrollTop = 0;
   }
 
   // ---------- review: the lines worth a listen ----------
@@ -9001,6 +9158,10 @@
     $('helpModal').classList.add('show');
   });
   $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('show'));
+  $('versionBtn').textContent = 'v' + VERSIONS[0].v;
+  $('versionBtn').setAttribute('aria-label', 'Version ' + VERSIONS[0].v + ' — what\'s new');
+  $('versionBtn').addEventListener('click', openVersions);
+  $('versionsClose').addEventListener('click', () => $('versionsModal').classList.remove('show'));
   $('logoutBtn').addEventListener('click', () => {
     fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: '{}' }).finally(() => location.href = '/login');
@@ -9481,6 +9642,11 @@
     if ($('menuPanel').classList.contains('open') && e.code === 'Escape') {
       e.preventDefault();
       $('menuPanel').classList.remove('open');
+      return;
+    }
+    // --- what's new ---
+    if ($('versionsModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); $('versionsModal').classList.remove('show'); }
       return;
     }
     // --- help ---
