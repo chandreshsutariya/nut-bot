@@ -80,6 +80,10 @@ function client(port) {
     ck('cannot make themselves one', (await other('/api/admin/setadmin', { username: 'someone', admin: true })).status === 401 &&
       (await other('/api/versions')).status === 403);
 
+    const hv = ((await other('/api/health')).json || {}).versions || {};
+    ck('but is told which version each system is (' + Object.entries(hv).map(([k, v]) => k + ' ' + v).join(', ') + ')',
+      /^\d+\.\d+$/.test(hv.stamper || '') && /^\d+\.\d+$/.test(hv.sung || ''));
+
     console.log('\nthe admin panel');
     const users = (await admin('/api/admin/users')).json || {};
     const flag = n => (users.users || []).find(u => u.username === n).admin;
@@ -102,6 +106,26 @@ function client(port) {
     await again('/api/login', { username: 'nsswami', password: 'secret-1' });
     ck('nsswami is not made an admin again behind the panel\'s back', (await again('/api/versions')).status === 403);
     srv2.kill();
+    console.log('\nlogins off');
+    for (const [flags, who] of [[['--no-auth'], 'nobody'], [['--no-auth', '--local-admin'], 'the machine itself']]) {
+      const p2 = await freePort();
+      const s2 = spawn('python3', [path.join(ROOT, 'stamper_server.py'), '--host', '127.0.0.1', '--port', String(p2),
+        '--db', path.join(tmp, 'auth2.db'), ...flags], { stdio: 'ignore' });
+      const c2 = client(p2);
+      for (let i = 0; i < 100; i++) { try { await c2('/api/health'); break; } catch (e) { await sleep(150); } }
+      const h2 = (await c2('/api/health')).json || {};
+      const v2 = (await c2('/api/versions')).status;
+      if (flags.length === 1) {
+        ck('without --local-admin nobody is an admin, and the logs go to nobody (' + v2 + ')', h2.admin === false && v2 === 403);
+      } else {
+        ck('with --local-admin the person at the machine is one, and gets the logs', h2.admin === true && v2 === 200);
+        const proxied = await new Promise(res => http.get({ host: '127.0.0.1', port: p2, path: '/api/versions',
+          headers: { 'X-Forwarded-For': '203.0.113.9' } }, rs => { rs.resume(); res(rs.statusCode); }));
+        ck('but never a request a proxy passed on (' + proxied + ')', proxied === 403);
+      }
+      ck('either way everyone is told the versions', /^\d+\.\d+$/.test((h2.versions || {}).stamper || ''));
+      s2.kill();
+    }
   } catch (e) {
     ck('no errors: ' + e.message + '\n' + log.slice(-800), false);
   }

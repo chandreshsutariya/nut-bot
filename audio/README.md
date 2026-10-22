@@ -113,6 +113,11 @@ are created at `/admin`, and users made admins there (they see the update logs;
 nsswami is one from the start). Behind nginx with a certificate, see
 `setup_https.sh`.
 
+**After a `git pull`, restart the server.** It reads `stamper.html` fresh for
+every visit, but its own code only when it starts: until it is restarted the
+new page talks to the old server, and what the new page needs from it (the
+admin's update logs, a new endpoint) is not there.
+
 ## Videos made on the server
 
 When the app is opened from the server, **Export** sends the project there
@@ -304,7 +309,7 @@ kirtans: more English made by hand is the measure that counts, and the list of
 words it adds. `--self-test` checks the rules; `tests/english-lyrics.test.js`
 the tool.
 
-## Versions — the update logs, for admins
+## Versions — for everyone; the update logs, for admins
 
 Each system here carries a version, with a log of what every one of its
 versions brought — every change a note of its own, under a heading for what
@@ -312,24 +317,33 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.0 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.1 |
 | the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
-**Only admins see them.** The page holds none of it: the server sends the
-logs (`/api/versions`) to an admin alone, and only then does the page show the
-stamper's version under the title, the sung-lyrics tools' under the "These
-lyrics are" switch, and **What's new** — a tab per system, this version open
-and the rest folded, back to v1.0. Everyone else sees none of it, and the
-shareable `word-stamper.html`, which has no accounts, has none of it at all.
+**Everyone sees which version it is; only admins see the logs.** The
+stamper's version is under the title for everyone — in the shareable copy and
+the desktop app too — and the sung-lyrics and English tools' where they are
+used (under the "These lyrics are" switch, under ✨ Make English); the server
+tells everyone the versions (`/api/health`). The logs are not in the page: the
+server sends them (`/api/versions`) to an admin alone, and for an admin alone a
+version opens **What's new** — a tab per system, this version open and the
+rest folded, back to v1.0. For anyone else a version is only a label.
+
+The stamper's version is written in the page too (`APP_VERSION` in
+`stamper.html`), so the copy to share knows it: keep it the newest entry of
+`stamper_versions.py` — `version.test.js` fails when they differ.
 
 The admins are the admin login (the admin password, at `/admin`), nsswami
 from the start, and anyone ticked **Make admin** beside their name in the
 admin panel — where an admin can be taken off again, too. Who they are is kept
-in `stamper_auth.db`.
+in `stamper_auth.db`. With logins off nobody can be told apart, so nobody is
+an admin — except with `--local-admin`, which `run-local` passes: there the
+person at the machine itself is (never a request a proxy passed on). The
+desktop app, which is handed to others, does not pass it.
 
 With every change to a system, small or large, add an entry at the top of its
-log: a small change the next minor number (v5.0 → v5.1), a large one the next
+log: a small change the next minor number (v5.1 → v5.2), a large one the next
 major (v6.0). The sung-lyrics tools' entries also say how the version measured,
 and the stage and commit to go back to; their log prints on the command line:
 

@@ -1,10 +1,11 @@
 /*
- * The update logs — every system's What's new — are for admins alone. The
- * page holds none of them: an admin's page asks the server (/api/versions),
- * and only then shows the stamper's version under the title, the sung-lyrics
- * tools' under the lyrics switch, and What's new with a tab per system, each
- * version folded but this one, every change a note under a heading. Nobody
- * else sees any of it, and the shareable copy has none of it at all.
+ * Everyone sees which version this is — the stamper's under the title, the
+ * sung-lyrics and English tools' where they are used — but the update logs,
+ * every system's What's new, are for admins alone. The page holds no log: an
+ * admin's page asks the server (/api/versions), and for an admin alone a
+ * version opens What's new — a tab per system, each version folded but this
+ * one, every change a note under a heading. For anyone else a version is a
+ * label, and the shareable copy has the stamper's label and nothing more.
  * A stand-in server plays stamper_server.py, with the real lists
  * (stamper_versions.py, sung_lyrics_versions.py, english_lyrics_versions.py).
  *   cd audio/tests && node version.test.js
@@ -41,6 +42,12 @@ const labelSeen = page => page.evaluate(() => {
   const b = document.getElementById('versionBtn');
   return !!b && !b.hidden && b.getBoundingClientRect().width > 0;
 });
+// a version's label: what it says, whether it shows, and whether it opens anything
+const tagOf = (page, id) => page.evaluate(id => {
+  const b = document.getElementById(id);
+  return b ? { text: b.textContent, seen: !b.hidden && b.getBoundingClientRect().width > 0, opens: !b.disabled } : null;
+}, id);
+const NUMBERS = Object.fromEntries(SYSTEMS.map(x => [x.key, x.versions[0].v]));
 const newestFirst = vers => {
   const nums = vers.map(x => x.v.slice(1).split('.').map(Number));
   return nums.every((n, i) => i === 0 || n[0] < nums[i - 1][0] || (n[0] === nums[i - 1][0] && n[1] < nums[i - 1][1]));
@@ -51,7 +58,7 @@ function serve(admin, asked) {
   const html = fs.readFileSync(path.join(ROOT, 'stamper.html'), 'utf8');
   return http.createServer((rq, rs) => {
     const json = (o, code = 200) => { rs.writeHead(code, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(o)); };
-    if (rq.url.startsWith('/api/health')) return json({ ok: true, user: admin ? 'nsswami' : 'someone', admin });
+    if (rq.url.startsWith('/api/health')) return json({ ok: true, user: admin ? 'nsswami' : 'someone', admin, versions: NUMBERS });
     if (rq.url === '/api/versions') {
       asked.push(rq.url);
       return admin ? json({ systems: SYSTEMS }) : json({ error: 'the update logs are for admins' }, 403);
@@ -71,22 +78,34 @@ const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r('http:
   const src = fs.readFileSync(path.join(ROOT, 'stamper.html'), 'utf8');
   const notesOf = v => Array.isArray(v.notes) ? v.notes : Object.values(v.notes).flat();
   ck('none of the stamper\'s notes are in stamper.html', APP.every(v => notesOf(v).every(n => !src.includes(n))));
+  const own = (src.match(/const APP_VERSION = '([\d.]+)'/) || [])[1];
+  ck('the version the page says (' + own + ') is the log\'s newest (' + APP[0].v + ')', own === APP[0].v);
 
   console.log('\nopened from the disk: no server, so no admin');
   await page.goto(FULL); await sleep(500);
-  ck('no version under the title', !(await labelSeen(page)));
+  let v = await tagOf(page, 'versionBtn');
+  ck('the version shows under the title (' + v.text + ')', v.seen && v.text === 'v' + APP[0].v);
+  ck('but opens nothing', !v.opens);
 
   console.log('\nthe shareable copy');
   await page.goto(SHARE); await sleep(500);
-  ck('has no version label and no What\'s new at all', await page.evaluate(() =>
-    !document.getElementById('versionBtn') && !document.getElementById('versionsModal') && !document.getElementById('sungVersionBtn')));
+  v = await tagOf(page, 'versionBtn');
+  ck('shows the version too (' + v.text + '), opening nothing', v.seen && v.text === 'v' + APP[0].v && !v.opens);
+  ck('and has no What\'s new at all', await page.evaluate(() =>
+    !document.getElementById('versionsModal') && !document.getElementById('sungVersionBtn')));
 
   console.log('\nserved to someone who is not an admin');
   let asked = [];
   let srv = serve(false, asked);
   await page.goto(await listen(srv)); await sleep(900);
-  ck('no version under the title', !(await labelSeen(page)));
-  ck('none under the lyrics switch', await page.evaluate(() => document.getElementById('sungVersionBtn').hidden));
+  v = await tagOf(page, 'versionBtn');
+  ck('the version shows under the title (' + v.text + ')', v.seen && v.text === 'v' + APP[0].v);
+  const sv0 = await tagOf(page, 'sungVersionBtn'), ev0 = await tagOf(page, 'enVersionBtn');
+  ck('the tools\' versions where they are used (' + sv0.text + ', ' + (ev0 && ev0.text) + ')',
+    sv0.seen && sv0.text === 'Sung lyrics v' + NUMBERS.sung && (!NUMBERS.english || ev0.text === 'English lyrics v' + NUMBERS.english));
+  ck('none of them opens anything', !v.opens && !sv0.opens && !(ev0 && ev0.opens));
+  await page.evaluate(() => document.getElementById('versionBtn').click()); await sleep(300);
+  ck('a click on the version shows no log', !(await isOpen(page)));
   ck('and the page never asked for the logs', asked.length === 0);
   srv.close();
 
@@ -100,8 +119,9 @@ const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r('http:
     return { below: v.top >= t.bottom - 2, left: v.left < 120 };
   });
   ck('the page asked the server for the logs, once', asked.length === 1);
-  ck('the stamper\'s version shows under the title (' + label + ')',
-    await labelSeen(page) && label === 'v' + APP[0].v && box.below && box.left);
+  ck('the stamper\'s version shows under the title (' + label + '), and opens the log',
+    await labelSeen(page) && label === 'v' + APP[0].v && box.below && box.left &&
+    await page.evaluate(() => !document.getElementById('versionBtn').disabled));
   await page.click('#versionBtn'); await sleep(300);
   ck('clicking it opens What\'s new', await isOpen(page));
   const tabs = await page.evaluate(() => [...document.querySelectorAll('#versionTabs [data-log]')].map(t =>
@@ -147,6 +167,13 @@ const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r('http:
     document.querySelector('#versionTabs .on').dataset.log === 'sung'));
   await page.click('#versionsClose'); await sleep(300);
   ck('× closes it', !(await isOpen(page)));
+  if (NUMBERS.english) {
+    await page.evaluate(() => { document.getElementById('enDetails').open = true; }); await sleep(200);
+    await page.click('#enVersionBtn'); await sleep(300);
+    ck('the English tools\' version opens it on their tab', await isOpen(page) && await page.evaluate(() =>
+      document.querySelector('#versionTabs .on').dataset.log === 'english'));
+    await page.keyboard.press('Escape'); await sleep(300);
+  }
   await page.click('#versionBtn'); await sleep(300);
   ck('the version under the title opens on the stamper\'s tab again', await page.evaluate(() =>
     document.querySelector('#versionTabs .on').dataset.log === 'stamper'));

@@ -24,6 +24,31 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "5.1", "date": "22 October 2026", "title": "The version for everyone, the logs for admins",
+     "notes": {
+         "Which version": [
+             "Everyone sees which version this is: the stamper's under the title — in the shareable copy and the "
+             "desktop app too — the sung-lyrics tools' under the \"These lyrics are\" switch, and the English "
+             "tools' under ✨ Make English from the Gujarati.",
+             "For anyone but an admin a version is only a label; for an admin it opens What's new, the update "
+             "logs, on its system's tab.",
+             "The stamper's version is in the page itself (APP_VERSION, kept the same as this log's newest — a "
+             "test checks); the tools' come from the server, which now says every system's version to everyone "
+             "(/api/health) and the logs still to admins alone.",
+         ],
+         "Admins": [
+             "The admins are as before: the admin login at /admin, nsswami, and anyone ticked Make admin there.",
+             "Run on your own machine with run-local, the person at that machine is the admin and sees the logs "
+             "(--local-admin: logins are off there, so a request from the machine itself counts — never one "
+             "passed on by a proxy). The desktop app, which is handed to others, does not do this.",
+         ],
+         "Updating the server": [
+             "The server reads the page fresh for every visit but its own code only when it starts: after a git "
+             "pull, restart stamper_server.py, or the new page talks to the old server — which is why the "
+             "version and its log could vanish after an update. README says so.",
+         ],
+     }},
+
     {"v": "5.0", "date": "21 October 2026", "title": "The English tools in the stamper",
      "notes": {
          "The English of the lyrics as sung": [

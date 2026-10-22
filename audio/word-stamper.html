@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (2a0b339) by tools/make-share.js — do not edit
+  Generated from stamper.html (ff5ab1e) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -797,8 +797,14 @@
     background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
     font-variant-numeric: tabular-nums; letter-spacing: .01em;
   }
-  .kind-switch .kind-ver:hover { background: var(--fill-hover); color: var(--text); }
-  .kind-switch .kind-ver[hidden] { display: none; }
+  .kind-ver:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
+  .kind-ver[hidden] { display: none; }
+  /* the English tools' version, under the button that runs them */
+  #enVersionBtn {
+    display: block; margin: 4px auto 0; padding: 0 6px; min-height: 0; border-radius: var(--r-pill);
+    background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  }
   /* a line the lyrics tool was unsure of: marked until someone has listened */
   .line.review { border-color: var(--review); }
   .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
@@ -844,8 +850,10 @@
     background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
     font-variant-numeric: tabular-nums; letter-spacing: .01em;
   }
-  #versionBtn:hover { background: var(--fill-hover); color: var(--text); }
+  #versionBtn:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
   #versionBtn[hidden] { display: none; }
+  /* a version for everyone to read; it opens the update log for an admin alone */
+  #versionBtn:disabled, .kind-ver:disabled { opacity: 1; cursor: default; }
   #versionsBody {
     max-height: 68vh; overflow-y: auto; padding-right: 8px;
     font-size: 13.5px; line-height: 1.55; color: var(--text-2);
@@ -1600,6 +1608,7 @@
   <div id="topRow">
     <div class="brand">
       <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
+      <button id="versionBtn" disabled></button>
     </div>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
@@ -2736,6 +2745,18 @@
     updateEnLines();
     refreshReviewBtn();
   }
+
+  // ---------- versions: for everyone; what they brought, for admins ----------
+  // Which version this is shows to everyone: the stamper's under the title (in
+  // the shareable copy too), the sung-lyrics and English tools' where they are
+  // used. What each version brought — the update logs, stamper_versions.py and
+  // the tools' — is for admins alone: the server sends the logs to an admin
+  // and nobody else (/api/versions), and for an admin alone a version opens
+  // them. The page holds no log. Keep APP_VERSION the newest version in
+  // stamper_versions.py; version.test.js checks that they agree.
+  const APP_VERSION = '5.1';
+  $('versionBtn').textContent = 'v' + APP_VERSION;
+  $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
 
 
   // ---------- review: the lines worth a listen ----------

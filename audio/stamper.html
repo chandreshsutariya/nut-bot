@@ -839,8 +839,14 @@
     background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
     font-variant-numeric: tabular-nums; letter-spacing: .01em;
   }
-  .kind-switch .kind-ver:hover { background: var(--fill-hover); color: var(--text); }
-  .kind-switch .kind-ver[hidden] { display: none; }
+  .kind-ver:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
+  .kind-ver[hidden] { display: none; }
+  /* the English tools' version, under the button that runs them */
+  #enVersionBtn {
+    display: block; margin: 4px auto 0; padding: 0 6px; min-height: 0; border-radius: var(--r-pill);
+    background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  }
   /* a line the lyrics tool was unsure of: marked until someone has listened */
   .line.review { border-color: var(--review); }
   .line-head .reviewline, .line-head .reviewdone { opacity: 1; color: var(--review); background: var(--review-bg); }
@@ -886,8 +892,10 @@
     background: transparent; color: var(--dim); font-size: var(--t-micro, 11px);
     font-variant-numeric: tabular-nums; letter-spacing: .01em;
   }
-  #versionBtn:hover { background: var(--fill-hover); color: var(--text); }
+  #versionBtn:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
   #versionBtn[hidden] { display: none; }
+  /* a version for everyone to read; it opens the update log for an admin alone */
+  #versionBtn:disabled, .kind-ver:disabled { opacity: 1; cursor: default; }
   #versionsBody {
     max-height: 68vh; overflow-y: auto; padding-right: 8px;
     font-size: 13.5px; line-height: 1.55; color: var(--text-2);
@@ -1645,9 +1653,7 @@
   <div id="topRow">
     <div class="brand">
       <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
-      <!-- #server -->
-      <button id="versionBtn" hidden title="What's new — the update logs, which only admins see"></button>
-      <!-- #server-end -->
+      <button id="versionBtn" disabled></button>
     </div>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
@@ -1691,7 +1697,7 @@
       <span>These lyrics are</span>
       <label title="As the book prints them — first make the lyrics as sung from them"><input type="radio" name="lyricsKind" value="book" checked>As in the book</label>
       <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
-      <button id="sungVersionBtn" class="kind-ver" hidden title="The sung-lyrics tool's version — what each of its versions brought"></button>
+      <button id="sungVersionBtn" class="kind-ver" hidden disabled></button>
     </div>
     <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
@@ -1714,6 +1720,7 @@
       <!-- #auto -->
       <button id="makeEnBtn" class="quiet" style="width:100%;margin-top:6px;display:none;"
               title="Write the English of the Gujarati lyrics, Gujarati in English letters, line for line — every English line already here is kept where it fits its line — and mark the words to check"><svg class="i"><use href="#i-sparkles"/></svg>Make English from the Gujarati</button>
+      <button id="enVersionBtn" class="kind-ver" hidden disabled></button>
       <!-- #auto-end -->
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
         word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
@@ -2843,24 +2850,42 @@
     refreshReviewBtn();
   }
 
+  // ---------- versions: for everyone; what they brought, for admins ----------
+  // Which version this is shows to everyone: the stamper's under the title (in
+  // the shareable copy too), the sung-lyrics and English tools' where they are
+  // used. What each version brought — the update logs, stamper_versions.py and
+  // the tools' — is for admins alone: the server sends the logs to an admin
+  // and nobody else (/api/versions), and for an admin alone a version opens
+  // them. The page holds no log. Keep APP_VERSION the newest version in
+  // stamper_versions.py; version.test.js checks that they agree.
+  const APP_VERSION = '5.1';
+  $('versionBtn').textContent = 'v' + APP_VERSION;
+  $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
+
   /* #server */
-  // ---------- versions: the update logs, for admins ----------
-  // Every system's update log — the stamper's (stamper_versions.py), the
-  // sung-lyrics tools', the English tools' — comes from the server, which sends
-  // it to admins alone (/api/versions): the page holds none of it. For an
-  // admin, the stamper's version shows under the title, the sung-lyrics tools'
-  // under the lyrics switch, and What's new has a tab for each system.
   let updateLogs = [];                // [{key, name, versions}], newest version first in each
   const logOf = key => updateLogs.find(x => x.key === key);
+  // the versions of the tools the server has, shown where the tools are used
+  function showToolVersions(versions) {
+    for (const [id, key, name] of [['sungVersionBtn', 'sung', 'Sung lyrics'], ['enVersionBtn', 'english', 'English lyrics']]) {
+      const el = $(id);
+      if (!el || !versions || !versions[key]) continue;
+      el.textContent = name + ' v' + versions[key];
+      el.title = name + ' v' + versions[key];
+      el.hidden = false;
+    }
+  }
   function loadUpdateLogs() {
     fetch('/api/versions').then(r => r.ok ? r.json() : null).then(d => {
       if (!d || !Array.isArray(d.systems)) return;
       updateLogs = d.systems.filter(x => Array.isArray(x.versions) && x.versions.length);
-      const app = logOf('stamper');
-      if (app) {
-        $('versionBtn').textContent = 'v' + app.versions[0].v;
-        $('versionBtn').setAttribute('aria-label', 'Version ' + app.versions[0].v + " — what's new");
-        $('versionBtn').hidden = false;
+      // for an admin, each version opens its log
+      const opens = [['versionBtn', 'stamper', 'Word Stamper'], ['sungVersionBtn', 'sung', 'Sung lyrics'],
+                     ['enVersionBtn', 'english', 'English lyrics']];
+      for (const [id, key, name] of opens) {
+        if (!$(id) || !logOf(key)) continue;
+        $(id).disabled = false;
+        $(id).title = name + " v" + logOf(key).versions[0].v + " — what's new: what every version brought (admins)";
       }
       const tabs = $('versionTabs');
       tabs.innerHTML = '';
@@ -2874,11 +2899,6 @@
         tabs.appendChild(t);
       }
       tabs.hidden = updateLogs.length < 2;
-      const sung = logOf('sung');
-      if (sung && $('sungVersionBtn')) {
-        $('sungVersionBtn').textContent = 'Sung lyrics v' + sung.versions[0].v;
-        $('sungVersionBtn').hidden = false;
-      }
     }).catch(() => {});
   }
   function showLog(key) {
@@ -4346,6 +4366,7 @@
       /* #server */
       if (d && d.fonts && Object.keys(d.fonts).length) vidUseServedFonts(d.fonts);
       if (d && d.ok) vidServerCheck(d, 0);
+      if (d && d.versions) showToolVersions(d.versions);
       if (d && d.admin) loadUpdateLogs();     // the update logs are for admins alone
       /* #server-end */
       if (d && d.user) {              // served with a login session
@@ -9454,6 +9475,7 @@
   /* #server */
   $('versionBtn').addEventListener('click', () => openVersions('stamper'));
   $('sungVersionBtn').addEventListener('click', () => openVersions('sung'));
+  $('enVersionBtn').addEventListener('click', () => openVersions('english'));
   $('versionsClose').addEventListener('click', () => $('versionsModal').classList.remove('show'));
   /* #server-end */
   $('logoutBtn').addEventListener('click', () => {

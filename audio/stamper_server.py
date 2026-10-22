@@ -22,7 +22,9 @@ Run:
 API (used by stamper.html; same-origin only):
     GET  /                → stamper.html (302 to /login when not signed in)
     GET  /login, /admin   → auth pages
-    GET  /api/health      → {ok, model, language, user, admin}
+    GET  /api/health      → {ok, model, language, user, admin, versions}
+                                      versions: each system's version number,
+                                      for everyone; admin: whether this is one
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
     POST /api/sung        → {job}     body: {audioName, audio: dataURL,
@@ -140,6 +142,11 @@ def update_logs():
             continue
         out.append({"key": key, "name": name, "versions": versions})
     return out
+
+
+def version_numbers():
+    """Which version each system is: for everyone, unlike what they brought."""
+    return {x["key"]: x["versions"][0]["v"] for x in update_logs()}
 
 
 QUEUE = []
@@ -263,9 +270,20 @@ class Handler(BaseHTTPRequestHandler):
             return {"username": "", "role": "user"}
         return auth.get_session(auth.token_from_headers(self.headers))
 
-    # an admin sees the update logs: the admin login, or a user made one
+    # An admin sees the update logs: the admin login, or a user made one. With
+    # logins off nobody can be told from anybody, so nobody is — unless
+    # --local-admin says the person at this very machine is (run-local does):
+    # a request from the machine itself, not passed on by a proxy, which would
+    # make everyone look local.
     def _is_admin(self):
-        return not ARGS.no_auth and auth.is_admin(self._session())
+        if ARGS.no_auth:
+            return bool(ARGS.local_admin) and self._from_here()
+        return auth.is_admin(self._session())
+
+    def _from_here(self):
+        if self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP"):
+            return False
+        return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
     def _require_admin(self):
         s = self._session()
@@ -308,7 +326,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "model": ARGS.model,
                              "language": ARGS.language, "user": s["username"],
                              "render": render.available(), "renderWhy": render.reason(),
-                             "fonts": render.fonts(), "admin": self._is_admin()})
+                             "fonts": render.fonts(), "admin": self._is_admin(),
+                             "versions": version_numbers()})
         elif path == "/api/versions":
             if not self._session():
                 self._json(401, {"error": "login required"})
@@ -626,6 +645,9 @@ def main():
                     help="SQLite file for users/invites/sessions")
     ap.add_argument("--no-auth", action="store_true",
                     help="disable login entirely (trusted-network mode)")
+    ap.add_argument("--local-admin", action="store_true",
+                    help="with --no-auth: the person at this machine is an admin and sees the update "
+                         "logs (requests from the machine itself, not through a proxy); run-local does this")
     ap.add_argument("--set-admin-password", metavar="PW",
                     help="set/replace the admin password, then serve normally")
     ap.add_argument("--render-max-memory", type=float, default=12, metavar="GB",

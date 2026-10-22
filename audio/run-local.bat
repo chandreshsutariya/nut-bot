@@ -54,4 +54,4 @@ echo   Stamping, SRT and video export need no server at all - you can also
 echo   just double-click stamper.html. This is here for Auto stamp, and to
 echo   make the videos with x264 here, the same from any device.
 echo.
-python stamper_server.py --no-auth %*
+python stamper_server.py --no-auth --local-admin %*

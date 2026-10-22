@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 VENV=.venv
-AUTH="--no-auth"
+AUTH="--no-auth --local-admin"     # no logins; the person at this machine sees the update logs
 ARGS=()
 for a in "$@"; do
   if [ "$a" = "--auth" ]; then AUTH=""; else ARGS+=("$a"); fi
