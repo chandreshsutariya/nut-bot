@@ -894,8 +894,8 @@
   }
   #versionBtn:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
   #versionBtn[hidden] { display: none; }
-  /* a version for everyone to read; it opens the update log for an admin alone */
-  #versionBtn:disabled, .kind-ver:disabled { opacity: 1; cursor: default; }
+  /* a version for everyone to read; it opens the update log for an admin alone,
+     and tells anyone else why it does not */
   #versionsBody {
     max-height: 68vh; overflow-y: auto; padding-right: 8px;
     font-size: 13.5px; line-height: 1.55; color: var(--text-2);
@@ -1653,7 +1653,7 @@
   <div id="topRow">
     <div class="brand">
       <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
-      <button id="versionBtn" disabled></button>
+      <button id="versionBtn"></button>
     </div>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
@@ -1697,7 +1697,7 @@
       <span>These lyrics are</span>
       <label title="As the book prints them — first make the lyrics as sung from them"><input type="radio" name="lyricsKind" value="book" checked>As in the book</label>
       <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
-      <button id="sungVersionBtn" class="kind-ver" hidden disabled></button>
+      <button id="sungVersionBtn" class="kind-ver" hidden></button>
     </div>
     <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
@@ -1720,7 +1720,7 @@
       <!-- #auto -->
       <button id="makeEnBtn" class="quiet" style="width:100%;margin-top:6px;display:none;"
               title="Write the English of the Gujarati lyrics, Gujarati in English letters, line for line — every English line already here is kept where it fits its line — and mark the words to check"><svg class="i"><use href="#i-sparkles"/></svg>Make English from the Gujarati</button>
-      <button id="enVersionBtn" class="kind-ver" hidden disabled></button>
+      <button id="enVersionBtn" class="kind-ver" hidden></button>
       <!-- #auto-end -->
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
         word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
@@ -2674,12 +2674,12 @@
     });
 
   // ---------- helpers ----------
-  function toast(msg, err = false) {
+  function toast(msg, err = false, ms = 2600) {
     const t = $('toast');
     t.textContent = msg;
     t.className = 'show' + (err ? ' err' : '');
     clearTimeout(toast._h);
-    toast._h = setTimeout(() => t.className = '', 2600);
+    toast._h = setTimeout(() => t.className = '', ms);
   }
 
   function fmtClock(sec) {
@@ -2858,9 +2858,29 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.1';
+  const APP_VERSION = '5.2';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
+  // what the server said of this visitor (/api/health): undefined while it is
+  // asked, null with no server to ask
+  let serverHealth = location.protocol.startsWith('http') ? undefined : null;
+
+  // A version clicked: What's new for an admin; for anyone else, why not — so
+  // that a click never comes to nothing.
+  function versionClicked(key) {
+    /* #server */
+    if (updateLogs.length) { openVersions(key); return; }
+    /* #server-end */
+    const h = serverHealth;
+    if (h === undefined) toast('One moment — the server is still being asked who you are');
+    else if (!h) toast('What each version brought is shown on the stamper server, to its admins');
+    else if (!('versions' in h))
+      toast('The server is still running its code from before the update: restart stamper_server.py, then reload this page', true, 7000);
+    else if (h.admin) toast('The update logs did not load — reload the page to try again', true, 5000);
+    else if (!h.user)
+      toast('Logins are off on this server, so it cannot tell who is an admin: start it with --local-admin (run-local does) to be one at its machine', true, 8000);
+    else toast('What each version brought is for admins — you are signed in as ' + h.user, false, 5000);
+  }
 
   /* #server */
   let updateLogs = [];                // [{key, name, versions}], newest version first in each
@@ -2884,7 +2904,6 @@
                      ['enVersionBtn', 'english', 'English lyrics']];
       for (const [id, key, name] of opens) {
         if (!$(id) || !logOf(key)) continue;
-        $(id).disabled = false;
         $(id).title = name + " v" + logOf(key).versions[0].v + " — what's new: what every version brought (admins)";
       }
       const tabs = $('versionTabs');
@@ -4354,6 +4373,7 @@
   function initServer() {
     if (!location.protocol.startsWith('http')) return; // needs the server
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
+      serverHealth = d;
       /* #auto */
       if (d && d.ok) {
         $('autoSection').style.display = '';
@@ -4374,7 +4394,7 @@
         $('logoutBtn').innerHTML = ic('logout');
         $('logoutBtn').append('Logout — ' + d.user);
       }
-    }).catch(() => {});
+    }).catch(() => { serverHealth = null; });
   }
 
   /* #auto */
@@ -9472,10 +9492,12 @@
     $('helpModal').classList.add('show');
   });
   $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('show'));
+  $('versionBtn').addEventListener('click', () => versionClicked('stamper'));
+  /* #auto */
+  $('sungVersionBtn').addEventListener('click', () => versionClicked('sung'));
+  $('enVersionBtn').addEventListener('click', () => versionClicked('english'));
+  /* #auto-end */
   /* #server */
-  $('versionBtn').addEventListener('click', () => openVersions('stamper'));
-  $('sungVersionBtn').addEventListener('click', () => openVersions('sung'));
-  $('enVersionBtn').addEventListener('click', () => openVersions('english'));
   $('versionsClose').addEventListener('click', () => $('versionsModal').classList.remove('show'));
   /* #server-end */
   $('logoutBtn').addEventListener('click', () => {

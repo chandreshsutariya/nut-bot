@@ -24,6 +24,21 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "5.2", "date": "22 October 2026", "title": "A version always answers",
+     "notes": {
+         "Clicking a version": [
+             "A version clicked by an admin opens What's new, as before; clicked by anyone else it no longer "
+             "comes to nothing, but says why the logs do not open.",
+             "Opened from the disk or as the shareable copy: the logs are on the stamper server, for its admins.",
+             "Signed in, not an admin: the logs are for admins, and who you are signed in as.",
+             "A server still running its code from before an update: restart stamper_server.py, then reload — "
+             "the page is read fresh on every visit, the server's code only when it starts.",
+             "A server with logins off: it cannot tell who is an admin; start it with --local-admin (run-local "
+             "does) to be one at its machine.",
+             "Each message stays up long enough to read.",
+         ],
+     }},
+
     {"v": "5.1", "date": "22 October 2026", "title": "The version for everyone, the logs for admins",
      "notes": {
          "Which version": [

@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (ff5ab1e) by tools/make-share.js — do not edit
+  Generated from stamper.html (b2dc7f6) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -852,8 +852,8 @@
   }
   #versionBtn:not(:disabled):hover { background: var(--fill-hover); color: var(--text); }
   #versionBtn[hidden] { display: none; }
-  /* a version for everyone to read; it opens the update log for an admin alone */
-  #versionBtn:disabled, .kind-ver:disabled { opacity: 1; cursor: default; }
+  /* a version for everyone to read; it opens the update log for an admin alone,
+     and tells anyone else why it does not */
   #versionsBody {
     max-height: 68vh; overflow-y: auto; padding-right: 8px;
     font-size: 13.5px; line-height: 1.55; color: var(--text-2);
@@ -1608,7 +1608,7 @@
   <div id="topRow">
     <div class="brand">
       <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
-      <button id="versionBtn" disabled></button>
+      <button id="versionBtn"></button>
     </div>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
@@ -2570,12 +2570,12 @@
     });
 
   // ---------- helpers ----------
-  function toast(msg, err = false) {
+  function toast(msg, err = false, ms = 2600) {
     const t = $('toast');
     t.textContent = msg;
     t.className = 'show' + (err ? ' err' : '');
     clearTimeout(toast._h);
-    toast._h = setTimeout(() => t.className = '', 2600);
+    toast._h = setTimeout(() => t.className = '', ms);
   }
 
   function fmtClock(sec) {
@@ -2754,9 +2754,26 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.1';
+  const APP_VERSION = '5.2';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
+  // what the server said of this visitor (/api/health): undefined while it is
+  // asked, null with no server to ask
+  let serverHealth = location.protocol.startsWith('http') ? undefined : null;
+
+  // A version clicked: What's new for an admin; for anyone else, why not — so
+  // that a click never comes to nothing.
+  function versionClicked(key) {
+    const h = serverHealth;
+    if (h === undefined) toast('One moment — the server is still being asked who you are');
+    else if (!h) toast('What each version brought is shown on the stamper server, to its admins');
+    else if (!('versions' in h))
+      toast('The server is still running its code from before the update: restart stamper_server.py, then reload this page', true, 7000);
+    else if (h.admin) toast('The update logs did not load — reload the page to try again', true, 5000);
+    else if (!h.user)
+      toast('Logins are off on this server, so it cannot tell who is an admin: start it with --local-admin (run-local does) to be one at its machine', true, 8000);
+    else toast('What each version brought is for admins — you are signed in as ' + h.user, false, 5000);
+  }
 
 
   // ---------- review: the lines worth a listen ----------
@@ -4133,12 +4150,13 @@
   function initServer() {
     if (!location.protocol.startsWith('http')) return; // needs the server
     fetch('/api/health').then(r => r.ok ? r.json() : null).then(d => {
+      serverHealth = d;
       if (d && d.user) {              // served with a login session
         $('logoutBtn').style.display = '';
         $('logoutBtn').innerHTML = ic('logout');
         $('logoutBtn').append('Logout — ' + d.user);
       }
-    }).catch(() => {});
+    }).catch(() => { serverHealth = null; });
   }
 
 
@@ -8777,6 +8795,7 @@
     $('helpModal').classList.add('show');
   });
   $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('show'));
+  $('versionBtn').addEventListener('click', () => versionClicked('stamper'));
   $('logoutBtn').addEventListener('click', () => {
     fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: '{}' }).finally(() => location.href = '/login');

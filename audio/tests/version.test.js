@@ -5,7 +5,9 @@
  * admin's page asks the server (/api/versions), and for an admin alone a
  * version opens What's new — a tab per system, each version folded but this
  * one, every change a note under a heading. For anyone else a version is a
- * label, and the shareable copy has the stamper's label and nothing more.
+ * label which, clicked, says why it opens nothing — no server, a server
+ * still on its old code, logins off, or not an admin — and the shareable copy
+ * has the stamper's label and nothing more.
  * A stand-in server plays stamper_server.py, with the real lists
  * (stamper_versions.py, sung_lyrics_versions.py, english_lyrics_versions.py).
  *   cd audio/tests && node version.test.js
@@ -45,7 +47,7 @@ const labelSeen = page => page.evaluate(() => {
 // a version's label: what it says, whether it shows, and whether it opens anything
 const tagOf = (page, id) => page.evaluate(id => {
   const b = document.getElementById(id);
-  return b ? { text: b.textContent, seen: !b.hidden && b.getBoundingClientRect().width > 0, opens: !b.disabled } : null;
+  return b ? { text: b.textContent, seen: !b.hidden && b.getBoundingClientRect().width > 0 } : null;
 }, id);
 const NUMBERS = Object.fromEntries(SYSTEMS.map(x => [x.key, x.versions[0].v]));
 const newestFirst = vers => {
@@ -53,12 +55,19 @@ const newestFirst = vers => {
   return nums.every((n, i) => i === 0 || n[0] < nums[i - 1][0] || (n[0] === nums[i - 1][0] && n[1] < nums[i - 1][1]));
 };
 
-// a stand-in for stamper_server.py, to an admin or not
-function serve(admin, asked) {
+// clicked: does What's new open, and what does the page say
+async function click(page, id) {
+  await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+  await page.evaluate(id => document.getElementById(id).click(), id); await sleep(300);
+  return { open: await isOpen(page), said: await page.evaluate(() => document.getElementById('toast').textContent) };
+}
+
+// a stand-in for stamper_server.py, to an admin or not; health: what it says of the visitor
+function serve(admin, asked, health) {
   const html = fs.readFileSync(path.join(ROOT, 'stamper.html'), 'utf8');
   return http.createServer((rq, rs) => {
     const json = (o, code = 200) => { rs.writeHead(code, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(o)); };
-    if (rq.url.startsWith('/api/health')) return json({ ok: true, user: admin ? 'nsswami' : 'someone', admin, versions: NUMBERS });
+    if (rq.url.startsWith('/api/health')) return json(health || { ok: true, user: admin ? 'nsswami' : 'someone', admin, versions: NUMBERS });
     if (rq.url === '/api/versions') {
       asked.push(rq.url);
       return admin ? json({ systems: SYSTEMS }) : json({ error: 'the update logs are for admins' }, 403);
@@ -85,12 +94,14 @@ const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r('http:
   await page.goto(FULL); await sleep(500);
   let v = await tagOf(page, 'versionBtn');
   ck('the version shows under the title (' + v.text + ')', v.seen && v.text === 'v' + APP[0].v);
-  ck('but opens nothing', !v.opens);
+  let c = await click(page, 'versionBtn');
+  ck('clicked, it says the logs are on the stamper server (' + c.said + ')', !c.open && /stamper server/.test(c.said));
 
   console.log('\nthe shareable copy');
   await page.goto(SHARE); await sleep(500);
   v = await tagOf(page, 'versionBtn');
-  ck('shows the version too (' + v.text + '), opening nothing', v.seen && v.text === 'v' + APP[0].v && !v.opens);
+  c = await page.evaluate(() => { document.getElementById('versionBtn').click(); return document.getElementById('toast').textContent; });
+  ck('shows the version too (' + v.text + '), and says where the logs are', v.seen && v.text === 'v' + APP[0].v && /stamper server/.test(c));
   ck('and has no What\'s new at all', await page.evaluate(() =>
     !document.getElementById('versionsModal') && !document.getElementById('sungVersionBtn')));
 
@@ -103,11 +114,24 @@ const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r('http:
   const sv0 = await tagOf(page, 'sungVersionBtn'), ev0 = await tagOf(page, 'enVersionBtn');
   ck('the tools\' versions where they are used (' + sv0.text + ', ' + (ev0 && ev0.text) + ')',
     sv0.seen && sv0.text === 'Sung lyrics v' + NUMBERS.sung && (!NUMBERS.english || ev0.text === 'English lyrics v' + NUMBERS.english));
-  ck('none of them opens anything', !v.opens && !sv0.opens && !(ev0 && ev0.opens));
-  await page.evaluate(() => document.getElementById('versionBtn').click()); await sleep(300);
-  ck('a click on the version shows no log', !(await isOpen(page)));
+  c = await click(page, 'versionBtn');
+  ck('a click shows no log, and says they are for admins (' + c.said + ')', !c.open && /for admins/.test(c.said) && /someone/.test(c.said));
+  const cs = await click(page, 'sungVersionBtn');
+  ck('so does a tool\'s version', !cs.open && /for admins/.test(cs.said));
   ck('and the page never asked for the logs', asked.length === 0);
   srv.close();
+
+  console.log('\nwhy a version opens nothing, said');
+  for (const [what, health, want] of [
+    ['a server still on its code from before the update', { ok: true, user: 'nsswami' }, /restart stamper_server\.py/],
+    ['a server with logins off', { ok: true, user: '', admin: false, versions: NUMBERS }, /--local-admin/],
+  ]) {
+    srv = serve(false, [], health);
+    await page.goto(await listen(srv)); await sleep(900);
+    c = await click(page, 'versionBtn');
+    ck(what + ': ' + c.said, !c.open && want.test(c.said));
+    srv.close();
+  }
 
   console.log('\nserved to an admin');
   asked = [];
