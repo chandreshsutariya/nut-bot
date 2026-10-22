@@ -10,7 +10,8 @@ Model:
   * the admin password is generated on first run (printed to the console) and
     can be changed with:  python3 stamper_server.py --set-admin-password NEW
   * admins see the update logs (What's new) of every system: the admin login,
-    and the users ticked Admin in the admin panel — nsswami from the start
+    chandreshjsutariya and nsswami always, and the users ticked Admin in the
+    admin panel
 """
 
 import hashlib
@@ -42,10 +43,10 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, username TEXT,
 """
 
 
-# Who the admins are, beside the admin login: usernames, kept in the database
-# and changed from the admin panel. These are admins from the very first run
-# (and on a server that had none yet); taken off in the panel, they stay off.
-FIRST_ADMINS = ["nsswami"]
+# Who the admins are, beside the admin login. These two always are, whatever
+# the panel says; anyone else is one when ticked Admin in the admin panel (kept
+# in the database, meta 'admins').
+OWNERS = ("chandreshjsutariya", "nsswami")
 
 
 def _hash(password, salt):
@@ -60,9 +61,6 @@ def init(db_path):
     _conn.executescript(_SCHEMA)
     _conn.commit()
     with _lock:
-        if not _conn.execute("SELECT 1 FROM meta WHERE k='admins'").fetchone():
-            _conn.execute("INSERT INTO meta VALUES ('admins', ?)", (json.dumps(FIRST_ADMINS),))
-            _conn.commit()
         row = _conn.execute("SELECT v FROM meta WHERE k='admin_hash'").fetchone()
     if row:
         return None
@@ -182,32 +180,39 @@ def list_users():
         rows = _conn.execute(
             "SELECT username, invite, created FROM users ORDER BY created").fetchall()
     names = {a.lower() for a in admins()}
-    return [{"username": u, "invite": i, "created": c, "admin": u.lower() in names} for u, i, c in rows]
+    return [{"username": u, "invite": i, "created": c, "admin": u.lower() in names,
+             "always": u.lower() in OWNERS} for u, i, c in rows]
 
 
 # -------------------------------------------------------------------- admins
 def admins():
-    """The usernames that are admins (the admin login is one besides)."""
+    """The usernames that are admins (the admin login is one besides): the
+    owners, always, then whoever the panel made one."""
     with _lock:
         row = _conn.execute("SELECT v FROM meta WHERE k='admins'").fetchone()
-    return json.loads(row[0]) if row else list(FIRST_ADMINS)
+    made = json.loads(row[0]) if row else []
+    return list(OWNERS) + [a for a in made if a.lower() not in OWNERS]
 
 
 def set_admin(username, on):
-    """Make a username an admin, or not; returns the admins as they now are."""
+    """Make a username an admin, or not; returns the admins as they now are.
+    The owners stay admins whatever is asked."""
     username = (username or "").strip()
-    now = [a for a in admins() if a.lower() != username.lower()]
-    if on and username:
+    with _lock:
+        row = _conn.execute("SELECT v FROM meta WHERE k='admins'").fetchone()
+    made = json.loads(row[0]) if row else []
+    now = [a for a in made if a.lower() != username.lower() and a.lower() not in OWNERS]
+    if on and username and username.lower() not in OWNERS:
         now.append(username)
     now.sort(key=str.lower)
     with _lock:
         _conn.execute("INSERT OR REPLACE INTO meta VALUES ('admins', ?)", (json.dumps(now),))
         _conn.commit()
-    return now
+    return admins()
 
 
 def is_admin(session):
-    """Whether a session is an admin's: the admin login, or a user made one."""
+    """Whether a session is an admin's: the admin login, an owner, or a user made one."""
     if not session:
         return False
     if session.get("role") == "admin":
@@ -391,7 +396,7 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
       <tbody id="userRows"></tbody></table>
     <div class="hint" id="adminsNote"></div>
     <div class="hint">Admins see the update logs — What's new — of every system in the stamper;
-      nobody else does. The admin login is always an admin.</div>
+      nobody else does. The admin login, chandreshjsutariya and nsswami always are.</div>
     <div class="hint">Each invite code allows exactly one signup, then expires.
       Revoking works only on unused codes. Deleting a user also logs them out
       everywhere. Change the admin password with
@@ -422,8 +427,9 @@ ADMIN_PAGE = ("""<!DOCTYPE html>
     $('userRows').innerHTML = us.data.users.map(u =>
       '<tr><td><b>' + u.username + '</b></td><td class="dim">' + fmt(u.created) +
       '</td><td class="code">' + (u.invite || '') + '</td>' +
-      '<td><button class="small" data-admin="' + u.username + '" data-on="' + (u.admin ? 1 : 0) + '">' +
-        (u.admin ? '✓ Admin' : 'Make admin') + '</button></td>' +
+      '<td>' + (u.always ? '<span class="dim" title="Always an admin">✓ Admin, always</span>'
+        : '<button class="small" data-admin="' + u.username + '" data-on="' + (u.admin ? 1 : 0) + '">' +
+          (u.admin ? '✓ Admin' : 'Make admin') + '</button>') + '</td>' +
       '<td><button class="small danger" data-del="' + u.username + '">Delete</button></td></tr>'
     ).join('') || '<tr><td colspan="5" class="dim">no users yet</td></tr>';
     const have = new Set(us.data.users.map(u => u.username.toLowerCase()));

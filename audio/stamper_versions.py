@@ -24,6 +24,19 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "5.3", "date": "22 October 2026", "title": "chandreshjsutariya and nsswami, admins always",
+     "notes": {
+         "Admins": [
+             "Signed in as chandreshjsutariya or nsswami, a version opens What's new: both are admins always, "
+             "with nothing to tick. Before, nsswami alone was put on the list, so chandreshjsutariya was told the "
+             "logs are for admins.",
+             "The admin panel shows them as \"✓ Admin, always\", with no switch: neither can be taken off, there "
+             "or by asking the server (it says so).",
+             "Anyone else is still made an admin, or not, with the panel's switch; the admin login still is one.",
+             "A server that already kept a list of admins keeps it: the two are added to whatever it holds.",
+         ],
+     }},
+
     {"v": "5.2", "date": "22 October 2026", "title": "A version always answers",
      "notes": {
          "Clicking a version": [

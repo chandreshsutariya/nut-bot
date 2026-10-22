@@ -110,7 +110,7 @@ a machine that has already run it:
 
 The admin password is generated and printed on the **first** run. Invite codes
 are created at `/admin`, and users made admins there (they see the update logs;
-nsswami is one from the start). Behind nginx with a certificate, see
+chandreshjsutariya and nsswami always are). Behind nginx with a certificate, see
 `setup_https.sh`.
 
 **After a `git pull`, restart the server.** It reads `stamper.html` fresh for
@@ -317,7 +317,7 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.1 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.3 |
 | the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
@@ -334,16 +334,17 @@ The stamper's version is written in the page too (`APP_VERSION` in
 `stamper.html`), so the copy to share knows it: keep it the newest entry of
 `stamper_versions.py` — `version.test.js` fails when they differ.
 
-The admins are the admin login (the admin password, at `/admin`), nsswami
-from the start, and anyone ticked **Make admin** beside their name in the
-admin panel — where an admin can be taken off again, too. Who they are is kept
-in `stamper_auth.db`. With logins off nobody can be told apart, so nobody is
+The admins are the admin login (the admin password, at `/admin`),
+chandreshjsutariya and nsswami — always, with nothing to tick (`OWNERS` in
+`stamper_auth.py`) — and anyone ticked **Make admin** beside their name in the
+admin panel, where they can be taken off again too. Who the panel made one is
+kept in `stamper_auth.db`. With logins off nobody can be told apart, so nobody is
 an admin — except with `--local-admin`, which `run-local` passes: there the
 person at the machine itself is (never a request a proxy passed on). The
 desktop app, which is handed to others, does not pass it.
 
 With every change to a system, small or large, add an entry at the top of its
-log: a small change the next minor number (v5.1 → v5.2), a large one the next
+log: a small change the next minor number (v5.3 → v5.4), a large one the next
 major (v6.0). The sung-lyrics tools' entries also say how the version measured,
 and the stage and commit to go back to; their log prints on the command line:
 

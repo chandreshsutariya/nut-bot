@@ -618,6 +618,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not name:
                     self._json(400, {"error": "no username"})
                     return
+                if name.lower() in auth.OWNERS and not payload.get("admin"):
+                    self._json(400, {"error": name + " is always an admin"})
+                    return
                 self._json(200, {"ok": True, "admins": auth.set_admin(name, bool(payload.get("admin")))})
         elif path == "/api/admin/deluser":
             if self._require_admin():

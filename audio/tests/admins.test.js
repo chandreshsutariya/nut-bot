@@ -1,7 +1,7 @@
 /*
  * Who may read the update logs, on the real stamper_server.py: admins, and
- * nobody else. The admin login is one; nsswami is one from the start; the
- * admin panel makes a user one, or not. A throwaway accounts file (--db), so
+ * nobody else. The admin login is one; chandreshjsutariya and nsswami always
+ * are; the admin panel makes anyone else one, or not. A throwaway accounts file (--db), so
  * nothing real is touched.
  *   cd audio/tests && node admins.test.js
  */
@@ -64,12 +64,16 @@ function client(port) {
       v.status === 200 && keys[0] === 'stamper' && keys.includes('sung') &&
       v.json.systems.every(x => x.versions.length && x.versions[x.versions.length - 1].v === '1.0'));
 
-    console.log('\nnsswami, an admin from the start');
+    console.log('\nchandreshjsutariya and nsswami, admins always');
     const code1 = (await admin('/api/admin/invite', {})).json.code;
     const ns = client(port);
-    ck('signs up', (await ns('/api/signup', { username: 'nsswami', password: 'secret-1', invite: code1 })).status === 200);
+    ck('nsswami signs up', (await ns('/api/signup', { username: 'nsswami', password: 'secret-1', invite: code1 })).status === 200);
     ck('the health check says admin', ((await ns('/api/health')).json || {}).admin === true);
     ck('and gets the logs', (await ns('/api/versions')).status === 200);
+    const code0 = (await admin('/api/admin/invite', {})).json.code;
+    const cs = client(port);
+    ck('chandreshjsutariya signs up', (await cs('/api/signup', { username: 'chandreshjsutariya', password: 'secret-0', invite: code0 })).status === 200);
+    ck('and is an admin too, with the logs', ((await cs('/api/health')).json || {}).admin === true && (await cs('/api/versions')).status === 200);
 
     console.log('\nsomeone else');
     const code2 = (await admin('/api/admin/invite', {})).json.code;
@@ -87,13 +91,17 @@ function client(port) {
     console.log('\nthe admin panel');
     const users = (await admin('/api/admin/users')).json || {};
     const flag = n => (users.users || []).find(u => u.username === n).admin;
-    ck('lists who is an admin', flag('nsswami') === true && flag('someone') === false && (users.admins || []).includes('nsswami'));
+    const always = n => (users.users || []).find(u => u.username === n).always;
+    ck('lists who is an admin', flag('nsswami') === true && flag('chandreshjsutariya') === true && flag('someone') === false &&
+      (users.admins || []).includes('nsswami'));
+    ck('and who always is', always('nsswami') === true && always('chandreshjsutariya') === true && always('someone') === false);
     ck('makes someone an admin', (await admin('/api/admin/setadmin', { username: 'someone', admin: true })).status === 200 &&
       (await other('/api/versions')).status === 200 && ((await other('/api/health')).json || {}).admin === true);
     ck('and takes it away again', (await admin('/api/admin/setadmin', { username: 'someone', admin: false })).status === 200 &&
       (await other('/api/versions')).status === 403);
-    await admin('/api/admin/setadmin', { username: 'nsswami', admin: false });
-    ck('nsswami too, if asked — and it stays that way', (await ns('/api/versions')).status === 403);
+    const off = await admin('/api/admin/setadmin', { username: 'nsswami', admin: false });
+    ck('but cannot take nsswami off (' + ((off.json || {}).error || off.status) + ')', off.status === 400 && (await ns('/api/versions')).status === 200);
+    await admin('/api/admin/setadmin', { username: 'someone', admin: true });
 
     console.log('\nafter a restart');
     srv.kill(); await sleep(400);
@@ -104,7 +112,10 @@ function client(port) {
     }
     const again = client(port);
     await again('/api/login', { username: 'nsswami', password: 'secret-1' });
-    ck('nsswami is not made an admin again behind the panel\'s back', (await again('/api/versions')).status === 403);
+    ck('nsswami is still an admin', (await again('/api/versions')).status === 200);
+    const again2 = client(port);
+    await again2('/api/login', { username: 'someone', password: 'secret-2' });
+    ck('and so is the one the panel made one', (await again2('/api/versions')).status === 200);
     srv2.kill();
     console.log('\nlogins off');
     for (const [flags, who] of [[['--no-auth'], 'nobody'], [['--no-auth', '--local-admin'], 'the machine itself']]) {
