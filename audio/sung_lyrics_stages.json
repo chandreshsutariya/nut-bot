@@ -721,6 +721,97 @@
     "lines_in_book_words": 0.8239,
     "words": 0.9387
    }
+  },
+  {
+   "name": "music-flamingo",
+   "date": "2026-10-26",
+   "version": "4.0",
+   "what": "--flamingo: NVIDIA's Music Flamingo (mradermacher/music-flamingo-hf-GGUF Q4_K_M + mmproj Q8_0, llama.cpp llama-mtmd-cli) writes out the whole song, asked plainly for the lyrics; its transcript is read as the book's lines by their sounds (sung_flamingo.walk), each run in the book's words, timed by forced alignment on the aligner's emissions and laid out by format_lines; the lines where it and the decoder part are marked. An option: without it the tool is the held-refrain stage. Measured on six kirtans only (the user asked to measure more later), with transcripts made on the CPU; on the GPU (the default) the model's answers differ a little",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0,
+    "listener": "music-flamingo",
+    "flamingo_prompt": "Transcribe the lyrics of this song.",
+    "flamingo_part_s": 480,
+    "flamingo_rate": 2.0,
+    "walk_jump": 2.5,
+    "walk_fill": 0.8,
+    "mode": "replace"
+   },
+   "measured_sample6": {
+    "kirtans": [
+     10,
+     17,
+     24,
+     44,
+     50,
+     84
+    ],
+    "aligner": {
+     "lines": 0.644,
+     "words": 0.845
+    },
+    "with_flamingo": {
+     "lines": 0.597,
+     "words": 0.928
+    },
+    "per_kirtan_words": {
+     "10": [
+      0.985,
+      1.0
+     ],
+     "17": [
+      0.989,
+      0.978
+     ],
+     "24": [
+      0.817,
+      0.894
+     ],
+     "44": [
+      0.714,
+      0.864
+     ],
+     "50": [
+      0.844,
+      0.898
+     ],
+     "84": [
+      0.724,
+      0.919
+     ]
+    },
+    "tried": {
+     "union (its lines added to the decoder's)": {
+      "lines": 0.571,
+      "words": 0.853
+     },
+     "a minute at a time / every line each time asked": "lost verses, or went round; left out"
+    },
+    "weak": "kirtan 15: a lyrics-sheet transcript (each line once) — far below the aligner"
+   }
   }
  ],
  "measured_all_on": "all 142 kirtans that have a recording and sung lyrics made by hand (the 31 included)",

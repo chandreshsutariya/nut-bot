@@ -1794,6 +1794,12 @@
         <span>Separate vocals first<small>Better for songs, but slower.</small></span>
         <input type="checkbox" id="autoVocals" role="switch" checked>
       </label>
+      <label class="toggle" id="autoFlamingoRow">
+        <span>Hear the chorus with Music Flamingo<small id="autoFlamingoNote">For Make sung lyrics: NVIDIA's music
+          model writes out what is sung — the group's refrain too — and the lines it heard are used.
+          A minute or two more a song; the lines where it and the aligner part are marked to review.</small></span>
+        <input type="checkbox" id="autoFlamingo" role="switch">
+      </label>
     </div>
     <div class="hint" id="autoStatus"></div>
     <div class="hint">Two steps, from the top bar, with the loaded audio. With the lyrics <b>as in the book</b>,
@@ -2858,7 +2864,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.4';
+  const APP_VERSION = '5.5';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4381,6 +4387,7 @@
         $('lyricsKind').style.display = '';
         $('makeEnBtn').style.display = '';
         refreshLyricsKind();
+        refreshFlamingo(d);
       }
       /* #auto-end */
       /* #server */
@@ -4568,6 +4575,19 @@
     }
   }
 
+  // Music Flamingo (sung_flamingo.py) listens only where the server has it:
+  // elsewhere the switch stays off and says what the server needs
+  function refreshFlamingo(d) {
+    const sw = $('autoFlamingo'), note = $('autoFlamingoNote');
+    if (!sw) return;
+    if (!note.dataset.text) note.dataset.text = note.textContent;
+    const here = !!(d && d.flamingo);
+    sw.disabled = !here;
+    if (!here) sw.checked = false;
+    note.textContent = here ? note.dataset.text
+      : 'Not on this server' + (d && d.flamingoWhy ? ': ' + d.flamingoWhy : ' — it needs llama.cpp and the model (README, Music Flamingo).');
+  }
+
   async function makeSung() {
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     const book = $('lyrics').value, en = $('lyricsEn').value;
@@ -4589,6 +4609,7 @@
           lyrics: book,
           english: en,
           separateVocals: $('autoVocals').checked,
+          flamingo: $('autoFlamingo').checked && !$('autoFlamingo').disabled,
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);

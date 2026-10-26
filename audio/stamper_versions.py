@@ -24,7 +24,32 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.4", "date": "26 October 2026", "title": "Line starts where the singing starts",
+    {"v": "5.5", "date": "26 October 2026", "title": "Hear the chorus with Music Flamingo",
+     "notes": {
+         "Make sung lyrics": [
+             "Under Auto stamping, a new switch: Hear the chorus with Music Flamingo. With it on, Make sung "
+             "lyrics has NVIDIA's Music Flamingo write out what is sung — the group's refrain too, which the "
+             "aligner hears next to nothing of — and takes the lines sung from it (sung lyrics v4.0).",
+             "The lines where Music Flamingo and the aligner part are marked to review, with which way; "
+             "⚑ Review, or R, goes through them.",
+             "A minute or two more a song on a Mac's GPU. Off by default: with it off, Make sung lyrics is as before.",
+         ],
+         "The server": [
+             "It says whether Music Flamingo can listen on its machine (/api/health: flamingo, flamingoWhy). "
+             "Where it cannot, the switch is off and greyed out, and says what is missing — llama.cpp, or the "
+             "model — and the server refuses the switch at once rather than after the aligner has listened.",
+             "tools/get-flamingo.sh installs llama.cpp (Homebrew) and fetches the model (5.4 GB) into "
+             "~/.cache/flamingo; a running server sees them at once.",
+             "SL_FLAMINGO_CPU=1 has it listen on the CPU instead, leaving the GPU's memory free (about three "
+             "times the song's length).",
+         ],
+         "The desktop app": [
+             "Carries sung_flamingo.py; Music Flamingo listens there only where llama.cpp and the model are "
+             "installed on that machine.",
+         ],
+     }},
+
+    {"v": "5.4", "commit": "c768acd", "date": "26 October 2026", "title": "Line starts where the singing starts",
      "notes": {
          "Auto stamp": [
              "A line now starts where the aligner (MMS) hears its first letter. The step after it pulled every "

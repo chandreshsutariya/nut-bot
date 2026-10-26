@@ -92,6 +92,9 @@ a machine that has already run it:
 | `desktop/` | the Electron app: `main.js` starts the engine, `build-engine.js` freezes it |
 | `run-local.sh` / `.bat` | run the server on your own machine, no packaging |
 | `sung_lyrics.py` | the lyrics as sung, from the lyrics as written and the recording |
+| `sung_flamingo.py` | Music Flamingo's transcript read as the lines sung (`sung_lyrics.py --flamingo`) |
+| `tools/get-flamingo.sh` | installs llama.cpp and fetches the Music Flamingo model, once |
+| `stamping_stages.json` | every stage of auto stamping tried: its settings and measured accuracy |
 | `book_lyrics.py` | a kirtan book's PDF in the old Gujarati fonts, as text |
 | `sung_lyrics_stages.json` | every stage of `sung_lyrics.py`: its commit, settings and measured accuracy |
 | `sung_lyrics_versions.py` | the sung-lyrics tools' version, and what each of their versions brought |
@@ -274,6 +277,39 @@ how many lines and words came out as made by hand. `--costs NAME` runs with a
 stage's settings; `git checkout COMMIT -- audio/sung_lyrics.py` brings back
 its code.
 
+### Music Flamingo — hearing the chorus
+
+The aligner hears a lead singer well and a group singing together next to
+not at all, so a refrain the congregation sings after every verse is where
+the tool most often misses a repeat. `--flamingo` (in the stamper: the
+switch **Hear the chorus with Music Flamingo** under Auto stamping, for Make
+sung lyrics) has NVIDIA's Music Flamingo, a model that listens to music,
+write out what is sung — every line, the chorus too — and takes the lines
+sung from what it wrote: each in the book's words, timed by the aligner,
+laid out as the tool lays out its own. It writes Gujarati in Devanagari or
+Latin letters, spelt as heard; `sung_flamingo.py` reads that as the book's
+lines by their sounds. The lines where it and the aligner part are marked
+to review, with which way.
+
+On six kirtans with sung lyrics made by hand it took the words right from
+84.5% to 92.8% — a kirtan whose refrain the chorus sings after every verse
+from 72% to 92% — and was about as good where the aligner was already
+right. It has not been measured on more kirtans yet: now and then it writes
+a lyrics sheet (each line once) rather than what is sung, and then comes out
+worse than the aligner — the marked lines show where.
+
+It needs llama.cpp and the model in 4 bits (5.4 GB), once:
+
+    tools/get-flamingo.sh       # brew install llama.cpp, and the model into ~/.cache/flamingo
+
+On a Mac's GPU a 3-minute kirtan takes about a minute and a half more;
+`--flamingo-cpu` (or `SL_FLAMINGO_CPU=1` for the server) listens on the CPU —
+about three times the song's length — and leaves the GPU's memory free.
+`SL_FLAMINGO_DIR` and `SL_LLAMA_MTMD` say where the model and
+`llama-mtmd-cli` are when not there. Without them the switch stays off and
+says what is missing; a running server sees them as soon as they are
+installed. `python3 sung_flamingo.py song.mp3` prints what it hears.
+
 `book_lyrics.py` reads a book set in the old Gujarati fonts (Gopika Two and
 its family — Shree Harignanamrut Kavya and Kirtan Niyamavali both are), where
 what looks like Gujarati is Latin letters underneath, back into Unicode
@@ -336,8 +372,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.4 |
-| the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.4 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.5 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.0 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

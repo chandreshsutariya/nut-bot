@@ -22,14 +22,17 @@ Run:
 API (used by stamper.html; same-origin only):
     GET  /                → stamper.html (302 to /login when not signed in)
     GET  /login, /admin   → auth pages
-    GET  /api/health      → {ok, model, language, user, admin, versions}
+    GET  /api/health      → {ok, model, language, user, admin, versions,
+                             flamingo, flamingoWhy}
                                       versions: each system's version number,
-                                      for everyone; admin: whether this is one
+                                      for everyone; admin: whether this is one;
+                                      flamingo: whether Music Flamingo can listen
+                                      here (sung_flamingo.py), and if not, why
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
                                              lyrics, separateVocals}
     POST /api/sung        → {job}     body: {audioName, audio: dataURL,
                                              lyrics (as the book prints them),
-                                             english?, separateVocals}
+                                             english?, separateVocals, flamingo?}
                                       the lyrics as sung (sung_lyrics.py), their
                                       English (english_lyrics.py), and the lines
                                       worth a listen marked
@@ -144,6 +147,17 @@ def update_logs():
     return out
 
 
+def flamingo_state():
+    """Whether Music Flamingo can listen on this machine (llama.cpp and its
+    model, sung_flamingo.py), and if not, why — for /api/health and /api/sung."""
+    try:
+        import sung_flamingo as sf
+        sf.runtime()
+        return {"flamingo": True, "flamingoWhy": ""}
+    except Exception as e:
+        return {"flamingo": False, "flamingoWhy": f"{e} — see README, Music Flamingo"}
+
+
 def version_numbers():
     """Which version each system is: for everyone, unlike what they brought."""
     return {x["key"]: x["versions"][0]["v"] for x in update_logs()}
@@ -185,7 +199,8 @@ def worker():
                 try:
                     r = sl.make_sung(tmp.name, payload["lyrics"], payload.get("english") or None,
                                      separate=separate, cache_dir=str(VOICES), notify=progress,
-                                     title=Path(payload.get("audioName") or "song").stem)
+                                     title=Path(payload.get("audioName") or "song").stem,
+                                     flamingo=bool(payload.get("flamingo")))
                 finally:
                     sl._mms.clear()   # the aligner's model is big: let it go until the next song
                 kj = r["kirtan"]
@@ -327,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
                              "language": ARGS.language, "user": s["username"],
                              "render": render.available(), "renderWhy": render.reason(),
                              "fonts": render.fonts(), "admin": self._is_admin(),
-                             "versions": version_numbers()})
+                             "versions": version_numbers(), **flamingo_state()})
         elif path == "/api/versions":
             if not self._session():
                 self._json(401, {"error": "login required"})
@@ -547,6 +562,11 @@ class Handler(BaseHTTPRequestHandler):
             if payload.get("model") and payload["model"] not in ALLOWED_MODELS:
                 self._json(400, {"error": "unknown model"})
                 return
+            if path == "/api/sung" and payload.get("flamingo"):
+                fs = flamingo_state()
+                if not fs["flamingo"]:
+                    self._json(400, {"error": fs["flamingoWhy"]})
+                    return
             payload["_kind"] = "sung" if path == "/api/sung" else "align"
             job_id = uuid.uuid4().hex[:12]
             JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…"}

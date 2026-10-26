@@ -77,7 +77,7 @@ const P = {
 
 // Not the song: how one screen shows it, or fields of dialogs.
 const SKIP = new Set(['vidSeek', 'themeSel', 'sizeSlider', 'lyricsBig', 'lyricsEnBig', 'dataText',
-  'editStart', 'editEnd', 'editLineText', 'tlWords', 'tlAutoWords', 'tlEn', 'autoVocals']);
+  'editStart', 'editEnd', 'editLineText', 'tlWords', 'tlAutoWords', 'tlEn', 'autoVocals', 'autoFlamingo']);
 
 const PERTURB = `(() => {
   const skip = new Set(${JSON.stringify([...SKIP])});

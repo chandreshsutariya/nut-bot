@@ -30,7 +30,53 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "3.4", "date": "26 October 2026", "title": "The refrain's words after a held note",
+    {"v": "4.0", "date": "26 October 2026", "title": "Music Flamingo hears the chorus",
+     "notes": {
+         "A second listener": [
+             "--flamingo: NVIDIA's Music Flamingo, a model that listens to music, writes out what is sung, line "
+             "by line, the chorus included — which the aligner hears next to nothing of. The lines sung are "
+             "then read from what it wrote, not from the aligner's decoding.",
+             "Its transcript comes in Devanagari or Latin letters, spelt as heard, with no times. Each word is "
+             "brought to its sounds and the whole walked through the written lines letter by letter; the walk's "
+             "runs are the lines as sung, each written in the book's own words and spelling.",
+             "The aligner then times them on the song, and they are laid out as the tool lays out its own: the "
+             "verse numbers, the refrain's words on the verse's line, a short line sung twice on one line.",
+             "Fillers it hears between lines (હાં, રે, હો…) go in where it heard them.",
+             "The lines where it and the aligner part are marked to review, with which way: \"Music Flamingo "
+             "heard this line here; the aligner did not\", or \"heard this part differently\".",
+             "Off unless asked. It runs llama.cpp (llama-mtmd-cli) with the model in 4 bits (5.4 GB, in "
+             "~/.cache/flamingo, or SL_FLAMINGO_DIR): about a minute and a half for a 3-minute kirtan on a "
+             "Mac's GPU; --flamingo-cpu (or SL_FLAMINGO_CPU=1) on the CPU, about three times the song's length. "
+             "tools/get-flamingo.sh fetches both.",
+             "What it wrote is kept in --cache-dir by the song's fingerprint, so making the lyrics again does "
+             "not listen again.",
+             "Without llama.cpp or the model it says so at once — before the aligner listens — and what to install.",
+             "sung_flamingo.py on its own prints the transcript; --self-test checks the reading on made-up lines.",
+         ],
+         "How it listens": [
+             "The whole song at once (up to 8 minutes; longer songs in pieces cut where the singing pauses), "
+             "asked plainly for the lyrics. Asked to write every line each time it is sung, it went round and "
+             "round on a whole song and stopped after a line on a minute of one; a minute at a time it lost "
+             "whole verses.",
+             "A line it marks \"(2)\" counts as sung twice; verse numbers it writes are dropped.",
+             "When it goes round and round, what it writes on is cut: no more words than 2 a second of song, and "
+             "a block of lines written three times running (or one line five times) cut back to what could have "
+             "been sung.",
+         ],
+         "Measured": [
+             "Six kirtans of Shree Harignanamrut Kavya with sung lyrics made by hand (10, 17, 24, 44, 50, 84): "
+             "words right 84.5% → 92.8%; kirtan 84, whose refrain the chorus sings after every verse, 72.4% → "
+             "91.9%; 44 71.4% → 86.4%; where the aligner was already right about the same (10: 98.5% → 100%, "
+             "17: 98.9% → 97.8%). Lines laid out exactly as by hand: 64.4% → 59.7%.",
+             "Not yet measured on more kirtans. On one other (15) it wrote a lyrics sheet — each line once — and "
+             "came out far worse than the aligner: check the marked lines.",
+             "Tried and left out: Music Flamingo's lines added to the aligner's instead of replacing them "
+             "(85.3% of words on the six); the lyrics a minute at a time; asking for every line each time sung.",
+         ],
+     },
+     "measured": "6 kirtans: words 84.5% → 92.8% with --flamingo; without it unchanged"},
+
+    {"v": "3.4", "commit": "7cb5886", "date": "26 October 2026", "title": "The refrain's words after a held note",
      "stage": "held-refrain",
      "notes": {
          "The book's marks": [

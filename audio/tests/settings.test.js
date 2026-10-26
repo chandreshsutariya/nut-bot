@@ -38,6 +38,7 @@ const SKIP = {
   tlAutoWords: 'timeline rows — how this screen looks',
   tlEn: 'timeline rows — how this screen looks',
   autoVocals: 'an auto-stamping option, and not in the shared build',
+  autoFlamingo: 'an auto-stamping option (Make sung lyrics), and not in the shared build',
 };
 
 const READ = `(() => {

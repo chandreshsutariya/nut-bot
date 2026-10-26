@@ -1276,10 +1276,13 @@ def doubts(lyr, scorer, ph, sec, costs=COSTS):
     return out
 
 
-def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revised=(), costs=COSTS):
+def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revised=(), costs=COSTS,
+          notes=None, listener=None):
     """The sung lines in Gujarati and in English, with when each word is
     sung, and the same as a kirtan-lyrics file; each line the reviewer
-    should listen to again carries why ("review")."""
+    should listen to again carries why ("review"). notes: more reasons, by
+    phrase (where Music Flamingo and the aligner part); listener: who read
+    the lines sung, when not the aligner alone."""
     lines, jl = [], []
     for k, o in enumerate(out):
         gu, en, ts = [], [], []
@@ -1301,6 +1304,9 @@ def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revis
                        "nearly heard as not sung here — sung, or not?")
         if any(q in revised for q in o["parts"]):
             why.append("changed by the second opinion")
+        for q in o["parts"]:
+            if notes and q in notes and notes[q] not in why:
+                why.append(notes[q])
         new_words = [g for g, w, _, _ in o["items"] if w is None]
         if new_words:
             why.append("a word the lyrics do not have: " + " ".join(new_words))
@@ -1314,7 +1320,7 @@ def build(lyr, ph, out, en_words, filler_en, doubt, title, spellings=None, revis
         }, **({"review": why} if why else {})))
     import sung_lyrics_versions as slv
     kj = {"format": "kirtan-lyrics", "version": 2, "title": title, "timingUnit": "seconds",
-          "madeWith": "sung_lyrics.py v" + slv.current()["v"],
+          "madeWith": "sung_lyrics.py v" + slv.current()["v"] + (" with " + listener if listener else ""),
           "lines": jl, "displayGroups": [[k + 1] for k in range(len(jl))]}
     return lines, kj
 
@@ -1473,6 +1479,11 @@ def main(argv=None):
     ap.add_argument("--added-words", action="store_true",
                     help="have Meta's Gujarati model (downloads ~4 GB once) listen for words sung that the "
                          "lyrics do not have, and write in those it is sure of; each is listed with its time")
+    ap.add_argument("--flamingo", action="store_true",
+                    help="have NVIDIA's Music Flamingo (llama.cpp, a 5.4 GB model; see sung_flamingo.py) write "
+                         "out what is sung, and take the lines sung from it, the chorus included; slower")
+    ap.add_argument("--flamingo-cpu", action="store_true",
+                    help="Music Flamingo on the CPU: about three times the song's length, the GPU's memory free")
     ap.add_argument("--spellings", help="spell the original's words as in this table (default: "
                                          "sung_lyrics_spellings.json beside this file; 'none' keeps the original's)")
     ap.add_argument("--costs", help="decode with a stored stage's settings (its name in sung_lyrics_stages.json) "
@@ -1492,7 +1503,8 @@ def main(argv=None):
                       spellings=load_spellings(args.spellings),
                       lexicon=gt.Lexicon.load(args.lexicon) if args.lexicon else None,
                       style=gt.Style(args.long_vowels, args.split_endings), fillers=args.fillers,
-                      added_words=args.added_words, opinion=args.second_opinion)
+                      added_words=args.added_words, opinion=args.second_opinion,
+                      flamingo=args.flamingo or args.flamingo_cpu, flamingo_cpu=args.flamingo_cpu)
     except ValueError as e:
         sys.exit(f"{e} in {args.lyrics}")
     out, kj, title = r["out"], r["kirtan"], r["title"]
@@ -1507,15 +1519,20 @@ def main(argv=None):
 
 def make_sung(song, lyrics, english=None, separate=True, cache_dir=None, notify=None, refrain=None,
               split_at_commas=False, costs=None, spellings=None, lexicon=None, style=None, fillers=False,
-              added_words=False, opinion=False, title=None):
+              added_words=False, opinion=False, title=None, flamingo=False, flamingo_cpu=False):
     """The whole of it, for whoever calls: the lyrics as written (text, as the
     book prints them) and the recording in; the lyrics as sung out. english is
     the transliteration of the written lines, if there is one. Returns
     {"out": the sung lines, "kirtan": the kirtan-lyrics file (with each line
-    worth a listen marked), "lyr", "ph", "title"}. opinion is --second-opinion.
-    Raises ValueError when the lyrics have no Gujarati lines."""
+    worth a listen marked), "lyr", "ph", "title"}. opinion is --second-opinion;
+    flamingo takes the lines sung from Music Flamingo's transcript
+    (sung_flamingo.py) instead of the decoder, which then only says where
+    the two part. Raises ValueError when the lyrics have no Gujarati lines."""
     import gu_translit as gt
     notify = notify or (lambda m: None)
+    if flamingo:
+        import sung_flamingo
+        sung_flamingo.runtime()             # not there: say so now, not after the aligner has listened
     costs = dict(COSTS, **(costs or {}))
     lines = parse_written(lyrics, refrain)
     if not lines:
@@ -1531,8 +1548,27 @@ def make_sung(song, lyrics, english=None, separate=True, cache_dir=None, notify=
     path = decode(lyr, scorer, costs)
     sung = sung_words(lyr, path, sec)
     ph = phrases(lyr, sung)
+    notes, heard_fill, listener = {}, {}, None
+    if flamingo:
+        import sung_flamingo as sf
+        text = sf.transcribe(song, cache_dir, notify, cpu=flamingo_cpu)
+        runs, _ = sf.walk(sf.heard_words(text), [list(l) for l in lines])
+        heard, heard_fill = sf.phrases(lyr, runs, em, sec) if runs else ([], {})
+        if heard:
+            notes = sf.differences(lyr, heard, ph)
+            ph, listener = heard, "Music Flamingo"
+            # the words as sung, in the order Music Flamingo heard them
+            sung = [(w, t, e) for p in ph for w, t, e in zip(p["words"], p["times"], p["ends"])]
+            notify(f"Music Flamingo: {len(ph)} sung lines; where it and the aligner part is marked "
+                   f"({len(notes)})")
+        else:
+            notify("Music Flamingo's transcript matched none of the lines; the aligner's reading is kept")
     fill = find_fillers(scorer, lyr, sung, sec, costs) if fillers else {}
+    fill = {**heard_fill, **fill}
     added, revised = {}, []
+    if opinion and listener:
+        notify("--second-opinion is for the aligner's own reading; with Music Flamingo it is left out")
+        opinion = False
     if added_words or opinion:
         notify("listening again, with Meta's Gujarati model…")
         gem, gtok, gsec, _ = song_emissions(song, separate, cache_dir, notify, "gujarati")
@@ -1545,7 +1581,7 @@ def make_sung(song, lyrics, english=None, separate=True, cache_dir=None, notify=
     title = title or Path(song).stem
     out, kj = build(lyr, ph, shaped, en_words, lambda f: gt.word(f, lexicon, style),
                     doubts(lyr, scorer, ph, sec, costs), title, spellings,
-                    revised=set(revised), costs=costs)
+                    revised=set(revised), costs=costs, notes=notes, listener=listener)
     return {"out": out, "kirtan": kj, "lyr": lyr, "ph": ph, "title": title, "added": added}
 
 
