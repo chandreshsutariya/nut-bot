@@ -30,7 +30,34 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "3.3", "date": "21 October 2026", "title": "Its log, for admins only",
+    {"v": "3.4", "date": "26 October 2026", "title": "The refrain's words after a held note",
+     "stage": "held-refrain",
+     "notes": {
+         "The book's marks": [
+             "A refrain printed with a held note in the middle and words after it — જાણી બિરદ તવ "
+             "કૃપાનાથ... એ વર મુને આપજો..ટેક — keeps those words. They were taken for a pointer back to "
+             "the refrain and thrown away, so \"મુને આપજો\" could never be written however often it was "
+             "sung: kirtan 17 came out with \"એ વર...૧\" after every verse where the singer sings \"એ વર "
+             "મુને આપજો\", and the stamper had no words, and no stamps, for \"મુને આપજો\".",
+             "Dots before ટેક still point back when the word or three after them were written before — on "
+             "the line itself or one before it (…પાવ…ટેક in kirtan 56) — and words not written before are "
+             "sung.",
+             "A verse going back into the refrain at a filler and a word (…એ વર..૧) goes back at the "
+             "filler where the refrain has it just before the word: \"એ વર મુને આપજો\", not \"વર મુને "
+             "આપજો\".",
+             "--self-test reads made-up lines with all three.",
+         ],
+         "Measured": [
+             "All 142 kirtans: lines 69.3% → 69.9%, words 92.1% → 92.2%, of the hand-made lines made only "
+             "of the book's words 83.7% → 84.0%, 20 line for line (unchanged). Kirtan 17: 28 of its 42 "
+             "lines unlike the hand-made copy → 4; 35 words → 2. Kirtans 33 and 48 better by a line; "
+             "kirtan 21 one word worse (a fragment it already added wrongly now has its હો).",
+             "The 31 kirtans the settings are tuned on: unchanged (75.8%, 92.9%).",
+         ],
+     },
+     "measured": "all 142 kirtans: 69.9% of lines, 92.2% of words, 20 line for line"},
+
+    {"v": "3.3", "commit": "fe1067c", "date": "21 October 2026", "title": "Its log, for admins only",
      "notes": [
          "The stamper shows this list to admins alone: the server sends it, with the stamper's own "
          "and the English tools', only to an admin (/api/versions, where /api/sung/versions was).",

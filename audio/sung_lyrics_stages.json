@@ -34,7 +34,7 @@
   165,
   172
  ],
- "best": "review",
+ "best": "held-refrain",
  "stages": [
   {
    "name": "first",
@@ -622,6 +622,54 @@
     "of_lines_unlike_the_copies_marked": 0.4,
     "of_marked_lines_unlike_the_copies": 0.6,
     "of_all_lines_unlike_the_copies": 0.38
+   }
+  },
+  {
+   "name": "held-refrain",
+   "date": "2026-10-26",
+   "version": "3.4",
+   "what": "the book's marks: a refrain's words after a held note before ટેક kept and sung (કૃપાનાથ... એ વર મુને આપજો..ટેક), dots before ટેક a pointer only to words written before, and a verse going back into the refrain at a filler (…એ વર..૧) going back at the filler; settings as review",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0
+   },
+   "measured": {
+    "kirtans": 31,
+    "exact": 4,
+    "lines": 0.758,
+    "lines_spelling_aside": 0.7627,
+    "lines_in_book_words": 0.8832,
+    "words": 0.9288
+   },
+   "measured_all": {
+    "kirtans": 142,
+    "exact": 20,
+    "lines": 0.6986,
+    "lines_spelling_aside": 0.7187,
+    "lines_in_book_words": 0.8402,
+    "words": 0.9224
    }
   }
  ],

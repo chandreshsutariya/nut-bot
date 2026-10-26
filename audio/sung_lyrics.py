@@ -27,6 +27,9 @@ of the one kirtan — and the book's marks are read as such:
                          a number after one dot is the verse's
     (૨)  ॥૨॥  a number alone on its line   not sung
     એ… માત તારી         dots followed by the line's own words are a held note
+    કૃપાનાથ… એ વર મુને આપજો..ટેક
+                        and so are dots followed by words not written before,
+                        even before ટેક: those words are sung
     # a title           a line after # is not sung
 book_lyrics.py writes a book set in the old Gujarati fonts out this way.
 --english is the transliteration, one line per Gujarati line, word for word,
@@ -60,7 +63,7 @@ where the words were heard — rough; Auto stamp or the stamper itself makes
 them exact.
 
 On Shree Harignanamrut Kavya — 142 kirtans with a recording and sung lyrics
-made by hand — 69% of the sung lines and 92% of the words come out exactly
+made by hand — 70% of the sung lines and 92% of the words come out exactly
 as made by hand, and 20 kirtans line for line; sung_lyrics_stages.json
 holds every stage's measure and settings.
 
@@ -197,10 +200,22 @@ def _split_cue(raw, w):
         after = raw[m.end():]
         own = [_bare(x) for x in raw[:m.start()].split()]
         content = [x for x in _gu_words(after) if _bare(x) not in FILLERS]
-        if "ટેક" in after or not content or (len(content) <= 3 and all(
-                w.refrain_at([x]) or (not w and _bare(x) in own) for x in content)):
+        # before ટેક, the words a cue names are words already written — on
+        # this line or one before it (…પાવ…ટેક); words not yet written are
+        # sung (કૃપાનાથ… એ વર મુને આપજો..ટેક)
+        back = "ટેક" in after
+        if not content or (len(content) <= 3 and all(
+                w.refrain_at([x]) or ((not w or back) and _bare(x) in own) or (back and _written(w, x))
+                for x in content)):
             return raw[:m.start()], after, True
     return raw, "", False
+
+
+def _written(w, word):
+    """Whether a word (or the start of one, cut short) is in a line already read."""
+    b = _bare(word)
+    like = lambda a: a == b or (len(b) >= 2 and a.startswith(b))
+    return bool(b) and any(like(_bare(x)) for line in w for x in line)
 
 
 # a word cut short with the abbreviation sign (બાલપણે૦) points back to the
@@ -645,6 +660,11 @@ class Lyrics:
             if cues[i]["kind"] == "words" and hasattr(lines, "refrain_at"):
                 named = [x for x in cues[i]["words"] if _bare(x) not in FILLERS] or cues[i]["words"]
                 at = lines.refrain_at(named) or lines.refrain_at(named[:1])
+                # a filler the cue names first (…એ વર…) is sung too, where the
+                # refrain has it just before: go on from there
+                lead = [_bare(x) for x in cues[i]["words"][:len(cues[i]["words"]) - len(named)]]
+                while at and lead and at[1] > 0 and _bare(lines[at[0]][at[1] - 1]) == lead[-1]:
+                    lead.pop(); at = (at[0], at[1] - 1)
             if at and at[1] > 0 and at[0] < K:
                 self.cue_into[i] = at
                 continue
@@ -1376,7 +1396,11 @@ def parse_test():
     a cue naming the refrain's word (…કખ…૧), a held note inside a line
     (એ…), a repeat mark (૨) and a verse's number on a line of its own; and
     the transliteration paired through all of it. Then the marks of another
-    book: the refrain's word cut short (ટઠ૦), a number after one dot (રે.૩)."""
+    book: the refrain's word cut short (ટઠ૦), a number after one dot (રે.૩).
+    Then a held note inside the refrain with the words after it sung (…એ વર
+    મુને..ટેક), a verse going back into it at a filler and a word (…એ વર..૧),
+    the filler sung too, and a cue before ટેક naming a word from further back
+    (…વશ…ટેક)."""
     gu = ("# a title\nકખ ગઘ, ચછ જઝ;\nટઠ ડઢ તથ...ટેક\nપફ બભ, મય રલ;\nવશ ષસ હળ.....કખ...૧\n"
           "એ... નમ ધપ, તક;\nગમ ચલ સર (૨)\n........ ૨\n")
     en = ("# a title\nKakh gagh, chachh jajh;\nṭaṭh ḍaḍh tath...Ṭek\nPaph babh, may ral;\n"
@@ -1395,7 +1419,18 @@ def parse_test():
     w2 = parse_written("ટઠ ડઢ તથ...\nટઠ૦ ટેક\nપફ બભ મય રે.૩\nવશ ષસ હળ........ટઠ૦ ૪\n")
     ok = ok and list(w2) == [["ટઠ", "ડઢ", "તથ"], ["પફ", "બભ", "મય", "રે"], ["વશ", "ષસ", "હળ"]] and \
         w2.refrain == 1 and [c and (c["kind"], c.get("num")) for c in w2.cues] == [("tek", None), ("num", "૩"), ("words", "૪")]
-    print("self-test:", "the book's marks are read as such" if ok else f"marks misread: {list(w)} {kinds} {e} {list(w2)}")
+    w3 = parse_written("કખ ગઘ;\nટઠ ડઢ... એ વર મુને..ટેક\nપફ બભ;\nવશ ષસ.....એ વર..૧\nમય રલ.....વશ...ટેક\n")
+    global letters_of
+    real = letters_of
+    letters_of = lambda w: "a"
+    try:
+        into = Lyrics(w3, {"a": 1}, refrain=w3.refrain).cue_into
+    finally:
+        letters_of = real
+    ok = ok and list(w3) == [["કખ", "ગઘ;"], ["ટઠ", "ડઢ", "એ", "વર", "મુને"], ["પફ", "બભ;"], ["વશ", "ષસ"], ["મય", "રલ"]] and \
+        [c and c["kind"] for c in w3.cues] == [None, "tek", None, "words", "tek"] and into.get(3) == (1, 2)
+    print("self-test:", "the book's marks are read as such" if ok else
+          f"marks misread: {list(w)} {kinds} {e} {list(w2)} {list(w3)} {into}")
     return ok
 
 

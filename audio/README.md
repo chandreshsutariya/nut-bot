@@ -223,7 +223,7 @@ numpy alone.
 
 Measured on Shree Harignanamrut Kavya — the 142 kirtans that have a
 recording and sung lyrics made by hand, each given its lines as the book
-prints them (and `--split-at-commas` where it is written that way) — 69% of
+prints them (and `--split-at-commas` where it is written that way) — 70% of
 the sung lines and 92% of the words come out exactly as they were made by
 hand, 20 kirtans line for line. Of the hand-made lines made only of the
 book's words, 84% come out exactly; the first version got 46% of all lines.
