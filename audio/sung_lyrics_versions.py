@@ -30,7 +30,25 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.0", "date": "26 October 2026", "title": "Music Flamingo hears the chorus",
+    {"v": "4.1", "date": "26 October 2026", "title": "Music Flamingo on a server",
+     "notes": {
+         "Where it runs": [
+             "sung_flamingo.py finds the llama.cpp that tools/get-flamingo.sh builds on Linux, beside the model "
+             "(~/.cache/flamingo/llama.cpp/build/bin/llama-mtmd-cli), when there is none on the PATH and "
+             "SL_LLAMA_MTMD is not set — so on a server nothing needs setting.",
+             "SL_FLAMINGO_THREADS says how many of the CPU's cores it may take (default up to 8); fewer leaves "
+             "the rest of a shared server answering.",
+             "Without llama.cpp it now says to run tools/get-flamingo.sh.",
+         ],
+         "Measured": [
+             "On the CPU alone, Music Flamingo held 6.0 GB at its peak on a 2½-minute kirtan (84), and took "
+             "17.7 minutes on a Mac's 8 cores that were short of memory — 2½ to 3½ times a song's length when "
+             "they were not.",
+         ],
+     },
+     "measured": "as v4.0 — what it writes is unchanged"},
+
+    {"v": "4.0", "commit": "42f05df", "date": "26 October 2026", "title": "Music Flamingo hears the chorus",
      "notes": {
          "A second listener": [
              "--flamingo: NVIDIA's Music Flamingo, a model that listens to music, writes out what is sung, line "

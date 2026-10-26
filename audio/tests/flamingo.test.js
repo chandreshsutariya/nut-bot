@@ -113,6 +113,10 @@ async function makeSung(p) {
   const empty = path.join(tmp, 'empty'); fs.mkdirSync(empty);
   const fake = path.join(tmp, 'fake'); fs.mkdirSync(fake);
   for (const f of ['music-flamingo-hf.Q4_K_M.gguf', 'music-flamingo-hf.mmproj-Q8_0.gguf']) fs.writeFileSync(path.join(fake, f), 'x');
+  // as tools/get-flamingo.sh leaves it on Linux: llama.cpp built beside the model, not on the PATH
+  const built = path.join(tmp, 'built'); fs.mkdirSync(path.join(built, 'llama.cpp', 'build', 'bin'), { recursive: true });
+  for (const f of ['music-flamingo-hf.Q4_K_M.gguf', 'music-flamingo-hf.mmproj-Q8_0.gguf']) fs.writeFileSync(path.join(built, f), 'x');
+  fs.writeFileSync(path.join(built, 'llama.cpp', 'build', 'bin', 'llama-mtmd-cli'), '#!/bin/sh\n', { mode: 0o755 });
   const get = (port, url) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: url }, rs => {
     let t = ''; rs.on('data', c => t += c); rs.on('end', () => res({ status: rs.statusCode, json: JSON.parse(t || '{}') }));
   }).on('error', rej));
@@ -124,10 +128,11 @@ async function makeSung(p) {
     });
     rq.on('error', rej); rq.write(data); rq.end();
   });
-  for (const [dir, cli, name] of [[empty, '', 'the model folder empty'], [fake, '/usr/bin/true', 'llama.cpp and both files there']]) {
+  for (const [dir, cli, name] of [[empty, '', 'the model folder empty'], [fake, '/usr/bin/true', 'llama.cpp and both files there'],
+                                  [built, 'built', 'llama.cpp built beside the model, not on the PATH']]) {
     const port = await freePort();
     const env = Object.assign({}, process.env, { SL_FLAMINGO_DIR: dir });
-    if (cli) env.SL_LLAMA_MTMD = cli; else { delete env.SL_LLAMA_MTMD; env.PATH = '/usr/bin:/bin'; }
+    if (cli && cli !== 'built') env.SL_LLAMA_MTMD = cli; else { delete env.SL_LLAMA_MTMD; env.PATH = '/usr/bin:/bin'; }
     const srv = spawn('python3', [path.join(ROOT, 'stamper_server.py'), '--host', '127.0.0.1', '--port', String(port),
       '--no-auth', '--db', path.join(tmp, 'auth.db')], { env, stdio: 'ignore' });
     let h = null;

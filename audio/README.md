@@ -310,6 +310,25 @@ about three times the song's length — and leaves the GPU's memory free.
 says what is missing; a running server sees them as soon as they are
 installed. `python3 sung_flamingo.py song.mp3` prints what it hears.
 
+On a Linux server, where there is no Homebrew, the same script builds
+llama.cpp from its source beside the model, and `sung_flamingo.py` finds that
+build by itself — nothing to set:
+
+    git pull
+    sudo apt install git cmake build-essential     # what the build needs, if not there
+    tools/get-flamingo.sh                          # builds llama.cpp (a few minutes), fetches the model (5.4 GB)
+    # then restart stamper_server.py, and turn the switch on in the stamper
+
+What it takes there, on the CPU alone: about **6 GB of memory** while it
+listens (measured: 6.0 GB at its peak on a 2½-minute kirtan), on top of what
+Make sung lyrics already holds — the aligner, about 2 GB — and every CPU core
+it is given (`SL_FLAMINGO_THREADS`, default up to 8: fewer leaves the rest of
+the server answering). Time depends on the CPU: on a Mac's 8 cores a kirtan
+took 2½–3½ times its length (7 times while the machine was out of memory), and
+a server's cores are often slower — `time python3 sung_flamingo.py song.mp3`
+on one kirtan says how long there. With a GPU it is a minute or two. Jobs
+run one at a time, so an Auto stamp asked for meanwhile waits its turn.
+
 `book_lyrics.py` reads a book set in the old Gujarati fonts (Gopika Two and
 its family — Shree Harignanamrut Kavya and Kirtan Niyamavali both are), where
 what looks like Gujarati is Latin letters underneath, back into Unicode
@@ -372,8 +391,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.5 |
-| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.0 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.6 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.1 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

@@ -24,7 +24,20 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.5", "date": "26 October 2026", "title": "Hear the chorus with Music Flamingo",
+    {"v": "5.6", "date": "26 October 2026", "title": "Music Flamingo on a Linux server",
+     "notes": {
+         "Setting it up": [
+             "tools/get-flamingo.sh builds llama.cpp from its source on Linux, where there is no Homebrew — "
+             "v0.7.0, the version tried on the Mac — beside the model in ~/.cache/flamingo; it needs git, cmake "
+             "and a C++ compiler, and says so (sudo apt install git cmake build-essential) when one is missing.",
+             "The server finds that build by itself: git pull, run the script, restart the server, turn the "
+             "switch on.",
+             "README: what it takes on a server's CPU — about 6 GB of memory while it listens, besides the "
+             "aligner's 2 GB, and every core it is given (SL_FLAMINGO_THREADS) — and how to time one kirtan there.",
+         ],
+     }},
+
+    {"v": "5.5", "commit": "42f05df", "date": "26 October 2026", "title": "Hear the chorus with Music Flamingo",
      "notes": {
          "Make sung lyrics": [
              "Under Auto stamping, a new switch: Hear the chorus with Music Flamingo. With it on, Make sung "

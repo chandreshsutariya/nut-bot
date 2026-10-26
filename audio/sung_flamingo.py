@@ -30,7 +30,10 @@ times the song's length, and the GPU's memory left free:
         music-flamingo-hf.Q4_K_M.gguf music-flamingo-hf.mmproj-Q8_0.gguf \\
         --local-dir ~/.cache/flamingo
 SL_FLAMINGO_DIR says where the two files are, SL_LLAMA_MTMD where
-llama-mtmd-cli is, when not ~/.cache/flamingo and the PATH.
+llama-mtmd-cli is, when not ~/.cache/flamingo and the PATH (or the build
+tools/get-flamingo.sh makes on Linux, in ~/.cache/flamingo/llama.cpp);
+SL_FLAMINGO_THREADS how many of the CPU's cores it may take (default up to
+8) — on a shared server, fewer leaves the rest answering.
 
     python3 sung_flamingo.py song.mp3          # the transcript alone
     python3 sung_flamingo.py --self-test       # the reading, on a made-up transcript
@@ -70,13 +73,16 @@ def model_dir():
 
 
 def runtime():
-    """llama-mtmd-cli and the two model files, or why not."""
-    cli = os.environ.get("SL_LLAMA_MTMD") or shutil.which("llama-mtmd-cli")
+    """llama-mtmd-cli and the two model files, or why not. llama-mtmd-cli is
+    SL_LLAMA_MTMD, else on the PATH, else the one tools/get-flamingo.sh
+    builds beside the model (llama.cpp/build/bin, on Linux)."""
     d = model_dir()
+    built = d / "llama.cpp" / "build" / "bin" / "llama-mtmd-cli"
+    cli = os.environ.get("SL_LLAMA_MTMD") or shutil.which("llama-mtmd-cli") or (str(built) if built.exists() else None)
     model, mmproj = d / MODEL_FILE, d / MMPROJ_FILE
     missing = []
     if not cli:
-        missing.append("llama.cpp's llama-mtmd-cli (brew install llama.cpp)")
+        missing.append("llama.cpp's llama-mtmd-cli (tools/get-flamingo.sh, or brew install llama.cpp)")
     for f in (model, mmproj):
         if not f.exists():
             missing.append(f"{f} (hf download {REPO} {f.name} --local-dir {d})")
@@ -125,7 +131,7 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
             r = subprocess.run([str(cli), "-m", str(model), "--mmproj", str(mmproj), "--audio", str(wav),
                                 "-p", PROMPT, "-n", str(n_out), "-c", str(ctx), "--temp", "0",
                                 "-ngl", "0" if cpu else "99", *(["--no-mmproj-offload"] if cpu else []),
-                                "-t", str(min(8, os.cpu_count() or 4))],
+                                "-t", str(threads())],
                                capture_output=True, text=True)
             if r.returncode:
                 raise RuntimeError("llama-mtmd-cli failed: " + (r.stderr or r.stdout)[-400:])
@@ -187,6 +193,14 @@ def unloop(text, secs):
                 keep = keep[:i + (2 if size >= 2 else 3) * size] + keep[i + reps * size:]
             i += 1
     return "\n".join(keep)
+
+
+def threads():
+    """How many of the CPU's cores it may use: SL_FLAMINGO_THREADS, else up to 8."""
+    try:
+        return max(1, int(os.environ["SL_FLAMINGO_THREADS"]))
+    except (KeyError, ValueError):
+        return min(8, os.cpu_count() or 4)
 
 
 def answer(out):
