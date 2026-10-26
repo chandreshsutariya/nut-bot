@@ -1,0 +1,562 @@
+{
+ "about": "Every stage of auto stamping (align_lyrics.py, as stamper_server.py runs it), each measured the same way, so any of them can be gone back to. version: the stamper version it went into (stamper_versions.py) or was tried on; commit: where its code can be checked out. The benchmark and its scripts live outside the repo, in ~/.cache/sung-lyrics-dev/stamp (score.py, ledger.py, exp.py, run_real.py).",
+ "how_measured": "030_words / 030_line_starts: kirtan 030, every word tapped by hand on 5 July 2026 before the aligner existed; its tapping lag (the median difference) taken off; median error and share of words within 0.1/0.2/0.3/0.5 s, misses over 1 s. corrections_010_017: kirtans 010 and 017, auto-stamped by v5.3 and corrected by hand; of the words the hand moved (more than 50 ms), how many a stage puts within 0.1/0.2 s of where it put them (fixed); of the words it left alone, how many stay within 0.2 s (kept — mms-snap keeps all by construction). accepted_within_0.2: kirtans 014, Jay and He Hari, auto-stamped and accepted with a few changes — words within 0.2 s of the accepted stamps (leans to mms-snap, which made them; some accepted line starts are late, e.g. Jay's જય lines on દિવ્ય).",
+ "best": "mms-pause-snap",
+ "stages": [
+  {
+   "name": "mms-snap",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "kept until v5.3",
+   "what": "today's auto stamp up to v5.3: the voice separated (demucs htdemucs), MMS_FA forced alignment on uroman letters, then every line's start pulled to the nearest place the voice grows loud after 60 ms of quiet, up to 1.5 s back or 1 s on",
+   "settings": {
+    "aligner": "mms",
+    "snap": "nearest onset",
+    "snap_back_s": 1.5,
+    "snap_forward_s": 1.0,
+    "snap_quiet_frames": 3
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 132,
+     "within_0.1": 39.6,
+     "within_0.2": 62.2,
+     "within_0.3": 73.0,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 242,
+     "within_0.2": 37.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "20/80",
+     "fixed_0.2": "42/80",
+     "kept_0.2": "228/228"
+    },
+    "accepted_within_0.2": {
+     "014": "116/116",
+     "jay": "270/271",
+     "hhh": "153/153"
+    }
+   },
+   "run": "baseline",
+   "commit": "a2d36da"
+  },
+  {
+   "name": "mms-pause-snap",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "kept: v5.4",
+   "what": "a line's start moves only back, at most 0.4 s, to where the voice comes in after a real pause (160 ms of quiet); lines Whisper timed snap as before",
+   "settings": {
+    "aligner": "mms",
+    "snap": "back to the voice after a pause",
+    "snap_back_s": 0.4,
+    "snap_forward_s": 0,
+    "snap_quiet_frames": 8
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 137,
+     "within_0.1": 39.6,
+     "within_0.2": 61.3,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 233,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "20/80",
+     "fixed_0.2": "47/80",
+     "kept_0.2": "224/228"
+    },
+    "accepted_within_0.2": {
+     "014": "112/116",
+     "jay": "263/271",
+     "hhh": "150/153"
+    }
+   },
+   "run": "v54p"
+  },
+  {
+   "name": "mms-snap-off",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried: left out for mms-pause-snap",
+   "what": "no snap: each line starts where MMS hears its first letter",
+   "settings": {
+    "aligner": "mms",
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 135,
+     "within_0.1": 40.5,
+     "within_0.2": 62.2,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 141,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "21/80",
+     "fixed_0.2": "45/80",
+     "kept_0.2": "225/228"
+    },
+    "accepted_within_0.2": {
+     "014": "111/116",
+     "jay": "262/271",
+     "hhh": "149/153"
+    }
+   },
+   "run": "v54"
+  },
+  {
+   "name": "mms-snap-back",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried",
+   "what": "the old snap, only ever back (nearest onset up to 1.5 s before)",
+   "settings": {
+    "aligner": "mms",
+    "snap": "nearest onset, back only",
+    "snap_back_s": 1.5
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 157,
+     "within_0.1": 38.7,
+     "within_0.2": 58.6,
+     "within_0.3": 72.1,
+     "within_0.5": 82.0,
+     "over_1s": 13
+    },
+    "030_line_starts": {
+     "median_ms": 486,
+     "within_0.2": 25.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "24/80",
+     "fixed_0.2": "50/80",
+     "kept_0.2": "218/228"
+    }
+   },
+   "run": "snapback"
+  },
+  {
+   "name": "mms-pause-snap-0.6",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried",
+   "what": "as mms-pause-snap, up to 0.6 s back",
+   "settings": {
+    "snap_back_s": 0.6,
+    "snap_quiet_frames": 8
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 137,
+     "within_0.1": 39.6,
+     "within_0.2": 61.3,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 233,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "19/80",
+     "fixed_0.2": "45/80",
+     "kept_0.2": "220/228"
+    },
+    "accepted_within_0.2": {
+     "014": "112/116",
+     "jay": "261/271",
+     "hhh": "150/153"
+    }
+   },
+   "run": "pause8_0.6"
+  },
+  {
+   "name": "mms-pause-snap-1.0",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried",
+   "what": "as mms-pause-snap, up to 1 s back",
+   "settings": {
+    "snap_back_s": 1.0,
+    "snap_quiet_frames": 8
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 137,
+     "within_0.1": 39.6,
+     "within_0.2": 61.3,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 233,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "19/80",
+     "fixed_0.2": "45/80",
+     "kept_0.2": "219/228"
+    },
+    "accepted_within_0.2": {
+     "014": "113/116",
+     "jay": "259/271",
+     "hhh": "150/153"
+    }
+   },
+   "run": "pause8_1.0"
+  },
+  {
+   "name": "mms-pause-snap-q5",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried",
+   "what": "as mms-pause-snap, 100 ms of quiet make a pause",
+   "settings": {
+    "snap_back_s": 0.4,
+    "snap_quiet_frames": 5
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 137,
+     "within_0.1": 39.6,
+     "within_0.2": 61.3,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 233,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "19/80",
+     "fixed_0.2": "45/80",
+     "kept_0.2": "222/228"
+    },
+    "accepted_within_0.2": {
+     "014": "113/116",
+     "jay": "262/271",
+     "hhh": "150/153"
+    }
+   },
+   "run": "pause5_0.4"
+  },
+  {
+   "name": "mms-pause-snap-q12",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried",
+   "what": "as mms-pause-snap, 240 ms of quiet make a pause",
+   "settings": {
+    "snap_back_s": 0.4,
+    "snap_quiet_frames": 12
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 137,
+     "within_0.1": 39.6,
+     "within_0.2": 61.3,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 233,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "19/80",
+     "fixed_0.2": "46/80",
+     "kept_0.2": "224/228"
+    },
+    "accepted_within_0.2": {
+     "014": "112/116",
+     "jay": "263/271",
+     "hhh": "150/153"
+    }
+   },
+   "run": "pause12_0.4"
+  },
+  {
+   "name": "mms-overlap",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried",
+   "what": "each 30 s piece of the song heard with 5 s on either side, only its middle kept",
+   "settings": {
+    "aligner": "mms",
+    "overlap_s": 5,
+    "snap": "nearest onset"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 135,
+     "within_0.1": 40.5,
+     "within_0.2": 61.3,
+     "within_0.3": 73.0,
+     "within_0.5": 84.7,
+     "over_1s": 13
+    },
+    "030_line_starts": {
+     "median_ms": 235,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "17/80",
+     "fixed_0.2": "40/80",
+     "kept_0.2": "227/228"
+    }
+   },
+   "run": "ov5"
+  },
+  {
+   "name": "mms-rise",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried",
+   "what": "each word starts where its first letter rises to 1% of its peak, not at the peak; no snap",
+   "settings": {
+    "aligner": "mms",
+    "rise": 0.01,
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 149,
+     "within_0.1": 37.8,
+     "within_0.2": 62.2,
+     "within_0.3": 75.7,
+     "within_0.5": 84.7,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 129,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "24/80",
+     "fixed_0.2": "46/80",
+     "kept_0.2": "221/228"
+    }
+   },
+   "run": "rise0.01off"
+  },
+  {
+   "name": "mms-trough",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried",
+   "what": "a line's start moved back to where the voice rises out of the dip just before it (within 0.5 s)",
+   "settings": {
+    "aligner": "mms",
+    "snap": "trough",
+    "window_s": 0.5
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 149,
+     "within_0.1": 39.6,
+     "within_0.2": 60.4,
+     "within_0.3": 74.8,
+     "within_0.5": 85.6,
+     "over_1s": 11
+    },
+    "030_line_starts": {
+     "median_ms": 221,
+     "within_0.2": 50.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "22/80",
+     "fixed_0.2": "46/80",
+     "kept_0.2": "224/228"
+    }
+   },
+   "run": "trough0.5"
+  },
+  {
+   "name": "bs-roformer-voice",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried: left out",
+   "what": "the voice separated by BS-RoFormer (unwa's Resurrection, audio-separator 0.47.1) — 3 dB cleaner on the separation leaderboards — instead of demucs",
+   "settings": {
+    "separator": "bs_roformer_vocals_resurrection_unwa",
+    "aligner": "mms",
+    "snap": "nearest onset"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 153,
+     "within_0.1": 37.8,
+     "within_0.2": 57.7,
+     "within_0.3": 68.5,
+     "within_0.5": 81.1,
+     "over_1s": 16
+    },
+    "030_line_starts": {
+     "median_ms": 322,
+     "within_0.2": 25.0
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "18/80",
+     "fixed_0.2": "41/80",
+     "kept_0.2": "224/228"
+    }
+   },
+   "run": "bsrof"
+  },
+  {
+   "name": "omni300",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried: left out",
+   "what": "Meta's Omnilingual ASR CTC 300M (aadel4/omniASR-CTC-300M-v2) instead of MMS, on the Gujarati letters themselves; no snap",
+   "settings": {
+    "aligner": "omnilingual-ctc-300m",
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 124,
+     "within_0.1": 44.1,
+     "within_0.2": 67.6,
+     "within_0.3": 82.0,
+     "within_0.5": 92.8,
+     "over_1s": 3
+    },
+    "030_line_starts": {
+     "median_ms": 128,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "17/80",
+     "fixed_0.2": "42/80",
+     "kept_0.2": "221/228"
+    }
+   },
+   "run": "omni300off"
+  },
+  {
+   "name": "omni1b",
+   "date": "2026-10-21/26",
+   "version": "5.3",
+   "status": "tried: left out",
+   "what": "as omni300, the 1B model",
+   "settings": {
+    "aligner": "omnilingual-ctc-1b",
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 114,
+     "within_0.1": 45.9,
+     "within_0.2": 66.7,
+     "within_0.3": 82.9,
+     "within_0.5": 93.7,
+     "over_1s": 3
+    },
+    "030_line_starts": {
+     "median_ms": 127,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "22/80",
+     "fixed_0.2": "41/80",
+     "kept_0.2": "219/228"
+    }
+   },
+   "run": "omni1boff"
+  },
+  {
+   "name": "omni300-devanagari",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried: left out",
+   "what": "as omni300, each Gujarati letter heard as itself or its Devanagari twin (the model writes Gujarati singing mostly in Devanagari: 70% of what it hears against 1%)",
+   "settings": {
+    "aligner": "omnilingual-ctc-300m",
+    "devanagari": true,
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 123,
+     "within_0.1": 43.2,
+     "within_0.2": 66.7,
+     "within_0.3": 82.9,
+     "within_0.5": 92.8,
+     "over_1s": 3
+    },
+    "030_line_starts": {
+     "median_ms": 129,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "16/80",
+     "fixed_0.2": "40/80",
+     "kept_0.2": "223/228"
+    },
+    "accepted_within_0.2": {
+     "014": "96/116",
+     "jay": "257/271",
+     "hhh": "149/153"
+    }
+   },
+   "run": "omnid"
+  },
+  {
+   "name": "mms-omni-referee",
+   "date": "2026-10-26",
+   "version": "5.4",
+   "status": "tried: left out",
+   "what": "MMS, but a word goes where Omnilingual (with Devanagari) puts it when the two are more than 0.5 s apart and MMS is under 0.2 sure of the word",
+   "settings": {
+    "aligner": "mms + omnilingual",
+    "referee": "mms score < 0.2, apart > 0.5 s",
+    "snap": "off"
+   },
+   "measured": {
+    "030_words": {
+     "median_ms": 130,
+     "within_0.1": 45.0,
+     "within_0.2": 68.5,
+     "within_0.3": 82.9,
+     "within_0.5": 93.7,
+     "over_1s": 3
+    },
+    "030_line_starts": {
+     "median_ms": 117,
+     "within_0.2": 62.5
+    },
+    "corrections_010_017": {
+     "fixed_0.1": "17/80",
+     "fixed_0.2": "43/80",
+     "kept_0.2": "225/228"
+    },
+    "accepted_within_0.2": {
+     "014": "101/116",
+     "jay": "259/271",
+     "hhh": "149/153"
+    }
+   },
+   "run": "arbM25"
+  }
+ ]
+}

@@ -196,6 +196,25 @@ Lyrics that are already as sung skip step 1. The server's `/api/sung` runs
 system's temp folder (`stamper-voices`). The shareable `word-stamper.html`
 has neither step.
 
+### How near auto stamping comes
+
+Auto stamping separates the voice (demucs) and has Meta's MMS aligner place
+every letter of the lyrics on the song, 20 ms at a time. A line starts where
+its first letter is heard — or, after a real pause, where the voice comes
+back, when that is up to 0.4 s before. On kirtans stamped by hand: of the
+words corrected by hand in 010 and 017 after auto stamping, 47 of 80 now come
+out within 0.2 s of the hand (and 224 of the 228 it left alone stay put); in
+030, tapped by hand, 75% of the words are within 0.3 s.
+
+What still goes wrong: lyrics that are not what is sung — a refrain's words
+left out, a line sung twice but written once — so check the lyrics as sung
+first; and a chorus the aligner hears next to nothing of. Tried and left out,
+each measured: Meta's newer Omnilingual ASR (it hears some choruses better
+but loses its place in other songs), a cleaner separated voice (BS-RoFormer),
+overlapping pieces of the song, other ways of finding a line's start.
+`stamping_stages.json` keeps every stage tried, its settings and its
+measures, so any of them can be gone back to.
+
 ## The lyrics as sung, and their transliteration
 
 Three tools of their own, beside everything above; the server's step 1 is
@@ -317,8 +336,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.3 |
-| the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.3 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.4 |
+| the sung-lyrics tools (`sung_lyrics.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v3.4 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

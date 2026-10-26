@@ -24,3 +24,4 @@ audio/desktop/.build/
 !audio/sung_lyrics_stages.json
 !audio/english_lyrics_stages.json
 !audio/english_lyrics_words.json
+!audio/stamping_stages.json

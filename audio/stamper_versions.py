@@ -24,6 +24,33 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "5.4", "date": "26 October 2026", "title": "Line starts where the singing starts",
+     "notes": {
+         "Auto stamp": [
+             "A line now starts where the aligner (MMS) hears its first letter. The step after it pulled every "
+             "line's start to the nearest place the voice grew loud — up to 1.5 s back or 1 s on. That was made "
+             "for Whisper, whose times come late; MMS's do not, and the nearest rise in loudness was often a dip "
+             "between two syllables of singing that goes on. In 010 two lines started 0.9 s into their first "
+             "word, and in Jay Divya Murti seven જય lines started on દિવ્ય.",
+             "A start still moves back, at most 0.4 s, to where the voice comes in again after a real pause "
+             "(160 ms of quiet): there MMS's first letter can come a little after the voice. It never moves "
+             "forward, and never to a dip inside singing that goes on.",
+             "Lines Whisper timed — when MMS loses a line and its transcription places it — snap as before.",
+         ],
+         "Measured": [
+             "On the stamping benchmark (stamping_stages.json, which keeps every stage tried): of the 80 words "
+             "corrected by hand in 010 and 017, 47 now come out within 0.2 s of where the hand put them (42 "
+             "before); of the 228 it left alone, 224 stay within 0.2 s.",
+             "030, tapped by hand: words within 0.3 s 73.0% → 74.8%; line starts 242 → 233 ms off (median). "
+             "Misses over 1 s are unchanged (11), in a chorus MMS hears next to nothing of.",
+             "Tried and left out, each kept in the ledger: Meta's newer Omnilingual ASR (300M and 1B) as the "
+             "aligner, or as a second opinion — it fixes 030's chorus but drifts up to 8 s in 014, where MMS is "
+             "right, and neither model's confidence tells which is right; a cleaner voice from BS-RoFormer "
+             "(MMS got worse: misses over 1 s 11 → 16); no snap at all; the old snap only ever back; longer "
+             "windows; overlapping pieces of the song.",
+         ],
+     }},
+
     {"v": "5.3", "date": "22 October 2026", "title": "chandreshjsutariya and nsswami, admins always",
      "notes": {
          "Admins": [

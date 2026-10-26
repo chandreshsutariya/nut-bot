@@ -249,11 +249,12 @@ def cross_check(lines, matched, dp, min_sim=0.65, max_diff=2.0):
     return to_fix
 
 
-def snap_line_starts(lines, matched, audio_path, max_back=1.5, max_fwd=1.0):
+def snap_line_starts(lines, matched, audio_path, max_back=1.5, max_fwd=1.0, only=None, quiet=3):
     """Pull each line's start to the nearest vocal onset (silence -> voice)
     in the audio. Whisper times the first word; singers usually open a beat
     earlier, so snapping to the energy onset reads much more accurately.
-    Returns how many lines moved."""
+    only: the lines to snap (default: all); quiet: how many 20 ms frames of
+    silence make the voice's coming in an onset. Returns how many lines moved."""
     try:
         import numpy as np
         import whisper
@@ -272,13 +273,15 @@ def snap_line_starts(lines, matched, audio_path, max_back=1.5, max_fwd=1.0):
 
     moved = 0
     for li, _text, s, _e in line_spans(lines, matched):
+        if only is not None and li not in only:
+            continue
         fi = int(s / hop_s)
-        lo = max(3, fi - int(max_back / hop_s))
+        lo = max(quiet, fi - int(max_back / hop_s))
         hi = min(n - 1, fi + int(max_fwd / hop_s))
         best = None
-        for i in range(lo, hi):
-            # an onset: voiced now, after >=60ms of silence
-            if voiced[i] and not voiced[i - 3:i].any():
+        for i in range(lo, hi + 1 if not max_fwd else hi):
+            # an onset: voiced now, after `quiet` frames of silence (60 ms unless told)
+            if voiced[i] and not voiced[i - quiet:i].any():
                 t = i * hop_s
                 if best is None or abs(t - s) < abs(best - s):
                     best = t
@@ -613,6 +616,7 @@ def _align_pipeline(audio_path, align_input, lines, model_name, language,
     # transcribing once and fuzzy-matching the transcript onto what was heard;
     # loop because fixing lines can expose others as out-of-order
     dp = None
+    whispered = set()           # lines timed by whisper's transcription instead
     bad = sanity_report(lines, matched)
     for _ in range(3):
         if not bad:
@@ -624,6 +628,7 @@ def _align_pipeline(audio_path, align_input, lines, model_name, language,
             dp = dp_match(lines, twords)
         before = {li for li, _ in bad}
         unfixed = set(apply_fallback(lines, matched, before, dp))
+        whispered |= before - unfixed
         bad = sanity_report(lines, matched)
         if {li for li, _ in bad} >= before and unfixed == before:
             break  # no progress
@@ -646,8 +651,21 @@ def _align_pipeline(audio_path, align_input, lines, model_name, language,
                 bad = sanity_report(lines, matched)
 
     # nudge line starts onto actual vocal onsets (singers open before the
-    # first word whisper hears)
-    snapped = snap_line_starts(lines, matched, align_input)
+    # first word whisper hears). MMS puts each line's first letter where it
+    # is sung, and the nearest rise in loudness was as often another one —
+    # a dip between two syllables of singing that goes on, up to a second
+    # either way. Its starts move only back to where the voice comes in
+    # again after a real pause (160 ms of quiet), at most 0.4 s, where its
+    # first letter can come a little after the voice: on 010 and 017,
+    # corrected by hand, 47 of the 80 corrected words came out within 0.2 s
+    # so, 42 with the nearest onset. Lines whisper timed snap as before.
+    if use_mms:
+        snapped = snap_line_starts(lines, matched, align_input, max_back=0.4, max_fwd=0.0, quiet=8,
+                                   only=set(range(len(lines))) - whispered)
+        if whispered:
+            snapped += snap_line_starts(lines, matched, align_input, only=whispered)
+    else:
+        snapped = snap_line_starts(lines, matched, align_input)
     if snapped:
         notify(f"snapped {snapped} line start(s) to vocal onsets")
 
