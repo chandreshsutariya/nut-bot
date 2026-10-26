@@ -24,7 +24,18 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.6", "date": "26 October 2026", "title": "Music Flamingo on a Linux server",
+    {"v": "5.7", "date": "26 October 2026", "title": "The Music Flamingo switch where Make sung lyrics is",
+     "notes": {
+         "Lyrics": [
+             "Hear the chorus with Music Flamingo moved from Auto stamping, at the foot of the panel, to the "
+             "Lyrics section, under \"These lyrics are\": it shows while the lyrics are as in the book — when "
+             "the top bar's button makes the lyrics as sung — and is out of the way when they are as sung.",
+             "Where the server cannot run it yet, it says to run tools/get-flamingo.sh there once; what exactly "
+             "is missing shows when the pointer rests on it.",
+         ],
+     }},
+
+    {"v": "5.6", "commit": "b59297d", "date": "26 October 2026", "title": "Music Flamingo on a Linux server",
      "notes": {
          "Setting it up": [
              "tools/get-flamingo.sh builds llama.cpp from its source on Linux, where there is no Homebrew — "

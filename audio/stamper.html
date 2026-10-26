@@ -463,6 +463,7 @@
   }
   .toggle > span { min-width: 0; }
   .toggle small { display: block; font-size: var(--t-small); color: var(--dim); margin-top: 2px; }
+  .toggle.flamingo-row { margin: 2px 0 10px; }
   .toggle small b { color: var(--text-2); font-weight: 600; }
   h2 + .toggle { margin-top: 0; }
   .btn-col .toggle { margin-top: 4px; }
@@ -1699,6 +1700,12 @@
       <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
       <button id="sungVersionBtn" class="kind-ver" hidden></button>
     </div>
+    <label class="toggle flamingo-row" id="autoFlamingoRow" style="display:none;">
+      <span>Hear the chorus with Music Flamingo<small id="autoFlamingoNote">For Make sung lyrics: NVIDIA's music
+        model writes out what is sung — the group's refrain too — and the lines it heard are used.
+        A minute or two more a song; the lines where it and the aligner part are marked to review.</small></span>
+      <input type="checkbox" id="autoFlamingo" role="switch">
+    </label>
     <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
@@ -1793,12 +1800,6 @@
       <label class="toggle">
         <span>Separate vocals first<small>Better for songs, but slower.</small></span>
         <input type="checkbox" id="autoVocals" role="switch" checked>
-      </label>
-      <label class="toggle" id="autoFlamingoRow">
-        <span>Hear the chorus with Music Flamingo<small id="autoFlamingoNote">For Make sung lyrics: NVIDIA's music
-          model writes out what is sung — the group's refrain too — and the lines it heard are used.
-          A minute or two more a song; the lines where it and the aligner part are marked to review.</small></span>
-        <input type="checkbox" id="autoFlamingo" role="switch">
       </label>
     </div>
     <div class="hint" id="autoStatus"></div>
@@ -2864,7 +2865,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.6';
+  const APP_VERSION = '5.7';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4510,6 +4511,7 @@
       : 'Let the server align the lyrics to the audio by itself';
     $('bookDetails').style.display = bookText ? '' : 'none';
     $('bookLyrics').value = bookText;
+    $('autoFlamingoRow').style.display = serverHealth && serverHealth.ok && lyricsKind === 'book' ? '' : 'none';
     refreshBookCol();
   }
   onLyricsKind = refreshLyricsKind;
@@ -4585,7 +4587,8 @@
     sw.disabled = !here;
     if (!here) sw.checked = false;
     note.textContent = here ? note.dataset.text
-      : 'Not on this server' + (d && d.flamingoWhy ? ': ' + d.flamingoWhy : ' — it needs llama.cpp and the model (README, Music Flamingo).');
+      : 'Not on this server yet — run tools/get-flamingo.sh there once (README, Music Flamingo).';
+    $('autoFlamingoRow').title = here ? '' : (d && d.flamingoWhy) || '';   // exactly what is missing
   }
 
   async function makeSung() {

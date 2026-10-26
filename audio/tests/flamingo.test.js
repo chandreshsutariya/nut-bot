@@ -1,5 +1,5 @@
 /*
- * Hear the chorus with Music Flamingo: the switch under Auto stamping, the
+ * Hear the chorus with Music Flamingo: the switch under "These lyrics are", the
  * flag Make sung lyrics sends with it, and the server saying whether Music
  * Flamingo can listen on its machine — and refusing the flag at once where it
  * cannot. The page against a stand-in server; the server itself with a model
@@ -62,8 +62,11 @@ async function page(browser, health) {
 
 const sw = p => p.evaluate(() => {
   const s = document.getElementById('autoFlamingo');
-  return { shown: getComputedStyle(document.getElementById('autoSection')).display !== 'none',
-           disabled: s.disabled, checked: s.checked, note: document.getElementById('autoFlamingoNote').textContent };
+  const row = document.getElementById('autoFlamingoRow');
+  return { shown: getComputedStyle(row).display !== 'none',
+           underKind: row.previousElementSibling && row.previousElementSibling.id === 'lyricsKind',
+           disabled: s.disabled, checked: s.checked, note: document.getElementById('autoFlamingoNote').textContent,
+           why: row.title };
 });
 
 async function makeSung(p) {
@@ -84,9 +87,10 @@ async function makeSung(p) {
     let { p, posted, srv } = await page(b, { ok: true, flamingo: false,
       flamingoWhy: "Music Flamingo needs llama.cpp's llama-mtmd-cli (brew install llama.cpp)" });
     let s = await sw(p);
-    ck('the switch is there, under Auto stamping', s.shown);
+    ck('the switch is there, under "These lyrics are", with the lyrics as in the book', s.shown && s.underKind);
     ck('but off, and greyed out', s.disabled && !s.checked);
-    ck('and says what the server needs (' + s.note.slice(0, 60) + '…)', /^Not on this server: Music Flamingo needs llama\.cpp/.test(s.note));
+    ck('and says what to do (' + s.note + ')', /^Not on this server yet — run tools\/get-flamingo\.sh/.test(s.note));
+    ck('with exactly what is missing on hover', /^Music Flamingo needs llama\.cpp/.test(s.why));
     await makeSung(p);
     ck('Make sung lyrics does not ask for it', posted.length === 1 && posted[0].flamingo === false);
     await p.close(); srv.close();
@@ -95,6 +99,10 @@ async function makeSung(p) {
     ({ p, posted, srv } = await page(b, { ok: true, flamingo: true, flamingoWhy: '' }));
     s = await sw(p);
     ck('the switch can be turned on, and says what it does', !s.disabled && /writes out what is sung/.test(s.note));
+    await p.click('#lyricsKind input[value="sung"]'); await sleep(200);
+    ck('with the lyrics as sung there is nothing to make, and it is out of the way', !(await sw(p)).shown);
+    await p.click('#lyricsKind input[value="book"]'); await sleep(200);
+    ck('as in the book, it is back', (await sw(p)).shown);
     ck('off until turned on', !s.checked);
     await p.click('#autoFlamingo'); await sleep(200);
     ck('turned on', (await sw(p)).checked);

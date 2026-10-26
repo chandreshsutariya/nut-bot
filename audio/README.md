@@ -282,8 +282,9 @@ its code.
 The aligner hears a lead singer well and a group singing together next to
 not at all, so a refrain the congregation sings after every verse is where
 the tool most often misses a repeat. `--flamingo` (in the stamper: the
-switch **Hear the chorus with Music Flamingo** under Auto stamping, for Make
-sung lyrics) has NVIDIA's Music Flamingo, a model that listens to music,
+switch **Hear the chorus with Music Flamingo** in the Lyrics section, under
+"These lyrics are" while they are as in the book, for Make sung lyrics) has
+NVIDIA's Music Flamingo, a model that listens to music,
 write out what is sung — every line, the chorus too — and takes the lines
 sung from what it wrote: each in the book's words, timed by the aligner,
 laid out as the tool lays out its own. It writes Gujarati in Devanagari or
@@ -317,7 +318,7 @@ build by itself — nothing to set:
     git pull
     sudo apt install git cmake build-essential     # what the build needs, if not there
     tools/get-flamingo.sh                          # builds llama.cpp (a few minutes), fetches the model (5.4 GB)
-    # then restart stamper_server.py, and turn the switch on in the stamper
+    # then restart stamper_server.py, and turn the switch on in the stamper (Lyrics, as in the book)
 
 What it takes there, on the CPU alone: about **6 GB of memory** while it
 listens (measured: 6.0 GB at its peak on a 2½-minute kirtan), on top of what
@@ -391,7 +392,7 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.6 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.7 |
 | the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.1 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 

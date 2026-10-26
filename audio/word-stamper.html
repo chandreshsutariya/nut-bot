@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (42f05df) by tools/make-share.js — do not edit
+  Generated from stamper.html (b59297d) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -471,6 +471,7 @@
   }
   .toggle > span { min-width: 0; }
   .toggle small { display: block; font-size: var(--t-small); color: var(--dim); margin-top: 2px; }
+  .toggle.flamingo-row { margin: 2px 0 10px; }
   .toggle small b { color: var(--text-2); font-weight: 600; }
   h2 + .toggle { margin-top: 0; }
   .btn-col .toggle { margin-top: 4px; }
@@ -2754,7 +2755,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.6';
+  const APP_VERSION = '5.7';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
