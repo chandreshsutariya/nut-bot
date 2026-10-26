@@ -670,6 +670,56 @@
     "lines_spelling_aside": 0.7187,
     "lines_in_book_words": 0.8402,
     "words": 0.9224
+   },
+   "commit": "7cb5886"
+  },
+  {
+   "name": "omnilingual-tried",
+   "date": "2026-10-26",
+   "version": "3.4",
+   "what": "Meta's Omnilingual ASR CTC 300M (aadel4/omniASR-CTC-300M-v2) as the listener in place of the aligner (the evaluation's hk/omni_patch.py, SL_MODEL=omni300d), each Gujarati letter heard as itself or its Devanagari twin: the model writes Gujarati singing mostly in Devanagari (70% of what it hears, against 1% in Gujarati letters). With the Gujarati letters alone (tried 2026-10-21) 23.9% of lines and 34.5% of words on the 47 kirtans; with the twins 40.2% and 60.8%, against the aligner's 67.5% and 93.9% on the same 47 with this version. Left out",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0
+   },
+   "model": "omni300d",
+   "measured_sample47": {
+    "kirtans": 47,
+    "exact": 0,
+    "lines": 0.4025,
+    "lines_spelling_aside": 0.4202,
+    "lines_in_book_words": 0.5942,
+    "words": 0.6076
+   },
+   "measured_sample47_aligner": {
+    "kirtans": 47,
+    "exact": 5,
+    "lines": 0.6748,
+    "lines_spelling_aside": 0.6951,
+    "lines_in_book_words": 0.8239,
+    "words": 0.9387
    }
   }
  ],

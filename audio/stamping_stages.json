@@ -80,7 +80,8 @@
      "hhh": "150/153"
     }
    },
-   "run": "v54p"
+   "run": "v54p",
+   "commit": "c768acd"
   },
   {
    "name": "mms-snap-off",
