@@ -26,9 +26,9 @@ const SUNG = { format: 'kirtan-lyrics', version: 2, title: 'tone', timingUnit: '
     review: ['Music Flamingo heard this line here; the aligner did not'] }],
   displayGroups: [[1]] };
 
-function tone() {
-  const WAV = path.join(os.tmpdir(), 'flamingo-tone.wav');
-  const sr = 8000, n = sr * 4, d = Buffer.alloc(n * 2);
+function tone(secs = 4) {
+  const WAV = path.join(os.tmpdir(), `flamingo-tone-${secs}.wav`);
+  const sr = 8000, n = sr * secs, d = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), i * 2);
   const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
   h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(sr, 24);
@@ -157,6 +157,30 @@ async function makeSung(p) {
     srv.kill();
   }
   fs.rmSync(tmp, { recursive: true, force: true });
+
+  console.log('\nlistening, with a stand-in for llama.cpp');
+  {
+    // what the server had: no soundfile. The stand-in answers only when it is
+    // handed a WAV file, as llama-mtmd-cli is
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flamingo-listen-'));
+    for (const f of ['music-flamingo-hf.Q4_K_M.gguf', 'music-flamingo-hf.mmproj-Q8_0.gguf']) fs.writeFileSync(path.join(dir, f), 'x');
+    const cli = path.join(dir, 'llama-mtmd-cli');
+    fs.writeFileSync(cli, '#!/bin/sh\nprev=""\nfor a; do [ "$prev" = "--audio" ] && f="$a"; prev="$a"; done\n' +
+      'head -c 4 "$f" | grep -q RIFF && printf "Sare gama padha\\nNisa rega mapa (2)\\n"\n', { mode: 0o755 });
+    let got = '';
+    try {
+      got = execFileSync('python3', ['-c', [
+        'import sys',
+        "sys.modules['soundfile'] = None",
+        'sys.path.insert(0, sys.argv[1])',
+        'import sung_flamingo as sf',
+        'print(sf.transcribe(sys.argv[2]))'].join('\n'), ROOT, tone(10)],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { SL_FLAMINGO_DIR: dir, SL_LLAMA_MTMD: cli }) });
+    } catch (e) { got = (e.stdout || '') + (e.stderr || ''); }
+    ck('the song goes to it as a WAV, without soundfile, and its answer comes back (' + got.trim().replace(/\n/g, ' / ') + ')',
+      got.trim() === 'Sare gama padha\nNisa rega mapa (2)');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 
   console.log('\nreading a transcript');
   let out = '';

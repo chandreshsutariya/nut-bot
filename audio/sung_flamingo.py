@@ -113,8 +113,6 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
         if key.exists():
             return key.read_text(encoding="utf-8")
     cli, model, mmproj = runtime()
-    import numpy as np
-    import soundfile
     import sung_lyrics as sl
     audio = sl.load_audio(song)
     tmp = Path(tempfile.mkdtemp(prefix="flamingo_"))
@@ -123,7 +121,7 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
         cuts = parts(audio, sl.SR)
         for k, (a, b) in enumerate(cuts):
             wav = tmp / f"part{k}.wav"
-            soundfile.write(str(wav), audio[a:b].astype(np.float32), sl.SR, subtype="PCM_16")
+            write_wav(wav, audio[a:b], sl.SR)
             notify(f"Music Flamingo is listening ({k + 1} of {len(cuts)})…")
             secs = (b - a) / sl.SR
             n_out = int(6 * secs) + 64                         # room for every word, not for going round
@@ -132,7 +130,8 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
                                 "-p", PROMPT, "-n", str(n_out), "-c", str(ctx), "--temp", "0",
                                 "-ngl", "0" if cpu else "99", *(["--no-mmproj-offload"] if cpu else []),
                                 "-t", str(threads())],
-                               capture_output=True, text=True)
+                               # a letter the model was cut off in the middle of is not UTF-8
+                               capture_output=True, encoding="utf-8", errors="replace")
             if r.returncode:
                 raise RuntimeError("llama-mtmd-cli failed: " + (r.stderr or r.stdout)[-400:])
             texts.append(unloop(answer(r.stdout), secs))
@@ -143,6 +142,19 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
         key.parent.mkdir(parents=True, exist_ok=True)
         key.write_text(text, encoding="utf-8")
     return text
+
+
+def write_wav(path, samples, sr):
+    """A piece of the song as 16-bit mono WAV, for llama-mtmd-cli — with
+    Python's own wave module, so nothing more need be installed."""
+    import wave
+    import numpy as np
+    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes()
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(sr)
+        f.writeframes(pcm)
 
 
 def parts(audio, sr, every=PART, look=20.0):

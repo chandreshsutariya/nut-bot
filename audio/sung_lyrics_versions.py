@@ -30,7 +30,17 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.1", "date": "26 October 2026", "title": "Music Flamingo on a server",
+    {"v": "4.2", "date": "26 October 2026", "title": "Music Flamingo without soundfile",
+     "notes": [
+         "Music Flamingo no longer needs the soundfile package: the song goes to llama.cpp as a WAV written with "
+         "Python's own wave module. On a server without soundfile, Make sung lyrics with the switch on failed "
+         "with \"ModuleNotFoundError: No module named 'soundfile'\".",
+         "What llama.cpp prints is read even when it stops in the middle of a letter (a Gujarati or Devanagari "
+         "letter is several bytes): that stopped the listening with a UnicodeDecodeError.",
+     ],
+     "measured": "as v4.0 — what it writes is unchanged"},
+
+    {"v": "4.1", "commit": "b59297d", "date": "26 October 2026", "title": "Music Flamingo on a server",
      "notes": {
          "Where it runs": [
              "sung_flamingo.py finds the llama.cpp that tools/get-flamingo.sh builds on Linux, beside the model "
