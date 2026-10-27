@@ -293,9 +293,10 @@ lines by their sounds. The lines where it and the aligner part are marked
 to review, with which way.
 
 On six kirtans with sung lyrics made by hand it took the words right from
-84.5% to 92.8% — a kirtan whose refrain the chorus sings after every verse
-from 72% to 92% — and was about as good where the aligner was already
-right. It has not been measured on more kirtans yet: now and then it writes
+84.5% to 92.9%, and the lines laid out exactly as by hand from 64.4% to
+64.9% — a kirtan whose refrain the chorus sings after every verse from 72% to
+91% of its words — and was as good or better where the aligner was already
+right (kirtan 17: every word). It has not been measured on more kirtans yet: now and then it writes
 a lyrics sheet (each line once) rather than what is sung, and then comes out
 worse than the aligner — the marked lines show where.
 
@@ -393,7 +394,7 @@ it touches:
 | System | Its log | Now |
 |---|---|---|
 | the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.7 |
-| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.2 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.3 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

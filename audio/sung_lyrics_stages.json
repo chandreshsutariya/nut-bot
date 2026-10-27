@@ -811,6 +811,91 @@
      "a minute at a time / every line each time asked": "lost verses, or went round; left out"
     },
     "weak": "kirtan 15: a lyrics-sheet transcript (each line once) — far below the aligner"
+   },
+   "commit": "42f05df"
+  },
+  {
+   "name": "music-flamingo-line-ends",
+   "date": "2026-10-27",
+   "version": "4.3",
+   "what": "music-flamingo, with leaving a line before its last word costing LEAVE = 1.0 more in the walk, so a line's last words heard unlike the book's spelling (aapcho for આપ છો) finish the line rather than become a filler. Same six kirtans and CPU transcripts as music-flamingo. Tried and left out: sound sketches without the final nasal dot and the short a (kirtan 50: 89.8% → 82.0% of words)",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0,
+    "listener": "music-flamingo",
+    "flamingo_prompt": "Transcribe the lyrics of this song.",
+    "flamingo_part_s": 480,
+    "flamingo_rate": 2.0,
+    "walk_jump": 2.5,
+    "walk_fill": 0.8,
+    "mode": "replace",
+    "walk_leave": 1.0
+   },
+   "measured_sample6": {
+    "kirtans": [
+     10,
+     17,
+     24,
+     44,
+     50,
+     84
+    ],
+    "aligner": {
+     "lines": 0.644,
+     "words": 0.8449
+    },
+    "with_flamingo": {
+     "lines": 0.6492,
+     "words": 0.9293
+    },
+    "per_kirtan_words": {
+     "10": [
+      0.985,
+      1.0
+     ],
+     "17": [
+      0.989,
+      1.0
+     ],
+     "24": [
+      0.817,
+      0.885
+     ],
+     "44": [
+      0.714,
+      0.864
+     ],
+     "50": [
+      0.844,
+      0.891
+     ],
+     "84": [
+      0.724,
+      0.914
+     ]
+    }
    }
   }
  ],

@@ -16,10 +16,10 @@ as sung, each in the book's own words; the aligner then times them on the
 song, and sung_lyrics.py lays them out as it lays out its own.
 
 On six kirtans with sung lyrics made by hand, the lines it read, laid out
-by sung_lyrics.py, came to 92.8% of the words right, against 84.5% from the
-aligner alone — 72% → 92% on a kirtan whose refrain the chorus sings after
-every verse; where the aligner was already right it is about as good. Lines
-right, laid out exactly as by hand: 59.7% against 64.4%.
+by sung_lyrics.py, came to 92.9% of the words right, against 84.5% from the
+aligner alone — 72% → 91% on a kirtan whose refrain the chorus sings after
+every verse; where the aligner was already right it is as good or better.
+Lines right, laid out exactly as by hand: 64.9% against 64.4%.
 
 It runs llama.cpp's llama-mtmd-cli with the model in 4 bits (GGUF, about
 5.4 GB), on the Mac's GPU — a 3-minute kirtan in about a minute and a half
@@ -64,6 +64,7 @@ RATE = 2.0                  # words a second no kirtan is sung faster than: more
 METHOD = "whole-v1"         # how the transcript is made (in the cache's name)
 JUMP = 2.5                  # the walk: leaving one place in the lines for another
 FILL = 0.8                  # a letter sung between lines that no line has
+LEAVE = 1.0                 # and leaving a line before its last word: lines are sung to their end
 
 
 # ------------------------------------------------------------- the listening
@@ -309,10 +310,14 @@ def walk(stream, book_words, fill=True):
                     row[p] = row[p - 1] + 1
                     bp[(b, p)] = ("del", i, b, p - 1)
         m, arg = INF, None
-        for b in range(len(lines)):
+        for b, (L, st, tot) in enumerate(lines):
             for p in boundary[b]:
-                if D[b][p] < m:
-                    m, arg = D[b][p], (b, p)
+                # a line left before its last word costs a little more: with a
+                # word heard a little unlike the book's (aapcho for આપ છો), the
+                # walk would as soon put it down as a filler and leave the line
+                v = D[b][p] + (0 if p == tot else LEAVE)
+                if v < m:
+                    m, arg = v, (b, p)
         if arg is None:
             return
         if fill and m + JUMP / 2 < D["G"]:
@@ -589,7 +594,8 @@ def self_test():
     """The reading on a made-up transcript of made-up lines: a refrain of two
     lines, two verses; the refrain sung twice, each verse followed by the
     refrain's second line, fillers between, a line marked (2), words run
-    together and spelt as heard."""
+    together and spelt as heard. And a line whose last two words were heard
+    as one, spelt otherwise, is still the whole line, not a filler after it."""
     book = [["sare", "gama", "padha"], ["nisa", "rega", "mapa"],
             ["dhani", "sare", "gaga"], ["mama", "pada", "nini"]]
     text = ("sare gama padha\nnisaa regaa mapaa\nsaare gamaa padhaa\nnisa rega mapa\n"
@@ -598,10 +604,13 @@ def self_test():
     got = [r if r[0] != "fill" else ("fill", tuple(r[1])) for r in runs]
     want = [(0, 0, 3), (1, 0, 3), (0, 0, 3), (1, 0, 3), (2, 0, 3), (2, 0, 3), ("fill", ("haan", "re")),
             (1, 0, 3), (3, 0, 3), ("fill", ("ho",)), (1, 0, 3)]
+    # મારાં માતા પિતા સગાં આપ છો as uroman spells it, heard "...saga aapcho": still the whole line
+    tail, _ = walk(["Mara", "mata", "pita", "saga", "aapcho", "Mune", "murti", "jaghar", "manay"],
+                   [["maaraam", "maataa", "pitaa", "sagaam", "aapa", "cho"], ["mune", "muurti", "ja", "ghara", "manaaya"]])
     fill = fillers_of(["haan", "re", "हाँ", "xyz"], {"હાં", "રે"})
-    ok = got == want and cost < 0.5 and fill == ["હાં", "રે", "હાં"]
+    ok = got == want and cost < 0.5 and fill == ["હાં", "રે", "હાં"] and tail == [(0, 0, 6), (1, 0, 5)]
     print("self-test:", "Music Flamingo's transcript is read as the lines sung" if ok else
-          f"misread: {got} (cost {cost:.2f}), fillers {fill}")
+          f"misread: {got} (cost {cost:.2f}), fillers {fill}, line ends {tail}")
     return ok
 
 

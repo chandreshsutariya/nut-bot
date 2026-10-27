@@ -30,7 +30,29 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.2", "date": "26 October 2026", "title": "Music Flamingo without soundfile",
+    {"v": "4.3", "date": "27 October 2026", "title": "Music Flamingo's lines sung to their end",
+     "notes": {
+         "Reading its transcript": [
+             "A line's last words, heard a little unlike the book's spelling, are the line's again, not a filler "
+             "after it. Kirtan 17 came out \"મારાં માતા પિતા સગાં\" without \"આપ છો\", \"પાત્ર કરીને સુખડાં\" "
+             "without \"આપજો\", and \"…તવ બાળ એ વર મુને\" without its \"આપજો\" — though Music Flamingo had "
+             "written them (\"saga aapcho\", \"sukhda aapjo\"): the walk through the lines found putting them down "
+             "as a filler and leaving the line as cheap as finishing it.",
+             "Leaving a line before its last word now costs a little more (LEAVE in sung_flamingo.py) — lines are "
+             "sung to their end — so the walk finishes the line where it heard the words.",
+             "--self-test reads a line whose last two words were heard as one, spelt otherwise, as the whole line.",
+         ],
+         "Measured": [
+             "The six kirtans: words right 92.8% → 92.9%, lines laid out exactly 59.7% → 64.9% (the aligner alone: "
+             "84.5% and 64.4%); kirtan 17: 97.8% → 100% of words, 85.7% → 95.2% of lines; kirtan 84: 30.6% → 47.2% "
+             "of lines.",
+             "Tried and left out: the same words matched by their sounds with the nasal dot at a word's end and the "
+             "short a dropped — it helped kirtan 17 as much but took kirtan 50 from 89.8% to 82.0% of words.",
+         ],
+     },
+     "measured": "6 kirtans with --flamingo: words 92.9%, lines 64.9% (the aligner alone 84.5%, 64.4%)"},
+
+    {"v": "4.2", "commit": "84e84fc", "date": "26 October 2026", "title": "Music Flamingo without soundfile",
      "notes": [
          "Music Flamingo no longer needs the soundfile package: the song goes to llama.cpp as a WAV written with "
          "Python's own wave module. On a server without soundfile, Make sung lyrics with the switch on failed "
