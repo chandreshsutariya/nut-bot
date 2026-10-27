@@ -896,6 +896,102 @@
       0.914
      ]
     }
+   },
+   "commit": "5acf36a"
+  },
+  {
+   "name": "music-flamingo-2601-tried",
+   "date": "2026-10-27",
+   "version": "4.3",
+   "what": "NVIDIA's music-flamingo-2601-hf (the January 2026 checkpoint) in place of music-flamingo-hf, converted here to GGUF (llama.cpp de5122d's converter, taught its MusicFlamingoForConditionalGeneration as AudioFlamingo3 — same 830 tensors — with the audio's top-level head_dim 1280 kept out of the LLM) and quantized Q4_K_M like the original. llama.cpp has no 2601 support: its rotary time embedding on the audio (partial 0.2, theta 1200, 10 ms frames) is not applied. All on the GPU, whole songs, the plain prompt; '2601-own' adds its own system prompt and <|sound_bos|>…<|sound_eos|> around the song. It writes lyrics sheets more often — verse numbers and each line once (kirtan 24: 46% of words), or every line marked (2) (kirtan 10 with its own prompt: 18%) — and sometimes hears better (kirtan 84 with its own prompt: 93% against 74%). Left out: the original stays",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0,
+    "listener": "music-flamingo",
+    "flamingo_prompt": "Transcribe the lyrics of this song.",
+    "flamingo_part_s": 480,
+    "flamingo_rate": 2.0,
+    "walk_jump": 2.5,
+    "walk_fill": 0.8,
+    "mode": "replace",
+    "walk_leave": 1.0
+   },
+   "measured_sample6": {
+    "kirtans": [
+     10,
+     17,
+     24,
+     44,
+     50,
+     84
+    ],
+    "device": "GPU (Metal)",
+    "original": {
+     "lines": 0.607,
+     "words": 0.893
+    },
+    "2601": {
+     "lines": 0.565,
+     "words": 0.848
+    },
+    "2601-own": {
+     "lines": 0.503,
+     "words": 0.791
+    },
+    "per_kirtan_words": {
+     "10": [
+      1.0,
+      0.992,
+      0.183
+     ],
+     "17": [
+      1.0,
+      1.0,
+      0.989
+     ],
+     "24": [
+      0.885,
+      0.462,
+      0.837
+     ],
+     "44": [
+      0.864,
+      0.85,
+      0.85
+     ],
+     "50": [
+      0.891,
+      0.914,
+      0.828
+     ],
+     "84": [
+      0.741,
+      0.768,
+      0.93
+     ]
+    }
    }
   }
  ],
