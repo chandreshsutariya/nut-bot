@@ -1,6 +1,6 @@
 /*
- * Hear the chorus with Music Flamingo: the switch under "These lyrics are", the
- * flag Make sung lyrics sends with it, and the server saying whether Music
+ * Hear the chorus with Music Flamingo: the switch in the options Make sung
+ * lyrics opens with (on unless turned off), the flag it sends with it, and the server saying whether Music
  * Flamingo can listen on its machine — and refusing the flag at once where it
  * cannot. The page against a stand-in server; the server itself with a model
  * folder that is empty, and one that has stand-ins for the two files (the
@@ -62,18 +62,23 @@ async function page(browser, health) {
 
 const sw = p => p.evaluate(() => {
   const s = document.getElementById('autoFlamingo');
-  const row = document.getElementById('autoFlamingoRow');
-  return { shown: getComputedStyle(row).display !== 'none',
-           underKind: row.previousElementSibling && row.previousElementSibling.id === 'lyricsKind',
+  const row = document.getElementById('autoFlamingoRow'), popup = document.getElementById('runModal');
+  return { shown: popup.classList.contains('show') && getComputedStyle(row).display !== 'none',
+           inPopup: popup.contains(row),
            disabled: s.disabled, checked: s.checked, note: document.getElementById('autoFlamingoNote').textContent,
            why: row.title };
 });
 
-async function makeSung(p) {
+// the book's lyrics and a song loaded, and the top-bar button clicked: its options open
+async function openOptions(p) {
   await p.evaluate(t => { document.getElementById('lyrics').value = t; }, BOOK);
   await p.click('#loadWordsBtn'); await sleep(300);
   await (await p.$('#audioFile')).uploadFile(tone()); await sleep(900);
-  await p.click('#autoStampBtn');
+  await p.click('#autoStampBtn'); await sleep(350);
+}
+
+async function makeSung(p) {
+  await p.click('#runGo');
   for (let i = 0; i < 30; i++) {
     await sleep(400);
     if (!(await p.evaluate(() => document.getElementById('autoStampBtn').disabled))) break;
@@ -86,8 +91,9 @@ async function makeSung(p) {
     console.log('\na server without Music Flamingo');
     let { p, posted, srv } = await page(b, { ok: true, flamingo: false,
       flamingoWhy: "Music Flamingo needs llama.cpp's llama-mtmd-cli (brew install llama.cpp)" });
+    await openOptions(p);
     let s = await sw(p);
-    ck('the switch is there, under "These lyrics are", with the lyrics as in the book', s.shown && s.underKind);
+    ck('the switch is there, in the options Make sung lyrics opens with', s.shown && s.inPopup);
     ck('but off, and greyed out', s.disabled && !s.checked);
     ck('and says what to do (' + s.note + ')', /^Not on this server yet — run tools\/get-flamingo\.sh/.test(s.note));
     ck('with exactly what is missing on hover', /^Music Flamingo needs llama\.cpp/.test(s.why));
@@ -97,19 +103,23 @@ async function makeSung(p) {
 
     console.log('\na server with it');
     ({ p, posted, srv } = await page(b, { ok: true, flamingo: true, flamingoWhy: '' }));
+    await openOptions(p);
     s = await sw(p);
-    ck('the switch can be turned on, and says what it does', !s.disabled && /writes out what is sung/.test(s.note));
-    await p.click('#lyricsKind input[value="sung"]'); await sleep(200);
-    ck('with the lyrics as sung there is nothing to make, and it is out of the way', !(await sw(p)).shown);
-    await p.click('#lyricsKind input[value="book"]'); await sleep(200);
-    ck('as in the book, it is back', (await sw(p)).shown);
-    ck('off until turned on', !s.checked);
-    await p.click('#autoFlamingo'); await sleep(200);
-    ck('turned on', (await sw(p)).checked);
+    ck('the switch can be used, and says what it does', s.shown && !s.disabled && /writes out what is sung/.test(s.note));
+    ck('on unless turned off', s.checked);
     await makeSung(p);
     ck('Make sung lyrics asks for it', posted.length === 1 && posted[0].flamingo === true);
     const marked = await p.evaluate(() => [...document.querySelectorAll('#wordsArea .line')].map(l => l.classList.contains('review')));
     ck('and the line Music Flamingo heard otherwise is marked to review', JSON.stringify(marked) === '[true]');
+    await p.click('#autoStampBtn'); await sleep(350);
+    ck('with the lyrics as sung there is nothing to make: Auto stamp\'s options leave it out', !(await sw(p)).shown);
+    await p.keyboard.press('Escape'); await sleep(200);
+    await p.click('#lyricsKind input[value="book"]'); await sleep(200);
+    await p.click('#autoStampBtn'); await sleep(350);
+    ck('as in the book, it is back', (await sw(p)).shown);
+    await p.click('#autoFlamingo'); await sleep(150);
+    await makeSung(p);
+    ck('turned off, Make sung lyrics does not ask for it', posted.length === 2 && posted[1].flamingo === false);
     await p.close(); srv.close();
   } catch (e) {
     ck('no errors in the page: ' + e.message, false);

@@ -30,7 +30,19 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.4", "date": "28 October 2026", "title": "The lyrics as sung without verse numbers",
+    {"v": "4.5", "date": "28 October 2026", "title": "Verse numbers off when asked",
+     "notes": [
+         "The verses' numbers (…૧) come off only when asked: sung_lyrics.py --no-numbers, or the stamper's "
+         "\"Remove verse numbers\" in the options Make sung lyrics opens with (on unless turned off). Without it "
+         "the lyrics as sung keep them, as before v4.4. The step itself is v4.4's: the last, after all the rest.",
+         "Checked on 148 kirtans (the 142 with a recording, and the six with Music Flamingo): without the step the "
+         "lyrics as sung are v4.3's letter for letter, with it v4.4's. The stamper's server and sung_lyrics.py do "
+         "the same both ways (kirtan 17: the number on 13 lines, or on none, and nothing else different).",
+     ],
+     "stage": "verse-numbers-optional",
+     "measured": "as v4.3 — the measure leaves verse numbers aside"},
+
+    {"v": "4.4", "commit": "ab07bfe", "date": "28 October 2026", "title": "The lyrics as sung without verse numbers",
      "notes": [
          "The lyrics as sung come out without the verses' numbers: \"…તવ બાળ એ વર મુને આપજો...૮\" is now "
          "\"…તવ બાળ એ વર મુને આપજો\" — in the Gujarati and in its English (\"...8\"), on the line and on its last "

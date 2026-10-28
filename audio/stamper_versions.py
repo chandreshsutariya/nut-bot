@@ -24,7 +24,36 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.9", "date": "28 October 2026", "title": "Make sung lyrics without verse numbers",
+    {"v": "6.0", "date": "28 October 2026", "title": "The options of Make sung lyrics and Auto stamp, in a popup",
+     "notes": {
+         "Make sung lyrics and Auto stamp": [
+             "✨ Make sung lyrics and ✨ Auto stamp first open a popup with their options; its button starts the "
+             "job, Cancel (or Escape) leaves everything as it was, Enter starts it.",
+             "Make sung lyrics' options: Hear the chorus with Music Flamingo, Remove verse numbers, Separate vocals "
+             "first. Auto stamp's: Separate vocals first.",
+             "The options left the side panel: the Music Flamingo switch is no longer under \"These lyrics are\", "
+             "nor Separate vocals first under Auto stamping (AI) — that section keeps what the jobs say, and a line "
+             "on the two steps.",
+             "Music Flamingo is on unless turned off. On a server without it the switch stays off and greyed out, "
+             "and says what the server needs.",
+             "Remove verse numbers, new, on unless turned off: the server takes the verses' numbers off the lyrics "
+             "as sung (…૧, and …1 in their English) as the very last step, after all the rest (sung lyrics v4.5). "
+             "Off, they stay, as before.",
+             "The page remembers the options in this browser: each popup opens as last used. A switch this server "
+             "cannot use (Music Flamingo where it is not installed) keeps the choice made where it could.",
+             "What the step would replace is said in the popup (\"This replaces the current stamps.\") rather "
+             "than asked in a browser dialog.",
+         ],
+         "Messages": [
+             "A message left from before closes when a popup opens, rather than sit over the popup's buttons; "
+             "a message from the popup itself still shows above it.",
+         ],
+         "Server": [
+             "After git pull, restart the server (pm2 restart): the page and the server go together.",
+         ],
+     }},
+
+    {"v": "5.9", "commit": "ab07bfe", "date": "28 October 2026", "title": "Make sung lyrics without verse numbers",
      "notes": [
          "✨ Make sung lyrics gives the lyrics as sung without the verses' numbers — no …૧ at the end of a verse's "
          "last line, no …1 in its English. The server takes them off as the very last step, after the English is "

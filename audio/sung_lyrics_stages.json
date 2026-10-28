@@ -1078,6 +1078,92 @@
       0.914
      ]
     }
+   },
+   "commit": "ab07bfe"
+  },
+  {
+   "name": "verse-numbers-optional",
+   "date": "2026-10-28",
+   "version": "4.5",
+   "what": "verse-numbers-off, its last step only when asked (--no-numbers; the stamper's Remove verse numbers, on unless turned off). Checked on all 142 kirtans with the aligner alone and the six with Music Flamingo: without the step the lyrics as sung are music-flamingo-line-ends' (v4.3) letter for letter, with it verse-numbers-off's (v4.4); the stamper's server and sung_lyrics.py the same both ways on kirtan 17. The measure leaves verse numbers aside",
+   "settings": {
+    "repeat": 25.0,
+    "back": 60.0,
+    "skip": 120.0,
+    "detour": 30.0,
+    "detour_cued": 30.0,
+    "enter": 100.0,
+    "enter_comma": 30.0,
+    "cue_enter": 5.0,
+    "exit": 40.0,
+    "exit_comma": 15.0,
+    "start": 20.0,
+    "gap": 2.5,
+    "sil": 3.0,
+    "hold": 3,
+    "tail": 80.0,
+    "short": 0.5,
+    "new_word_sure": 0.9,
+    "second_opinion": {
+     "allowance": 6,
+     "weight": 0.5,
+     "margin": 5,
+     "shift": 2
+    },
+    "review_doubt": 116.0,
+    "listener": "music-flamingo",
+    "flamingo_prompt": "Transcribe the lyrics of this song.",
+    "flamingo_part_s": 480,
+    "flamingo_rate": 2.0,
+    "walk_jump": 2.5,
+    "walk_fill": 0.8,
+    "mode": "replace",
+    "walk_leave": 1.0,
+    "verse_numbers": "off when asked (--no-numbers), the last step"
+   },
+   "measured_sample6": {
+    "kirtans": [
+     10,
+     17,
+     24,
+     44,
+     50,
+     84
+    ],
+    "aligner": {
+     "lines": 0.644,
+     "words": 0.8449
+    },
+    "with_flamingo": {
+     "lines": 0.6492,
+     "words": 0.9293
+    },
+    "per_kirtan_words": {
+     "10": [
+      0.985,
+      1.0
+     ],
+     "17": [
+      0.989,
+      1.0
+     ],
+     "24": [
+      0.817,
+      0.885
+     ],
+     "44": [
+      0.714,
+      0.864
+     ],
+     "50": [
+      0.844,
+      0.891
+     ],
+     "84": [
+      0.724,
+      0.914
+     ]
+    }
    }
   }
  ],

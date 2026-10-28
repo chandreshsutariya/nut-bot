@@ -89,7 +89,8 @@ function tone() {
     await page.click('#loadWordsBtn'); await sleep(300);
     await (await page.$('#audioFile')).uploadFile(tone()); await sleep(900);
     const run = async () => {
-      await page.click('#autoStampBtn');
+      await page.click('#autoStampBtn'); await sleep(300);
+      await page.click('#runGo');                // its options, as they are
       for (let i = 0; i < 40; i++) {
         await sleep(500);
         if (!(await page.evaluate(() => document.getElementById('autoStampBtn').disabled))) break;

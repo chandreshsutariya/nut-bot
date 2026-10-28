@@ -45,12 +45,13 @@ Writes, next to the song (or into --out-dir):
     <song>_sung.json     both, in the kirtan-lyrics format, with when each
                          line and word is sung — "Load project / SRT" opens it
 
-laid out the way the sung lyrics made by hand here are: a few words of the
+laid out the way the sung lyrics made by hand here are: a verse's number at
+the end of its last line (…૧), each time it is sung; a few words of the
 refrain on the verse's line when the verse runs on into it; a line started
 again part-way kept on one line, unless the singer stopped at its comma; a
-short line sung twice running, on one line, as the tune goes; no verse
-numbers (…૧) — the lines are made with them, as before, and a last step
-takes them off (unnumbered), after all the rest. Some
+short line sung twice running, on one line, as the tune goes. --no-numbers
+takes the verses' numbers off, as a last step after all the rest
+(unnumbered: the lines are made with them all the same). Some
 kirtans are written with each half of a line on a line of its own: that is
 --split-at-commas. It prints which written lines were repeated, and which
 sung lines are worth a listen, and why; the .json carries the same marks
@@ -1336,7 +1337,8 @@ NUMBERED = re.compile(r"\.\.\.(?:[૦-૯]+|[0-9]+)$")
 
 
 def unnumbered(kj, out=()):
-    """The last step, after all the rest — the English too: the verses'
+    """The last step when asked (--no-numbers; the stamper's Remove verse
+    numbers), after all the rest — the English too: the verses'
     numbers (…૧, …1 in the English) off the lyrics as sung, off the
     kirtan-lyrics file's lines and their last words, and off out (build()'s
     lines). Nothing else changes: the words, the lines, when each is sung and
@@ -1532,6 +1534,8 @@ def main(argv=None):
                     help="how many written lines the refrain is (default: through the line marked ટેક, else 2)")
     ap.add_argument("--split-at-commas", action="store_true",
                     help="each part of a line between commas on a line of its own, as some kirtans are written")
+    ap.add_argument("--no-numbers", action="store_true",
+                    help="take the verses' numbers (…૧) off the lyrics as sung: a last step, after all the rest")
     ap.add_argument("--fillers", action="store_true",
                     help="also listen for the words singers add between the written ones (હો, રે, જી, બાપા…)")
     ap.add_argument("--second-opinion", action="store_true",
@@ -1569,7 +1573,8 @@ def main(argv=None):
     except ValueError as e:
         sys.exit(f"{e} in {args.lyrics}")
     out, kj, title = r["out"], r["kirtan"], r["title"]
-    unnumbered(kj, out)                     # the last step: the verses' numbers (…૧) off
+    if args.no_numbers:
+        unnumbered(kj, out)                 # the last step: the verses' numbers (…૧) off
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{title}_sung.txt").write_text("\n".join(l["gu"] for l in out) + "\n", encoding="utf-8")

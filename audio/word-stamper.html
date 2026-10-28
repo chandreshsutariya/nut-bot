@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (c698568) by tools/make-share.js — do not edit
+  Generated from stamper.html (ab07bfe) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -471,7 +471,6 @@
   }
   .toggle > span { min-width: 0; }
   .toggle small { display: block; font-size: var(--t-small); color: var(--dim); margin-top: 2px; }
-  .toggle.flamingo-row { margin: 2px 0 10px; }
   .toggle small b { color: var(--text-2); font-weight: 600; }
   h2 + .toggle { margin-top: 0; }
   .btn-col .toggle { margin-top: 4px; }
@@ -2147,6 +2146,7 @@
   </div>
 </div>
 
+
 <div class="overlay" id="editModal">
   <div class="modal">
     <div class="modal-head">
@@ -2458,6 +2458,9 @@
         if (shown === was) continue;
         el.dataset.wasShown = shown ? '1' : '0';
         if (shown) {
+          // a message left from before would sit over the dialog's own
+          // controls; it goes (what the dialog itself says still shows above it)
+          hideToast();
           focusReturn = document.activeElement;
           const f = focusablesIn(el);
           // a text field you can type in is what you usually want; otherwise
@@ -2778,7 +2781,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.9';
+  const APP_VERSION = '6.0';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is

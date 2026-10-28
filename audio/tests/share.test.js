@@ -78,7 +78,7 @@ const loadProject = async page => {
   await page.goto(HTML);
 
   console.log('\nauto stamping is gone');
-  const gone = await page.evaluate(() => ['autoStampBtn', 'autoSection', 'autoVocals', 'autoStatus']
+  const gone = await page.evaluate(() => ['autoStampBtn', 'autoSection', 'autoVocals', 'autoStatus', 'runModal', 'autoFlamingo', 'autoNoNumbers']
     .filter(id => document.getElementById(id)));
   ck('none of its elements exist' + (gone.length ? ': ' + gone.join(',') : ''), gone.length === 0);
   const helpText = await page.evaluate(() => {

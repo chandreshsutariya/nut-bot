@@ -65,4 +65,4 @@ done
 
 say "Music Flamingo is ready:"
 "$PY" sung_flamingo.py --self-test
-echo "  Turn on \"Hear the chorus with Music Flamingo\" under Auto stamping, or: python3 sung_lyrics.py song.mp3 lyrics.txt --flamingo"
+echo "  Make sung lyrics uses it unless its options say otherwise (\"Hear the chorus with Music Flamingo\"), or: python3 sung_lyrics.py song.mp3 lyrics.txt --flamingo"

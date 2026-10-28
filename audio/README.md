@@ -181,8 +181,8 @@ With the server, the stamper takes a kirtan from the book's lyrics in two
 steps. Above the lyrics box, say which lyrics these are:
 
 1. **As in the book** — the top bar's **✨ Make sung lyrics** writes them out
-   the way they are sung (every repeat, every return to the refrain; no
-   verse numbers), with their English — from the English tools (below): the
+   the way they are sung (every repeat, every return to the refrain), with
+   their English — from the English tools (below): the
    book's English word for word where you gave it, the rest spelt by them —
    and marks the lines worth a listen, and the English words to check.
    Go through them with **⚑ Review** (or `R`), fix what is wrong, ✓ what is
@@ -193,6 +193,13 @@ steps. Above the lyrics box, say which lyrics these are:
 2. **As sung** — **✨ Auto stamp** stamps every word, as it always has. After
    step 1 it reuses the voice step 1 separated, and keeps the marks not yet
    listened to.
+
+Each button opens its options first, in a popup — Make sung lyrics: **Hear
+the chorus with Music Flamingo**, **Remove verse numbers** (…૧, taken off as
+the very last step, after all the rest) and **Separate vocals first**; Auto
+stamp: **Separate vocals first**. They are on unless turned off, and the
+page remembers them in that browser. The popup says what the step would
+replace; Cancel or Escape leaves everything as it was, Enter goes.
 
 Lyrics that are already as sung skip step 1. The server's `/api/sung` runs
 `sung_lyrics.py` (below); the separated voice is kept for 12 hours in the
@@ -233,8 +240,8 @@ recording, and writes the lyrics as they are sung: the refrain after every
 verse, a line or half a line sung again, a verse running on into the
 refrain. It is not tied to one book: it reads the marks kirtan books print
 (ટેક, …૩, …સ્વા, બાલપણે૦, (૨), ॥૨॥, a held એ…) and lays the lines out the
-way the sung lyrics made by hand here are, without the verses' numbers (…૧: a last step takes them
-off, after all the rest). It separates the voice
+way the sung lyrics made by hand here are, verse numbers included (`--no-numbers` takes them off, a
+last step after all the rest). It separates the voice
 (demucs), has the MMS aligner say which letter is sung every 20 ms, and
 finds the order of written lines that fits the singing best. Out come
 `<song>_sung.txt`, `<song>_sung_en.txt` and a kirtan-lyrics `<song>_sung.json`
@@ -283,8 +290,8 @@ its code.
 The aligner hears a lead singer well and a group singing together next to
 not at all, so a refrain the congregation sings after every verse is where
 the tool most often misses a repeat. `--flamingo` (in the stamper: the
-switch **Hear the chorus with Music Flamingo** in the Lyrics section, under
-"These lyrics are" while they are as in the book, for Make sung lyrics) has
+switch **Hear the chorus with Music Flamingo** in the options Make sung lyrics
+opens with — on unless turned off) has
 NVIDIA's Music Flamingo, a model that listens to music,
 write out what is sung — every line, the chorus too — and takes the lines
 sung from what it wrote: each in the book's words, timed by the aligner,
@@ -320,7 +327,7 @@ build by itself — nothing to set:
     git pull
     sudo apt install git cmake build-essential     # what the build needs, if not there
     tools/get-flamingo.sh                          # builds llama.cpp (a few minutes), fetches the model (5.4 GB)
-    # then restart stamper_server.py, and turn the switch on in the stamper (Lyrics, as in the book)
+    # then restart stamper_server.py: Make sung lyrics uses it unless its options say otherwise
 
 What it takes there, on the CPU alone: about **6 GB of memory** while it
 listens (measured: 6.0 GB at its peak on a 2½-minute kirtan), on top of what
@@ -394,8 +401,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.9 |
-| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.4 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v6.0 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.5 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

@@ -87,7 +87,9 @@ const STAMPED = { app: 'word-stamper', v: 1, lyrics: SUNG_TEXT, mode: 'word',
   await page.evaluate((t, e) => { document.getElementById('lyrics').value = t; document.getElementById('lyricsEn').value = e; }, BOOK, BOOK_EN);
   await page.click('#loadWordsBtn'); await sleep(300);
   await (await page.$('#audioFile')).uploadFile(WAV); await sleep(900);
-  await page.click('#autoStampBtn'); await sleep(400);
+  await page.click('#autoStampBtn'); await sleep(300);
+  const warned1 = await page.evaluate(() => getComputedStyle(document.getElementById('runWarn')).display !== 'none');
+  await page.click('#runGo'); await sleep(400);
   ck('it works, and says so (' + (await state()).btn + ')', (await state()).busy && /Making/.test((await state()).btn));
   await finish();
   const p1 = posted[0] || { body: {} };
@@ -99,13 +101,15 @@ const STAMPED = { app: 'word-stamper', v: 1, lyrics: SUNG_TEXT, mode: 'word',
   ck('the line worth a listen is marked (line 2)', JSON.stringify(s.marked) === '[false,true,false]');
   ck('the switch moved to "as sung", the button to Auto stamp (' + s.btn + ')', s.kind === 'sung' && /Auto stamp/.test(s.btn));
   ck('the book\'s lyrics are kept, shown below the box', s.bookShown && s.book === BOOK);
-  ck('it asked nothing, there being no stamps to lose', dialogs.length === 0);
+  ck('it warned of nothing, there being no stamps to lose', !warned1 && dialogs.length === 0);
 
   console.log('\nstep two: stamped');
-  await page.click('#autoStampBtn'); await finish();
+  await page.click('#autoStampBtn'); await sleep(300);
+  const warned2 = await page.evaluate(() => getComputedStyle(document.getElementById('runWarn')).display !== 'none');
+  await page.click('#runGo'); await finish();
   const p2 = posted[1] || { body: {} };
   ck('Auto stamp sent the lyrics as sung', p2.url === '/api/align' && p2.body.lyrics.trim() === SUNG_TEXT);
-  ck('without asking to replace the rough stamps', dialogs.length === 0);
+  ck('without warning of replacing the rough stamps', !warned2 && dialogs.length === 0);
   s = await state();
   ck('the stamps arrived', s.first && s.first.s === 0.3);
   ck('the mark not yet listened to is still there', JSON.stringify(s.marked) === '[false,true,false]');
@@ -171,7 +175,7 @@ const STAMPED = { app: 'word-stamper', v: 1, lyrics: SUNG_TEXT, mode: 'word',
   console.log('\nlyrics already as sung go straight to stamping');
   await page.evaluate(() => { const r = document.querySelector('#lyricsKind input[value="sung"]'); r.click(); });
   await sleep(200);
-  await page.click('#autoStampBtn'); await finish();
+  await page.click('#autoStampBtn'); await sleep(300); await page.click('#runGo'); await finish();
   ck('"as sung" sends them to be stamped, not made', (posted[posted.length - 1] || {}).url === '/api/align' &&
     posted.filter(p => p.url === '/api/sung').length === 1);
 

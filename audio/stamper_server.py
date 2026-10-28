@@ -211,7 +211,8 @@ def worker():
                     el.fill_kirtan(kj, payload["lyrics"].split("\n"), book_en.split("\n"))
                 else:
                     el.fill_kirtan(kj)
-                sl.unnumbered(kj)    # the last step, after all the rest: the verses' numbers (…૧) off
+                if payload.get("noNumbers"):
+                    sl.unnumbered(kj)    # the last step, after all the rest: the verses' numbers (…૧) off
                 job["result"] = {"kirtan": kj, "lines": len(kj["lines"]),
                                  "marked": sum(1 for ln in kj["lines"] if ln.get("review"))}
                 job["status"] = "done"

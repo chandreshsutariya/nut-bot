@@ -463,7 +463,6 @@
   }
   .toggle > span { min-width: 0; }
   .toggle small { display: block; font-size: var(--t-small); color: var(--dim); margin-top: 2px; }
-  .toggle.flamingo-row { margin: 2px 0 10px; }
   .toggle small b { color: var(--text-2); font-weight: 600; }
   h2 + .toggle { margin-top: 0; }
   .btn-col .toggle { margin-top: 4px; }
@@ -1701,12 +1700,6 @@
       <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
       <button id="sungVersionBtn" class="kind-ver" hidden></button>
     </div>
-    <label class="toggle flamingo-row" id="autoFlamingoRow" style="display:none;">
-      <span>Hear the chorus with Music Flamingo<small id="autoFlamingoNote">For Make sung lyrics: NVIDIA's music
-        model writes out what is sung — the group's refrain too — and the lines it heard are used.
-        A minute or two more a song; the lines where it and the aligner part are marked to review.</small></span>
-      <input type="checkbox" id="autoFlamingo" role="switch">
-    </label>
     <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
     <div class="btn-row" style="margin-top:8px;">
@@ -1797,18 +1790,10 @@
   <!-- #auto -->
   <section id="autoSection" style="display:none;">
     <h2>Auto stamping (AI)</h2>
-    <div class="btn-col">
-      <label class="toggle">
-        <span>Separate vocals first<small>Better for songs, but slower.</small></span>
-        <input type="checkbox" id="autoVocals" role="switch" checked>
-      </label>
-    </div>
     <div class="hint" id="autoStatus"></div>
-    <div class="hint">Two steps, from the top bar, with the loaded audio. With the lyrics <b>as in the book</b>,
-      <b><svg class="i"><use href="#i-sparkles"/></svg> Make sung lyrics</b> writes them out as they are sung — every repeat, every
-      return to the refrain — and marks the lines worth a listen (<b><svg class="i"><use href="#i-flag"/></svg> Review</b>, or R).
-      Check them: the stamps depend on it. Then, with the lyrics <b>as sung</b>,
-      <b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b> stamps every word. Each takes a few minutes.</div>
+    <div class="hint">Two steps, from the top bar, with the loaded audio: <b><svg class="i"><use href="#i-sparkles"/></svg>
+      Make sung lyrics</b> with the lyrics as in the book, then <b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b>
+      with the lyrics as sung. Each asks for its options first.</div>
   </section>
   <!-- #auto-end -->
 
@@ -2241,6 +2226,41 @@
   </div>
 </div>
 
+<!-- #auto -->
+<div class="overlay" id="runModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b id="runTitle">Make sung lyrics</b>
+      <button id="runClose" class="x-btn" title="Cancel" aria-label="Cancel"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="hint" id="runAbout"></div>
+    <div class="btn-col" style="margin-top:6px;">
+      <label class="toggle" id="autoFlamingoRow">
+        <span>Hear the chorus with Music Flamingo<small id="autoFlamingoNote">NVIDIA's music model
+          writes out what is sung — the group's refrain too — and the lines it heard are used; where it and the
+          aligner part is marked to review. Slower: about a minute and a half more a song on a Mac's GPU, about
+          three times the song's length on a CPU alone.</small></span>
+        <input type="checkbox" id="autoFlamingo" role="switch" checked>
+      </label>
+      <label class="toggle" id="autoNoNumbersRow">
+        <span>Remove verse numbers<small>No …૧ at the end of a verse's last line, nor …1 in its English —
+          taken off last, after all the rest. Off: they stay, as the book numbers its verses.</small></span>
+        <input type="checkbox" id="autoNoNumbers" role="switch" checked>
+      </label>
+      <label class="toggle">
+        <span>Separate vocals first<small>Better for songs, but slower.</small></span>
+        <input type="checkbox" id="autoVocals" role="switch" checked>
+      </label>
+    </div>
+    <div class="hint" id="runWarn" style="margin-top:10px;display:none;"></div>
+    <div class="btn-row" style="margin-top:14px;">
+      <button id="runCancel">Cancel</button>
+      <button id="runGo" class="primary"><svg class="i"><use href="#i-sparkles"/></svg><span id="runGoText">Make sung lyrics</span></button>
+    </div>
+  </div>
+</div>
+<!-- #auto-end -->
+
 <div class="overlay" id="editModal">
   <div class="modal">
     <div class="modal-head">
@@ -2423,7 +2443,7 @@
       <p>During playback the current word/line highlights karaoke-style; <b><svg class="i"><use href="#i-preview"/></svg> Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
       <!-- #auto -->
       <h3>Auto stamping (AI)</h3>
-      <p><b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b>, in the top bar, uses the loaded audio + lyrics and stamps every line for you (takes a few minutes); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
+      <p><b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b>, in the top bar, uses the loaded audio + lyrics and stamps every line for you (takes a few minutes; its options open first); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
       <!-- #auto-end -->
       <p style="margin-top:18px;">Press <kbd>?</kbd> anytime for the keyboard shortcuts.</p>
     </div>
@@ -2568,6 +2588,9 @@
         if (shown === was) continue;
         el.dataset.wasShown = shown ? '1' : '0';
         if (shown) {
+          // a message left from before would sit over the dialog's own
+          // controls; it goes (what the dialog itself says still shows above it)
+          hideToast();
           focusReturn = document.activeElement;
           const f = focusablesIn(el);
           // a text field you can type in is what you usually want; otherwise
@@ -2888,7 +2911,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.9';
+  const APP_VERSION = '6.0';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4459,13 +4482,61 @@
     if (!text) { clearInterval(autoTick); autoTick = null; $('autoLiveTime').textContent = ''; }
   }
 
+  // The options of Make sung lyrics and Auto stamp, asked in a popup when
+  // either is clicked rather than kept in the side panel: Music Flamingo, the
+  // verses' numbers off and the voice separated first — each on unless turned
+  // off, and as last chosen in this browser. Resolves true to go ahead.
+  const RUN_OPTIONS = ['autoFlamingo', 'autoNoNumbers', 'autoVocals'];
+  const RUN_KEY = 'word-stamper-run-options';
+  let runAnswer = null;
+
+  function savedRunOptions() {
+    try { return JSON.parse(localStorage.getItem(RUN_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function loadRunOptions() {
+    const saved = savedRunOptions();
+    for (const id of RUN_OPTIONS) if (typeof saved[id] === 'boolean') $(id).checked = saved[id];
+  }
+
+  function saveRunOptions() {
+    // a switch this server cannot honour (Music Flamingo where it is not
+    // installed) keeps the choice made where it could
+    const saved = savedRunOptions();
+    for (const id of RUN_OPTIONS) if (!$(id).disabled) saved[id] = $(id).checked;
+    try { localStorage.setItem(RUN_KEY, JSON.stringify(saved)); } catch (e) {}
+  }
+
+  function askRunOptions(kind, warn) {
+    const sung = kind === 'sung';
+    $('runTitle').textContent = $('runGoText').textContent = sung ? 'Make sung lyrics' : 'Auto stamp';
+    $('runAbout').textContent = sung
+      ? "Writes the book's lyrics out as they are sung — every repeat, every return to the refrain — and marks " +
+        'the lines worth a listen (⚑ Review, or R). Check them: the stamps depend on it. A few minutes.'
+      : 'Stamps every word of the lyrics as sung, with the loaded audio. A few minutes.';
+    $('autoFlamingoRow').style.display = $('autoNoNumbersRow').style.display = sung ? '' : 'none';
+    $('runWarn').textContent = warn ? '⚠ ' + warn : '';
+    $('runWarn').style.display = warn ? '' : 'none';
+    if (runAnswer) runAnswer(false);
+    $('runModal').classList.add('show');
+    return new Promise(res => { runAnswer = res; });
+  }
+
+  function closeRunOptions(go) {
+    $('runModal').classList.remove('show');
+    if (go) saveRunOptions();
+    const answer = runAnswer;
+    runAnswer = null;
+    if (answer) answer(go);
+  }
+
   async function autoStamp() {
     if (lyricsKind === 'book') return makeSung();
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     if (!$('lyrics').value.trim()) { toast('Paste lyrics first', true); return; }
     // the rough times the sung-lyrics step gave are there to be replaced
-    if (words.some(w => w.start !== null) && !fromSungStep &&
-        !confirm('Auto stamping replaces the current stamps. Continue?')) return;
+    if (!await askRunOptions('stamp', words.some(w => w.start !== null) && !fromSungStep
+      ? 'This replaces the current stamps.' : '')) return;
     const btn = $('autoStampBtn');
     btn.disabled = true;
     const label = btn.innerHTML;
@@ -4534,7 +4605,6 @@
       : 'Let the server align the lyrics to the audio by itself';
     $('bookDetails').style.display = bookText ? '' : 'none';
     $('bookLyrics').value = bookText;
-    $('autoFlamingoRow').style.display = serverHealth && serverHealth.ok && lyricsKind === 'book' ? '' : 'none';
     refreshBookCol();
   }
   onLyricsKind = refreshLyricsKind;
@@ -4643,8 +4713,8 @@
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     const book = $('lyrics').value, en = $('lyricsEn').value;
     if (!book.trim()) { toast("Paste the book's lyrics first", true); return; }
-    if (words.some(w => w.start !== null) &&
-        !confirm("Making the lyrics as sung replaces the lyrics box and its stamps — the book's lyrics are kept. Continue?")) return;
+    if (!await askRunOptions('sung', words.some(w => w.start !== null)
+      ? "This replaces the lyrics box and its stamps — the book's lyrics are kept." : '')) return;
     const btn = $('autoStampBtn');
     btn.disabled = true;
     btn.innerHTML = ic('sparkles') + 'Making…';
@@ -4661,6 +4731,7 @@
           english: en,
           separateVocals: $('autoVocals').checked,
           flamingo: $('autoFlamingo').checked && !$('autoFlamingo').disabled,
+          noNumbers: $('autoNoNumbers').checked,
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
@@ -9695,6 +9766,10 @@
   $('shortcutsClose').addEventListener('click', closeShortcuts);
   /* #auto */
   $('autoStampBtn').addEventListener('click', autoStamp);
+  $('runGo').addEventListener('click', () => closeRunOptions(true));
+  $('runCancel').addEventListener('click', () => closeRunOptions(false));
+  $('runClose').addEventListener('click', () => closeRunOptions(false));
+  loadRunOptions();
   /* #auto-end */
   initServer();
   $('lyricsFullBtn').addEventListener('click', () => openLyricsFull(false));
@@ -10071,6 +10146,14 @@
       if (e.code === 'Escape' || e.key === '?') { e.preventDefault(); closeShortcuts(); }
       return;
     }
+    /* #auto */
+    // --- the options of Make sung lyrics / Auto stamp: Enter goes, Escape leaves ---
+    if ($('runModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); closeRunOptions(false); }
+      else if (e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); closeRunOptions(true); }
+      return;
+    }
+    /* #auto-end */
     // --- save chooser ---
     if ($('saveModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeSaveModal(); }

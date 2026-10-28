@@ -95,7 +95,7 @@ const RESULT = { project: { app: 'word-stamper', v: 1, lyrics: L.join('\n'), mod
   await sleep(900);
 
   console.log('\nwhile it runs');
-  await page.evaluate(() => document.getElementById('autoStampBtn').click());
+  await page.evaluate(() => { document.getElementById('autoStampBtn').click(); document.getElementById('runGo').click(); });
   await sleep(600);
   let s = await live();
   ck('the status appears beside the button (' + JSON.stringify(s.text) + ')', s.shown && !!s.text);
@@ -125,7 +125,7 @@ const RESULT = { project: { app: 'word-stamper', v: 1, lyrics: L.join('\n'), mod
   const SLOW = STAGES.slice();
   STAGES.length = 0; STAGES.push('separating vocals with demucs…', 'separating vocals with demucs…',
     'separating vocals with demucs…', 'separating vocals with demucs…', 'done');
-  await page.evaluate(() => document.getElementById('autoStampBtn').click());
+  await page.evaluate(() => { document.getElementById('autoStampBtn').click(); document.getElementById('runGo').click(); });
   await sleep(1400);
   const t1 = (await live()).time;
   await sleep(2200);
@@ -136,7 +136,7 @@ const RESULT = { project: { app: 'word-stamper', v: 1, lyrics: L.join('\n'), mod
 
   console.log('\nwhen it comes back with warnings');
   stage = 0; warnings = ['line 2 is a guess', 'line 7 is a guess'];
-  await page.evaluate(() => document.getElementById('autoStampBtn').click());
+  await page.evaluate(() => { document.getElementById('autoStampBtn').click(); document.getElementById('runGo').click(); });
   for (let i = 0; i < 18 && (await live()).spinning; i++) await sleep(400);
   s = await live();
   ck('the status says how many need a look (' + JSON.stringify(s.text) + ')',
@@ -146,7 +146,7 @@ const RESULT = { project: { app: 'word-stamper', v: 1, lyrics: L.join('\n'), mod
 
   console.log('\nwhen the server fails');
   stage = 0; warnings = []; failWith = 'no vocals found';
-  await page.evaluate(() => document.getElementById('autoStampBtn').click());
+  await page.evaluate(() => { document.getElementById('autoStampBtn').click(); document.getElementById('runGo').click(); });
   for (let i = 0; i < 18 && (await live()).spinning; i++) await sleep(400);
   s = await live();
   ck('it says so, and stops spinning (' + JSON.stringify(s.text) + ')',
