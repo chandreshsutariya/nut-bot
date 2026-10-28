@@ -24,7 +24,22 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.7", "date": "28 October 2026", "title": "More glow: up to 100, a spread, a colour",
+    {"v": "6.8", "date": "28 October 2026", "title": "Stop a job part-way",
+     "notes": [
+         "Make sung lyrics and Auto stamp can be stopped while they run: a ■ in the job's chip in the top bar "
+         "(beside its progress and time). Before, a job once started had to be left to finish, a wrong input "
+         "and all.",
+         "Stopping is at once while demucs separates the voice or Music Flamingo listens — the program is ended "
+         "(on the server here: 0.2–0.4 s, nothing left running) — and otherwise at the job's next step; a job "
+         "still waiting its turn leaves the queue, and an upload still going is cut off.",
+         "Nothing is loaded from a stopped job: the lyrics and the stamps stay as they were, and the page says so "
+         "(\"Stopped — nothing was changed\"), not as an error. The ■ is there only while a job runs; the chip "
+         "keeps its size.",
+         "The server: POST /api/job/<id>/stop; jobstop.py ends the programs a job runs. The desktop app carries "
+         "the new file.",
+     ]},
+
+    {"v": "6.7", "commit": "7a5122d", "date": "28 October 2026", "title": "More glow: up to 100, a spread, a colour",
      "notes": [
          "Every glow in the video — the Gujarati line's, the English line's, the surrounding lines' — goes up to "
          "100; it stopped at 40.",

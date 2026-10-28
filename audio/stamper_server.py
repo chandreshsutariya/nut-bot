@@ -43,6 +43,7 @@ API (used by stamper.html; same-origin only):
     GET  /api/versions    → {systems: [{key, name, versions}]}  every system's
                                       update log (What's new) — admins only
     GET  /api/job/<id>    → {status, progress, result?, error?}
+    POST /api/job/<id>/stop → stops it: out of the queue, or ended part-way
     POST /api/render      → {job}     body: {project, audioName, bgVideo}
     PUT  /api/render/<id>/audio|bg   → the song / background video, as is
     POST /api/render/<id>/start|cancel
@@ -89,6 +90,8 @@ import tempfile
 import threading
 import time
 import traceback
+
+import jobstop
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -175,8 +178,10 @@ def worker():
             job_id, payload = QUEUE.pop(0)
         job = JOBS[job_id]
         job["status"] = "running"
+        jobstop.bind(job["stop"])     # Stop, from the page: see jobstop.py
         tmp = None
         try:
+            jobstop.check()
             header, b64 = payload["audio"].split(",", 1)
             suffix = Path(payload.get("audioName") or "audio.mp3").suffix or ".mp3"
             tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
@@ -188,6 +193,7 @@ def worker():
                 raise ValueError("lyrics are empty")
 
             def progress(msg):
+                jobstop.check()       # a stopped job ends here, at its next step
                 job["progress"] = str(msg)
 
             tidy_voices()
@@ -244,6 +250,9 @@ def worker():
             }
             job["status"] = "done"
             job["progress"] = "done"
+        except jobstop.Stopped:       # stopped by the one who started it: nothing to show
+            job["status"] = "stopped"
+            job["progress"] = "stopped"
         except SystemExit as e:       # align_lyrics uses sys.exit for hard errors
             job["status"] = "error"
             job["error"] = str(e)
@@ -252,6 +261,7 @@ def worker():
             job["status"] = "error"
             job["error"] = f"{type(e).__name__}: {e}"
         finally:
+            jobstop.bind(None)
             if tmp is not None:
                 Path(tmp.name).unlink(missing_ok=True)
 
@@ -522,6 +532,29 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True})
             return
+        if path.startswith("/api/job/") and path.endswith("/stop"):
+            # Stop, from the page: a job waiting its turn leaves the queue; one
+            # running is told to stop, and ends at once (its programs killed)
+            # or at its next step
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if not self._session():
+                self._json(401, {"error": "login required"})
+                return
+            job_id = path[len("/api/job/"):-len("/stop")]
+            job = JOBS.get(job_id)
+            if not job:
+                self._json(404, {"error": "unknown job"})
+                return
+            with QUEUE_CV:
+                for k, (queued, _) in enumerate(QUEUE):
+                    if queued == job_id:
+                        del QUEUE[k]
+                        job["status"], job["progress"] = "stopped", "stopped"
+                        break
+            if job["status"] not in ("done", "error", "stopped"):
+                job["stop"].set()
+            self._json(200, {"ok": True, "status": job["status"]})
+            return
 
         if path == "/api/english":
             # the English of Gujarati lines: quick and small, so answered at once
@@ -571,7 +604,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
             payload["_kind"] = "sung" if path == "/api/sung" else "align"
             job_id = uuid.uuid4().hex[:12]
-            JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…"}
+            JOBS[job_id] = {"status": "queued", "progress": "waiting for a free slot…",
+                            "stop": threading.Event()}
             with QUEUE_CV:
                 QUEUE.append((job_id, payload))
                 QUEUE_CV.notify()

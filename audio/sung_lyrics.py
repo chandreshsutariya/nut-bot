@@ -117,6 +117,8 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import jobstop
+
 import numpy as np
 
 SR = 16000
@@ -446,7 +448,7 @@ def load_audio(path):
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR),
            "-f", "f32le", "-"]
     try:
-        raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+        raw = jobstop.run(cmd, capture_output=True, check=True).stdout
     except FileNotFoundError:
         sys.exit("ffmpeg is not installed (brew install ffmpeg / sudo apt install ffmpeg)")
     except subprocess.CalledProcessError as e:
@@ -470,7 +472,7 @@ def isolate_vocals(path, notify):
     notify("separating the voice with demucs…")
     env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="1")
     try:
-        subprocess.run([sys.executable, "-m", "demucs", "--two-stems", "vocals", "--mp3",
+        jobstop.run([sys.executable, "-m", "demucs", "--two-stems", "vocals", "--mp3",
                         "-d", device(), "-o", str(tmp), str(path)], check=True, capture_output=True, env=env)
     except FileNotFoundError:
         sys.exit("demucs is not installed: python3 -m pip install demucs")

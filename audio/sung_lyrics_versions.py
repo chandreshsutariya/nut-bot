@@ -30,7 +30,19 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.5", "date": "28 October 2026", "title": "Verse numbers off when asked",
+    {"v": "4.6", "date": "28 October 2026", "title": "Stoppable on the server",
+     "notes": [
+         "The programs the tools run — ffmpeg reading the song, demucs separating the voice, llama.cpp for Music "
+         "Flamingo — go through jobstop.run: on the stamper's server a stopped job's program is ended at once "
+         "(the stamper's Stop). From the command line nothing changes: there it is subprocess.run itself.",
+         "What they give is the same: the same programs with the same arguments, their whole output read (its "
+         "self-test reads 200,000 bytes through it); the server ran a whole Make sung lyrics to the end after "
+         "three stopped ones.",
+     ],
+     "stage": "verse-numbers-optional",
+     "measured": "as v4.3 — nothing the tools give changed"},
+
+    {"v": "4.5", "commit": "a02e05f", "date": "28 October 2026", "title": "Verse numbers off when asked",
      "notes": [
          "The verses' numbers (…૧) come off only when asked: sung_lyrics.py --no-numbers, or the stamper's "
          "\"Remove verse numbers\" in the options Make sung lyrics opens with (on unless turned off). Without it "

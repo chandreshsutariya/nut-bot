@@ -48,6 +48,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import jobstop
+
 MODEL_FILE = "music-flamingo-hf.Q4_K_M.gguf"
 MMPROJ_FILE = "music-flamingo-hf.mmproj-Q8_0.gguf"
 REPO = "mradermacher/music-flamingo-hf-GGUF"
@@ -127,7 +129,7 @@ def transcribe(song, cache_dir=None, notify=None, cpu=False):
             secs = (b - a) / sl.SR
             n_out = int(6 * secs) + 64                         # room for every word, not for going round
             ctx = (int(25 * secs + n_out + 512) // 1024 + 1) * 1024   # its 25 audio tokens a second, and the answer
-            r = subprocess.run([str(cli), "-m", str(model), "--mmproj", str(mmproj), "--audio", str(wav),
+            r = jobstop.run([str(cli), "-m", str(model), "--mmproj", str(mmproj), "--audio", str(wav),
                                 "-p", PROMPT, "-n", str(n_out), "-c", str(ctx), "--temp", "0",
                                 "-ngl", "0" if cpu else "99", *(["--no-mmproj-offload"] if cpu else []),
                                 "-t", str(threads())],

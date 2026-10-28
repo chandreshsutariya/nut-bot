@@ -59,6 +59,8 @@ import tempfile
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import jobstop
+
 # ---------------------------------------------------------------- helpers
 
 def norm(s):
@@ -419,7 +421,7 @@ def isolate_vocals(audio_path, notify=print):
     # saving wav goes through torchaudio, whose save backend is broken/absent
     # in recent versions ("Couldn't find appropriate backend").
     try:
-        subprocess.run(
+        jobstop.run(
             [sys.executable, "-m", "demucs", "--two-stems", "vocals", "--mp3",
              "-o", str(tmp), str(audio_path)],
             check=True,

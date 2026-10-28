@@ -568,6 +568,15 @@
   #autoLive.done .spin::before { content: '✓'; }
   #autoLive.warn { box-shadow: inset 0 0 0 1px var(--danger); }
   #autoLive.warn .spin { border: none; animation: none; width: auto; height: auto; color: var(--danger-fg); }
+  /* Stop, while a job runs — in its chip, so the bar does not widen */
+  #audioBar #autoStopBtn {
+    flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; margin: -3px -6px -3px 0;   /* the chip keeps its height */
+    display: grid; place-items: center; border-radius: 50%;
+    background: var(--fill); color: var(--danger-fg); box-shadow: none;
+  }
+  #audioBar #autoStopBtn .i { width: 11px; height: 11px; margin: 0; }
+  #audioBar #autoStopBtn:hover { background: var(--danger); color: #fff; }
+  #audioBar #autoStopBtn[hidden] { display: none; }
   #autoLive.warn .spin::before { content: '!'; font-weight: 800; }
   @media (max-width: 1460px) { #autoLive { max-width: 190px; } }
   /* A running job needs the width more than the labels do, and the stamped
@@ -1788,7 +1797,8 @@
     <!-- #auto -->
     <button id="autoStampBtn" style="display:none;"
             title="Let the server align the lyrics to the audio by itself"><svg class="i"><use href="#i-sparkles"/></svg>Auto stamp</button>
-    <span id="autoLive" hidden><i class="spin"></i><b id="autoLiveText"></b><em id="autoLiveTime"></em></span>
+    <span id="autoLive" hidden><i class="spin"></i><b id="autoLiveText"></b><em id="autoLiveTime"></em><button id="autoStopBtn" hidden
+      title="Stop — the lyrics and the stamps stay as they were" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></button></span>
     <!-- #auto-end -->
     <span id="clock">00:00.000</span>
     <button id="offsetChip" hidden></button>
@@ -2980,7 +2990,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.7';
+  const APP_VERSION = '6.8';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4610,6 +4620,45 @@
     if (answer) answer(go);
   }
 
+  // Stop: a job started can be stopped part-way, from the ■ in its chip. The
+  // server takes a job waiting its turn out of the queue and ends one running
+  // — its programs at once, the rest at its next step; an upload still going
+  // is cut off. Nothing is loaded: the lyrics and the stamps stay as they were.
+  class JobStopped extends Error {}
+  let runNow = null;               // the job under way: {ctl, job, wanted, wake}
+
+  function runStarted() {
+    runNow = { ctl: new AbortController(), job: null, wanted: false, wake: null };
+    $('autoStopBtn').hidden = false;
+    return runNow;
+  }
+
+  function runEnded(run) {
+    if (runNow === run) runNow = null;
+    $('autoStopBtn').hidden = true;
+  }
+
+  const stopJob = job => fetch('/api/job/' + job + '/stop', { method: 'POST' }).catch(() => {});
+
+  function stopRun() {
+    const run = runNow;
+    if (!run || run.wanted) return;
+    run.wanted = true;
+    $('autoLiveText').textContent = 'Stopping…';
+    run.ctl.abort();
+    if (run.job) stopJob(run.job);
+    if (run.wake) run.wake();
+  }
+
+  // the wait between two looks at the job, cut short by Stop
+  const runNap = (run, ms) => new Promise(res => { run.wake = res; setTimeout(res, ms); });
+
+  function runWasStopped() {
+    $('autoStatus').textContent = 'Stopped — the lyrics and the stamps are as they were.';
+    autoLive('');
+    toast('Stopped — nothing was changed');
+  }
+
   async function autoStamp() {
     if (lyricsKind === 'book') return makeSung();
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
@@ -4621,12 +4670,13 @@
     btn.disabled = true;
     const label = btn.innerHTML;
     btn.innerHTML = ic('sparkles') + 'Stamping…';
+    const run = runStarted();
     // the panel keeps the long version; the bar keeps the live one
     const status = (m, state) => { $('autoStatus').textContent = m; autoLive(m, state); };
     try {
       status('Uploading audio…');
       const res = await fetch('/api/align', {
-        method: 'POST',
+        method: 'POST', signal: run.ctl.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           audioName,
@@ -4637,9 +4687,13 @@
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
       const { job } = await res.json();
+      run.job = job;
+      if (run.wanted) stopJob(job);            // stopped while it was uploading
       for (;;) {
-        await new Promise(r => setTimeout(r, 2000));
+        await runNap(run, 2000);
+        if (run.wanted) throw new JobStopped();
         const s = await jobState(job);
+        if (s.status === 'stopped') throw new JobStopped();
         if (s.status === 'error') throw new Error(s.error || 'alignment failed');
         if (s.status === 'done') {
           // what the stamped project does not carry: the marks still to
@@ -4662,10 +4716,14 @@
         status(s.progress || s.status);
       }
     } catch (err) {
-      $('autoStatus').textContent = 'Failed: ' + err.message;
-      autoLive('Failed — ' + err.message, 'warn');
-      toast('Auto stamping failed: ' + err.message, true);
+      if (run.wanted || err instanceof JobStopped) runWasStopped();
+      else {
+        $('autoStatus').textContent = 'Failed: ' + err.message;
+        autoLive('Failed — ' + err.message, 'warn');
+        toast('Auto stamping failed: ' + err.message, true);
+      }
     } finally {
+      runEnded(run);
       btn.disabled = false;
       btn.innerHTML = label;
       refreshLyricsKind();
@@ -4798,11 +4856,12 @@
     const btn = $('autoStampBtn');
     btn.disabled = true;
     btn.innerHTML = ic('sparkles') + 'Making…';
+    const run = runStarted();
     const status = (m, state) => { $('autoStatus').textContent = m; autoLive(m, state); };
     try {
       status('Uploading audio…');
       const res = await fetch('/api/sung', {
-        method: 'POST',
+        method: 'POST', signal: run.ctl.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           audioName,
@@ -4816,9 +4875,13 @@
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
       const { job } = await res.json();
+      run.job = job;
+      if (run.wanted) stopJob(job);            // stopped while it was uploading
       for (;;) {
-        await new Promise(r => setTimeout(r, 2000));
+        await runNap(run, 2000);
+        if (run.wanted) throw new JobStopped();
         const s = await jobState(job);
+        if (s.status === 'stopped') throw new JobStopped();
         if (s.status === 'error') throw new Error(s.error || 'making the lyrics as sung failed');
         if (s.status === 'done') {
           loadProject(s.result.kirtan, true);       // the sung lyrics, rough times, the marks
@@ -4836,10 +4899,14 @@
         status(s.progress || s.status);
       }
     } catch (err) {
-      $('autoStatus').textContent = 'Failed: ' + err.message;
-      autoLive('Failed — ' + err.message, 'warn');
-      toast('Making the lyrics as sung failed: ' + err.message, true);
+      if (run.wanted || err instanceof JobStopped) runWasStopped();
+      else {
+        $('autoStatus').textContent = 'Failed: ' + err.message;
+        autoLive('Failed — ' + err.message, 'warn');
+        toast('Making the lyrics as sung failed: ' + err.message, true);
+      }
     } finally {
+      runEnded(run);
       btn.disabled = false;
       refreshLyricsKind();
     }
@@ -10003,6 +10070,7 @@
   $('shortcutsClose').addEventListener('click', closeShortcuts);
   /* #auto */
   $('autoStampBtn').addEventListener('click', autoStamp);
+  $('autoStopBtn').addEventListener('click', stopRun);
   $('runGo').addEventListener('click', () => closeRunOptions(true));
   $('runCancel').addEventListener('click', () => closeRunOptions(false));
   $('runClose').addEventListener('click', () => closeRunOptions(false));

@@ -93,6 +93,7 @@ a machine that has already run it:
 | `run-local.sh` / `.bat` | run the server on your own machine, no packaging |
 | `sung_lyrics.py` | the lyrics as sung, from the lyrics as written and the recording |
 | `sung_flamingo.py` | Music Flamingo's transcript read as the lines sung (`sung_lyrics.py --flamingo`) |
+| `jobstop.py` | Stop: a server job ended part-way — the programs it runs (demucs, ffmpeg, llama.cpp) at once |
 | `tools/get-flamingo.sh` | installs llama.cpp and fetches the Music Flamingo model, once |
 | `stamping_stages.json` | every stage of auto stamping tried: its settings and measured accuracy |
 | `book_lyrics.py` | a kirtan book's PDF in the old Gujarati fonts, as text |
@@ -200,6 +201,10 @@ the very last step, after all the rest) and **Separate vocals first**; Auto
 stamp: **Separate vocals first**. They are on unless turned off, and the
 page remembers them in that browser. The popup says what the step would
 replace; Cancel or Escape leaves everything as it was, Enter goes.
+
+While either runs, the ■ in its chip in the top bar stops it: at once while demucs or Music Flamingo
+works (the program is ended), otherwise at its next step, and an upload still going is cut off. The
+lyrics and the stamps stay as they were.
 
 Lyrics that are already as sung skip step 1. The server's `/api/sung` runs
 `sung_lyrics.py` (below); the separated voice is kept for 12 hours in the
@@ -401,8 +406,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v6.7 |
-| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.5 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v6.8 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.6 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The
