@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (f90ca8e) by tools/make-share.js — do not edit
+  Generated from stamper.html (8c24cc9) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1388,6 +1388,12 @@
     transition: filter .12s ease, box-shadow .12s ease;
   }
   .tl-block:hover { filter: brightness(1.08); }
+  /* a line whose time overlaps another's: on a lane of its own, edged, until
+     dragged clear — the exported SRT and the video overlap there too */
+  .tl-block.overlap { box-shadow: inset 0 0 0 2px var(--danger-fg); }
+  /* a sliver: no room for padding or text (it would widen the block past it) */
+  .tl-block.thin { padding-left: 0; padding-right: 0; }
+  .tl-block.thin .tl-txt { display: none; }
   /* the word row: one narrow block per stamped word, under its line */
   .tl-word {
     position: absolute; top: 74px; height: 30px; box-sizing: border-box;
@@ -2835,7 +2841,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.5';
+  const APP_VERSION = '6.6';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4587,6 +4593,51 @@
   }
 
   // one block per stamped line, sized by its start and end
+  // Where the line blocks go on the track. Lines whose times overlap — stamped
+  // out of order, or an end set past the next line's start — take lanes of
+  // their own, one under the other, so neither hides the other; a line too
+  // short to see at this zoom grows to a sliver, but only as far as the next
+  // line on its lane. Returns how many lanes; each block gets its lane, its
+  // room (the next block's start there) and whether it overlaps another.
+  const TL_MIN_BLOCK_PX = 18;
+  function tlPlace(blocks) {
+    const byStart = blocks.slice().sort((a, b) => a.start - b.start || a.line - b.line);
+    const last = [];                       // per lane: the block placed last
+    for (const b of byStart) {
+      let k = last.findIndex(p => p.end <= b.start + 1e-6);
+      if (k < 0) k = last.length;
+      if (last[k]) last[k].room = b.start;
+      b.lane = k;
+      b.room = null;
+      last[k] = b;
+    }
+    for (const b of byStart)
+      b.overlap = byStart.some(c => c !== b && c.start < b.end - 1e-6 && b.start < c.end - 1e-6);
+    return Math.max(1, last.length);
+  }
+
+  // what a block may be dragged to: after the line before it — its last word,
+  // and its end where that is set — and up to the line after it, its own
+  // words staying before that line's start
+  function tlBounds(b, blocks) {
+    let prev = null, next = null;
+    for (const c of blocks) {
+      if (c.line === b.line) continue;
+      if (c.start <= b.start && (!prev || c.start > prev.start)) prev = c;
+      if (c.start > b.start && (!next || c.start < next.start)) next = c;
+    }
+    let lo = 0;
+    if (prev) {
+      let prevLast = prev.start;
+      for (const w of words) if (w.line === prev.line && w.start !== null && w.start > prevLast) prevLast = w.start;
+      lo = Math.max(prevLast + 0.05, lineEnds[prev.line] != null ? lineEnds[prev.line] : -Infinity);
+    }
+    const hi = next ? next.start : Infinity;
+    let lastWord = b.start;
+    for (const w of words) if (w.line === b.line && w.start !== null && w.start > lastWord) lastWord = w.start;
+    return { lo, hi, span: lastWord - b.start };
+  }
+
   function tlBlockList() {
     const out = [];
     for (let ln = 0; ln < lineCount; ln++) {
@@ -4623,7 +4674,10 @@
     $('tlInner').style.width = tlWidth() + 'px';
     const withWords = tlShowWords();
     host.classList.toggle('words', withWords);
-    for (const b of tlBlockList()) {
+    const blocks = tlBlockList();
+    const lanes = tlPlace(blocks);
+    const laneH = Math.floor((62 - (lanes - 1) * 2) / lanes);
+    for (const b of blocks) {
       const el = document.createElement('div');
       el.className = 'tl-block';
       const gu = vidUnitInfo();
@@ -4635,8 +4689,19 @@
       }
       el.dataset.line = b.line;
       el.style.left = (b.start * tlPxPerSec) + 'px';
-      el.style.width = Math.max(18, (b.end - b.start) * tlPxPerSec) + 'px';
+      const room = b.room === null ? Infinity : (b.room - b.start) * tlPxPerSec;
+      const w = Math.max((b.end - b.start) * tlPxPerSec, Math.min(TL_MIN_BLOCK_PX, room));
+      el.style.width = w + 'px';
+      if (w < 20) el.classList.add('thin');
+      if (lanes > 1) {
+        el.style.top = (6 + b.lane * (laneH + 2)) + 'px';
+        el.style.height = laneH + 'px';
+      }
       el.title = (el.title || '') + b.text + '\n' + b.start.toFixed(2) + 's → ' + b.end.toFixed(2) + 's';
+      if (b.overlap) {
+        el.classList.add('overlap');
+        el.title += '\nIts time overlaps another line\'s — drag it clear, or trim its end';
+      }
       const t = document.createElement('div');
       t.className = 'tl-txt';
       t.textContent = b.text;
@@ -4919,12 +4984,13 @@
     const el = e.target.closest('.tl-block');
     if (!el) return;
     const ln = +el.dataset.line;
-    const b = tlBlockList().find(x => x.line === ln);
+    const all = tlBlockList();
+    const b = all.find(x => x.line === ln);
     if (!b) return;
     e.preventDefault();
     tlDrag = {
       el, line: ln, edge: e.target.dataset.edge || '',
-      x0: e.clientX, start: b.start, end: b.end, moved: false
+      x0: e.clientX, start: b.start, end: b.end, moved: false, bounds: tlBounds(b, all)
     };
     el.classList.add('drag');
     el.setPointerCapture(e.pointerId);
@@ -4944,12 +5010,23 @@
       tlDrag.now = { s };
       return;
     }
+    // a line moves and stretches only as far as its neighbours: its start
+    // after the line before it, its end — and its words — before the next.
+    // One that overlaps a neighbour already (from before) can be dragged
+    // clear of it, never further in: nothing jumps when it is picked up.
     let s = tlDrag.start, en = tlDrag.end;
-    if (tlDrag.edge === 'l') s = Math.min(tlDrag.end - 0.05, Math.max(0, tlDrag.start + dt));
-    else if (tlDrag.edge === 'r') en = Math.max(tlDrag.start + 0.05, tlDrag.end + dt);
-    else { s = Math.max(0, tlDrag.start + dt); en = s + (tlDrag.end - tlDrag.start); }
+    const { lo, hi, span } = tlDrag.bounds;
+    const sLo = Math.min(lo, tlDrag.start);
+    const sHi = Math.max(sLo, tlDrag.start, hi - 0.05 - span);
+    const cap = Math.max(hi, tlDrag.end);
+    if (tlDrag.edge === 'l') s = Math.min(tlDrag.end - 0.05, sHi, Math.max(sLo, tlDrag.start + dt));
+    else if (tlDrag.edge === 'r') en = Math.max(tlDrag.start + 0.05, Math.min(cap, tlDrag.end + dt));
+    else {
+      s = Math.min(sHi, Math.max(sLo, tlDrag.start + dt));
+      en = Math.min(cap, s + (tlDrag.end - tlDrag.start));
+    }
     tlDrag.el.style.left = (s * tlPxPerSec) + 'px';
-    tlDrag.el.style.width = Math.max(18, (en - s) * tlPxPerSec) + 'px';
+    tlDrag.el.style.width = Math.max((en - s) * tlPxPerSec, Math.min(TL_MIN_BLOCK_PX, (hi - s) * tlPxPerSec)) + 'px';
     tlDrag.now = { s, en };
   }
 

@@ -24,7 +24,21 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.5", "date": "28 October 2026", "title": "Reset clears it all; Highlight under Lines",
+    {"v": "6.6", "date": "28 October 2026", "title": "Timeline lines that no longer overlap",
+     "notes": [
+         "Dragging a line on the timeline stops at its neighbours. Before, nothing held it: moving a line to the "
+         "right always ran its end into the next line (its end was written where the drag left it), and either "
+         "edge could be trimmed into the line beside it. Now its start stays after the line before — after its "
+         "last word, and its end where that is set — and its end and its words stay before the next line starts.",
+         "Zoomed out, a line too short to see grows to a sliver only as far as the next line; it used to be "
+         "widened over it.",
+         "Lines whose times do overlap already — stamped out of order, or an end set past the next line's start — "
+         "are drawn one under the other, edged in red, instead of on top of each other: the exported SRT and the "
+         "video overlap there too. Their tooltip says so. Such a line can be dragged clear, never further in; "
+         "nothing jumps when it is picked up.",
+     ]},
+
+    {"v": "6.5", "commit": "8c24cc9", "date": "28 October 2026", "title": "Reset clears it all; Highlight under Lines",
      "notes": {
          "Reset project": [
              "Reset now clears everything kept beside the lyrics too. After Make sung lyrics, \"The book's lyrics — "
