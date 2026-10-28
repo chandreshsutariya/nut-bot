@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (b59297d) by tools/make-share.js — do not edit
+  Generated from stamper.html (448103e) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -609,7 +609,8 @@
     transform: translate(-50%, 8px) scale(.98);
     transition: opacity var(--base) var(--ease), transform var(--base) var(--ease);
   }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; }
+  #toast.show::after { content: '✕'; margin-left: 12px; opacity: .65; font-size: .85em; }
   #toast.err { background: #d70015; }
   /* the edit hint already holds that spot while words are being edited */
   body.editing-text #toast { bottom: calc(var(--tl-h, 0px) + 66px); }
@@ -2571,13 +2572,35 @@
     });
 
   // ---------- helpers ----------
-  function toast(msg, err = false, ms = 2600) {
+  // A message for the person: up long enough to read it — 5 s at least, more
+  // for a longer one, an error 15 s at least — held while the pointer is on
+  // it, and closed by a click (the ✕ says so). ms: at least this long.
+  function toast(msg, err = false, ms = 0) {
     const t = $('toast');
     t.textContent = msg;
     t.className = 'show' + (err ? ' err' : '');
     clearTimeout(toast._h);
-    toast._h = setTimeout(() => t.className = '', ms);
+    const len = String(msg).length;
+    toast._left = Math.max(ms, err ? Math.max(15000, 8000 + 80 * len) : Math.max(5000, 2500 + 60 * len));
+    toast._t0 = Date.now();
+    toast._h = setTimeout(hideToast, toast._left);
   }
+  function hideToast() {
+    clearTimeout(toast._h);
+    $('toast').className = '';
+  }
+  $('toast').addEventListener('mouseenter', () => {
+    if (!$('toast').className) return;
+    clearTimeout(toast._h);
+    toast._left = Math.max(0, toast._left - (Date.now() - toast._t0));
+  });
+  $('toast').addEventListener('mouseleave', () => {
+    if (!$('toast').className) return;
+    toast._t0 = Date.now();
+    toast._left = Math.max(2000, toast._left);
+    toast._h = setTimeout(hideToast, toast._left);
+  });
+  $('toast').addEventListener('click', hideToast);
 
   function fmtClock(sec) {
     if (!isFinite(sec)) return '0:00';
@@ -2755,7 +2778,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.7';
+  const APP_VERSION = '5.8';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is

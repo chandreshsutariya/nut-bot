@@ -24,7 +24,27 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.7", "date": "26 October 2026", "title": "The Music Flamingo switch where Make sung lyrics is",
+    {"v": "5.8", "date": "28 October 2026", "title": "Messages long enough to read",
+     "notes": {
+         "Messages": [
+             "Every message the stamper shows at the foot of the page stays up long enough to read: 5 s at least, "
+             "more for a longer one (60 ms a letter), and an error 15 s at least (80 ms a letter). Before, all of "
+             "them went after 2.6 s, a long error before it could be read.",
+             "The pointer on a message holds it there; taken off, the message has the time it had left (2 s at "
+             "least). A click closes it — the ✕ at its end says so.",
+         ],
+         "Make sung lyrics and Auto stamp": [
+             "When the server stops answering while it works, the page says so in words: a web page in place of the "
+             "job's state (the server stopped mid-job — out of memory, or restarted — and something in front of it "
+             "answered) with its HTTP code, and that the server's log says why. Before, it showed \"Unexpected "
+             "token '<', \"<!DOCTYPE\"... is not valid JSON\".",
+             "A job the server no longer knows (it restarted, and lost it) ends the wait with that said; before, the "
+             "page waited for ever. Signed out: says to sign in again.",
+             "A short break in the connection is tried again for 10 s before the job is given up.",
+         ],
+     }},
+
+    {"v": "5.7", "commit": "c183d46", "date": "26 October 2026", "title": "The Music Flamingo switch where Make sung lyrics is",
      "notes": {
          "Lyrics": [
              "Hear the chorus with Music Flamingo moved from Auto stamping, at the foot of the panel, to the "

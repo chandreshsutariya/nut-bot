@@ -651,7 +651,8 @@
     transform: translate(-50%, 8px) scale(.98);
     transition: opacity var(--base) var(--ease), transform var(--base) var(--ease);
   }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; }
+  #toast.show::after { content: '✕'; margin-left: 12px; opacity: .65; font-size: .85em; }
   #toast.err { background: #d70015; }
   /* the edit hint already holds that spot while words are being edited */
   body.editing-text #toast { bottom: calc(var(--tl-h, 0px) + 66px); }
@@ -2681,13 +2682,35 @@
     });
 
   // ---------- helpers ----------
-  function toast(msg, err = false, ms = 2600) {
+  // A message for the person: up long enough to read it — 5 s at least, more
+  // for a longer one, an error 15 s at least — held while the pointer is on
+  // it, and closed by a click (the ✕ says so). ms: at least this long.
+  function toast(msg, err = false, ms = 0) {
     const t = $('toast');
     t.textContent = msg;
     t.className = 'show' + (err ? ' err' : '');
     clearTimeout(toast._h);
-    toast._h = setTimeout(() => t.className = '', ms);
+    const len = String(msg).length;
+    toast._left = Math.max(ms, err ? Math.max(15000, 8000 + 80 * len) : Math.max(5000, 2500 + 60 * len));
+    toast._t0 = Date.now();
+    toast._h = setTimeout(hideToast, toast._left);
   }
+  function hideToast() {
+    clearTimeout(toast._h);
+    $('toast').className = '';
+  }
+  $('toast').addEventListener('mouseenter', () => {
+    if (!$('toast').className) return;
+    clearTimeout(toast._h);
+    toast._left = Math.max(0, toast._left - (Date.now() - toast._t0));
+  });
+  $('toast').addEventListener('mouseleave', () => {
+    if (!$('toast').className) return;
+    toast._t0 = Date.now();
+    toast._left = Math.max(2000, toast._left);
+    toast._h = setTimeout(hideToast, toast._left);
+  });
+  $('toast').addEventListener('click', hideToast);
 
   function fmtClock(sec) {
     if (!isFinite(sec)) return '0:00';
@@ -2865,7 +2888,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '5.7';
+  const APP_VERSION = '5.8';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4465,7 +4488,7 @@
       const { job } = await res.json();
       for (;;) {
         await new Promise(r => setTimeout(r, 2000));
-        const s = await (await fetch('/api/job/' + job)).json();
+        const s = await jobState(job);
         if (s.status === 'error') throw new Error(s.error || 'alignment failed');
         if (s.status === 'done') {
           // what the stamped project does not carry: the marks still to
@@ -4591,6 +4614,31 @@
     $('autoFlamingoRow').title = here ? '' : (d && d.flamingoWhy) || '';   // exactly what is missing
   }
 
+  // A job's state from the server, polled while it works. What comes back
+  // when the server cannot answer is said in words: a web page in place of
+  // the state (the server stopped mid-job, and something in front of it
+  // answered), a job it no longer knows (it restarted, and lost it), signed
+  // out. A blip in the connection is tried again for a while first.
+  async function jobState(job) {
+    for (let tries = 0; ; tries++) {
+      let r = null;
+      try { r = await fetch('/api/job/' + job); } catch (e) { r = null; }
+      const kind = r ? r.headers.get('content-type') || '' : '';
+      if (r && kind.includes('json')) {
+        const s = await r.json();
+        if (r.status === 401) throw new Error('you are signed out — sign in again, then try again');
+        if (r.status === 404) throw new Error('the server no longer knows this job: it restarted while it worked ' +
+          '(out of memory?) — its log says why; then try again');
+        return s;
+      }
+      if (tries < 5) { await new Promise(res => setTimeout(res, 2000)); continue; }
+      throw new Error(r ? 'the server stopped answering while it worked — a web page came back (HTTP ' + r.status +
+        ') in place of the job — it may have restarted or run out of memory; its log says why; then try again'
+        : 'the server stopped answering while it worked — it may have restarted or run out of memory; ' +
+        'its log says why; then try again');
+    }
+  }
+
   async function makeSung() {
     if (!player.src || !audioBlob) { toast('Load an audio file first', true); return; }
     const book = $('lyrics').value, en = $('lyricsEn').value;
@@ -4619,7 +4667,7 @@
       const { job } = await res.json();
       for (;;) {
         await new Promise(r => setTimeout(r, 2000));
-        const s = await (await fetch('/api/job/' + job)).json();
+        const s = await jobState(job);
         if (s.status === 'error') throw new Error(s.error || 'making the lyrics as sung failed');
         if (s.status === 'done') {
           loadProject(s.result.kirtan, true);       // the sung lyrics, rough times, the marks
