@@ -589,6 +589,7 @@
   /* the timing offset, shown only while there is one; a click changes it */
   #offsetChip { font-variant-numeric: tabular-nums; color: var(--tint); }
   #offsetChip[hidden] { display: none; }
+  #stampHint[hidden], #stampHowBtn[hidden] { display: none; }
   #offsetModal input[type="number"] { width: 120px; }
   #hdrStats {
     display: flex; align-items: center; gap: var(--s2);
@@ -1684,6 +1685,7 @@
           <button id="pasteDataBtn"><svg class="i"><use href="#i-paste"/></svg>Paste &amp; load</button>
         </div>
         <div class="menu-sep"></div>
+        <button id="clearBtn" class="danger"><svg class="i"><use href="#i-trash"/></svg>Clear all stamps</button>
         <button id="resetBtn" class="danger"><svg class="i"><use href="#i-trash"/></svg>Reset project</button>
       </div>
       <div class="hint">"Export…" writes the lyrics with their times — SRT subtitles, LRC for music players, the
@@ -1747,10 +1749,10 @@
       </label>
       <div class="btn-row">
         <button id="undoBtn" class="quiet"><svg class="i"><use href="#i-undo"/></svg>Undo <span class="key">⌘Z</span></button>
-        <button id="clearBtn" class="danger">Clear all stamps</button>
+        <button id="stampHowBtn" class="quiet" aria-expanded="false" hidden>How to stamp</button>
       </div>
     </div>
-    <div class="hint">
+    <div class="hint" id="stampHint">
       Hit <b>Space</b> (or <b>M</b>) when the word / line is sung — or the <b><svg class="i"><use href="#i-stamp"/></svg> STAMP</b> button in
       the top bar, which stays put even with this panel collapsed. <b>⌘Z</b> / <b>Ctrl+Z</b> undoes.
       <b>Click any word</b> to put the cursor there without disturbing the song
@@ -2963,7 +2965,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.3';
+  const APP_VERSION = '6.4';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -3797,6 +3799,17 @@
     $('statWords').textContent = words.length;
     $('statStamped').textContent = done;
     $('statBar').style.width = (words.length ? done / words.length * 100 : 0) + '%';
+    refreshStampHow(done);
+  }
+
+  // How to stamp: in full until the first stamp; then a link that shows it
+  // again (and hides it) — it is needed while learning, not every time.
+  let stampHowOpen = false;
+  function refreshStampHow(done) {
+    $('stampHint').hidden = done > 0 && !stampHowOpen;
+    $('stampHowBtn').hidden = !done;
+    $('stampHowBtn').textContent = stampHowOpen ? 'Hide how to stamp' : 'How to stamp';
+    $('stampHowBtn').setAttribute('aria-expanded', String(stampHowOpen));
   }
 
   // ---------- loading words ----------
@@ -9872,7 +9885,11 @@
   });
   $('stampBtn').addEventListener('click', stamp);
   $('undoBtn').addEventListener('click', undo);
-  $('clearBtn').addEventListener('click', clearAll);
+  $('clearBtn').addEventListener('click', () => { $('menuPanel').classList.remove('open'); clearAll(); });
+  $('stampHowBtn').addEventListener('click', () => {
+    stampHowOpen = !stampHowOpen;
+    refreshStampHow(words.filter(w => w.start !== null).length);
+  });
   $('resetBtn').addEventListener('click', resetAll);
   $('offset').addEventListener('change', saveLocal);
   $('offset').addEventListener('input', refreshOffsetChip);

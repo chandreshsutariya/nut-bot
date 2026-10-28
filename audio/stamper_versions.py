@@ -24,7 +24,18 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.3", "date": "28 October 2026", "title": "No Playback section: each button where it is used",
+    {"v": "6.4", "date": "28 October 2026", "title": "How to stamp, while it is needed",
+     "notes": [
+         "The Stamping section's how-to (\"Hit Space (or M) when the word / line is sung…\") shows in full only "
+         "until the first stamp. Then it folds into a \"How to stamp\" link beside Undo, which shows it again "
+         "(and hides it). With every stamp cleared, it is back in full.",
+         "Clear all stamps moved to the ⋮ menu, beside Reset project — it still asks first. Undo stays in the "
+         "panel.",
+         "With these and the last three versions, the side panel went from about 1,200 px to about 520 with a "
+         "song stamped: Lyrics and Stamping (and, with the server, the jobs' status).",
+     ]},
+
+    {"v": "6.3", "commit": "6bef75f", "date": "28 October 2026", "title": "No Playback section: each button where it is used",
      "notes": [
          "The side panel's Playback section is gone. Its Play / Pause and ±5 s were the player bar's already "
          "(it stays at the bottom even with the timeline folded); Enter still plays and pauses.",
