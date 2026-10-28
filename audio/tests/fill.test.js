@@ -62,6 +62,9 @@ const P = { app: 'word-stamper', v: 1, lyrics: LINE, english: 'Jay divya murti G
 
   ck('the style list offers it', await page.evaluate(() =>
     [...document.getElementById('vidStyle').options].some(o => o.value === 'fill')));
+  ck('Highlight is in the Lines tab, after how the lyrics move', await page.evaluate(() =>
+    document.getElementById('vidPaneLines').contains(document.getElementById('vidStyle')) &&
+    !document.getElementById('vidPaneText').contains(document.getElementById('vidStyle'))));
 
   await page.evaluate(() => {
     const set = (id, v) => { const e = document.getElementById(id); if (!e) return;

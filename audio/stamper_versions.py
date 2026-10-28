@@ -24,7 +24,22 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.4", "date": "28 October 2026", "title": "How to stamp, while it is needed",
+    {"v": "6.5", "date": "28 October 2026", "title": "Reset clears it all; Highlight under Lines",
+     "notes": {
+         "Reset project": [
+             "Reset now clears everything kept beside the lyrics too. After Make sung lyrics, \"The book's lyrics — "
+             "kept\" stayed on screen with the old book's lyrics, and the switch stayed on \"As sung\"; only "
+             "reopening the page showed it clean. Now Reset empties the book's lyrics and English, goes back to "
+             "\"As in the book\", drops the lines marked to review and the last job's status, and forgets the "
+             "lyrics boxes' undo.",
+         ],
+         "Export video": [
+             "Highlight (filled box, coloured text, or fill the line as it is sung) moved from the Text tab to the "
+             "Lines tab, after how the lyrics move.",
+         ],
+     }},
+
+    {"v": "6.4", "commit": "f90ca8e", "date": "28 October 2026", "title": "How to stamp, while it is needed",
      "notes": [
          "The Stamping section's how-to (\"Hit Space (or M) when the word / line is sung…\") shows in full only "
          "until the first stamp. Then it folds into a \"How to stamp\" link beside Undo, which shows it again "

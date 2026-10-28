@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (6bef75f) by tools/make-share.js — do not edit
+  Generated from stamper.html (f90ca8e) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -1876,12 +1876,6 @@
           <option value="600">Weight: semi-bold</option>
           <option value="700" selected>Weight: bold</option>
         </select>
-        <h2>Highlight</h2>
-        <select id="vidStyle" style="width:100%;">
-          <option value="box" selected>Filled box behind the word</option>
-          <option value="text">Coloured text</option>
-          <option value="fill">Fill the line as it is sung</option>
-        </select>
         <h2>Position on screen</h2>
         <select id="vidPos" style="width:100%;">
           <option value="center" selected>Centre</option>
@@ -1983,6 +1977,12 @@
           <label class="hint" style="margin-top:8px;">Change speed (ms per line)</label>
           <input type="range" id="vidTransMs" min="150" max="1600" step="50" value="700">
         </div>
+        <h2>Highlight</h2>
+        <select id="vidStyle" style="width:100%;">
+          <option value="box" selected>Filled box behind the word</option>
+          <option value="text">Coloured text</option>
+          <option value="fill">Fill the line as it is sung</option>
+        </select>
         <h2>Spacing</h2>
         <label class="hint">Space between lines</label>
         <input type="range" id="vidLineGap" min="0" max="250" value="90">
@@ -2286,10 +2286,10 @@
       <p>4. <b>Export…</b> in the <b><svg class="i"><use href="#i-more"/></svg> menu</b> writes the <b>.srt</b> (word by word or line by line), the <b>.lrc</b>, the kirtan <b>.json</b>, or all of it in a folder — it asks which.</p>
       <p>5. <b><svg class="i"><use href="#i-video"/></svg> Export video…</b> (in the <b><svg class="i"><use href="#i-more"/></svg> menu</b>) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
-      <p><b>Fill the line as it is sung</b> (Text → Highlight) puts the whole line up in the base
+      <p><b>Fill the line as it is sung</b> (Lines → Highlight) puts the whole line up in the base
         colour and lets the active colour creep through it in time with the words, the way a karaoke
         track fills. The other two styles colour one word at a time instead.</p>
-      <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move. <b>Extras</b> — title card, watermark and logo.</p>
+      <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move, and how the words being sung are highlighted. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
       <p>Pressing <b>Export video</b> first asks for the <b>bitrate</b>. <b>Best quality</b> keeps every frame visually
         lossless and lets the size follow the picture. <b>High</b>, <b>Standard</b> (about what YouTube asks for),
@@ -2835,7 +2835,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.4';
+  const APP_VERSION = '6.5';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4271,6 +4271,15 @@
     previewEndTime = null;
     $('lyrics').value = '';
     $('lyricsEn').value = '';
+    $('lyricsBig').value = '';
+    $('lyricsEnBig').value = '';
+    // and what is kept beside them: the book's lyrics and English the lyrics
+    // as sung were made from, the lines marked to review, "as sung" — and the
+    // boxes' own undo, which would bring the old lyrics back
+    bookText = ''; bookEn = '';
+    lyricsKind = 'book';
+    lineReview = {};
+    for (const k in TEXT_DOCS) { TEXT_DOCS[k].stack = []; TEXT_DOCS[k].redo = []; }
     $('stampMode').value = 'word';        // back to the everyday mode
     $('vidMode').value = 'word';
     $('enDetails').open = false;
@@ -4291,6 +4300,7 @@
     idbDeleteAudio();
     try { localStorage.removeItem(LS_KEY); } catch (e) {}
     render();
+    onLyricsKind();
     toast('Project reset — load audio and paste new lyrics to start again');
   }
 
