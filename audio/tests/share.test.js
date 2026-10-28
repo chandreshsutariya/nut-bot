@@ -34,6 +34,16 @@ const WAV = path.join(TMP, 'tone.wav');
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 const L = ['aaa bbb ccc', 'ddd eee'];
 const P = { app: 'word-stamper', v: 1, lyrics: L.join('\n'),
@@ -109,11 +119,8 @@ const loadProject = async page => {
 
   // the export everyone actually wants out of it — checked before anything
   // below disturbs the stamps
-  const srt = await page.evaluate(() => {
-    document.getElementById('menuBtn').click();
-    document.getElementById('copySrtBtn').click();
-    return document.getElementById('dataText').value;
-  });
+  await exportAs(page, ['srt', 'line', 'both'], 'exportCopy');
+  const srt = await page.evaluate(() => document.getElementById('dataText').value);
   await sleep(250);
   ck('it exports a real SRT (' + JSON.stringify(srt.slice(0, 46)) + ' …)',
      /^1\r?\n00:00:00,300 --> 00:00:01,500\r?\naaa bbb ccc\r?\none two three/.test(srt) &&

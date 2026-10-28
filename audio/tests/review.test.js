@@ -21,6 +21,16 @@ const WAV = path.join(TMP, 'tone.wav');
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 const line = (id, gu, s, review) => Object.assign({
   id, start: s, end: s + 2, gujarati: gu.join(' '), transliteration: '', meaning: '',
   words: gu.map((g, k) => ({ gu: g, tr: '', start: s + k * 0.5 }))
@@ -98,7 +108,7 @@ const load = async (page, data) => {
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL, eventsEnabled: true });
   await page.evaluate(() => document.getElementById('menuPanel').classList.remove('open'));
   await page.click('#menuBtn');
-  await page.evaluate(() => document.getElementById('exportKirtan').click());
+  await exportAs(page, ['json']);
   let out = null;
   for (let i = 0; i < 40 && !out; i++) {
     await sleep(150);

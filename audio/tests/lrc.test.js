@@ -24,6 +24,16 @@ fs.mkdirSync(DL);
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 // 64 s of quiet tone, so the song has a length to cap the last line at
 const WAV = path.join(TMP, 'song.wav');
@@ -112,10 +122,12 @@ const WANT_EN_LINES = HEAD +
     await page.waitForFunction(() => document.getElementById('player').duration > 0);
   };
   // press a menu button and bring back the file it downloads
+  const CHOICE = { exportLrc: ['lrc', 'word', 'gj'], exportLrcLine: ['lrc', 'line', 'both'],
+                   exportLrcEn: ['lrc', 'word', 'en'], exportZip: ['zip'] };
   const grab = async (id, ext) => {
     for (const f of fs.readdirSync(DL)) fs.rmSync(path.join(DL, f), { recursive: true, force: true });
     await page.evaluate(() => { const m = document.getElementById('menuPanel'); if (m) m.classList.add('show'); });
-    await page.evaluate(i => document.getElementById(i).click(), id);
+    await exportAs(page, CHOICE[id]);
     for (let i = 0; i < 40; i++) {
       await sleep(250);
       const f = fs.readdirSync(DL).find(x => x.endsWith(ext));

@@ -30,6 +30,16 @@ const WAV = path.join(TMP, 'tone.wav');
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 const L = ['aaa bbb ccc', 'ddd eee fff'];
 // English lines included: the folder export only writes the per-language SRTs
@@ -218,13 +228,22 @@ const railHits = page => page.evaluate(ids => {
       .filter(e => e.getBoundingClientRect().right > pr.right - pad + 1)
       .map(e => e.id || e.textContent.trim().slice(0, 20));
     return { out, scroll: p.scrollWidth, client: p.clientWidth,
-             en: !!document.getElementById('exportSrtEn'),
-             gj: !!document.getElementById('exportSrtGj'),
+             // the SRT languages the Export popup offers, word by word and line by line
+             ...(() => {
+               document.querySelector('#exportModal input[name="exFile"][value="srt"]').click();
+               const seen = () => [...document.querySelectorAll('#exportModal input[name="exLang"]')]
+                 .filter(r => !r.closest('label').hidden).map(r => r.value);
+               document.querySelector('#exportModal input[name="exTiming"][value="word"]').click();
+               const word = seen();
+               document.querySelector('#exportModal input[name="exTiming"][value="line"]').click();
+               const line = seen();
+               return { en: word.includes('en') || line.includes('en'), gj: line.includes('gj') };
+             })(),
              times: !!document.getElementById('showTimes') };
   });
   ck('nothing runs off the panel\'s right edge' + (menu.out.length ? ': ' + menu.out.join(',') : ''),
      menu.out.length === 0 && menu.scroll <= menu.client);
-  ck('the English-only SRT button is gone', !menu.en && menu.gj);
+  ck('no English-only SRT is offered (asked to go), a Gujarati-only one is', !menu.en && menu.gj);
   ck('and the stamped-times tick box left with it', !menu.times);
   await page.keyboard.press('Escape'); await sleep(300);
 
@@ -275,7 +294,7 @@ const railHits = page => page.evaluate(ids => {
     await cdp.send('Browser.setDownloadBehavior',
       { behavior: 'allow', downloadPath: DL, eventsEnabled: true });
     await page.evaluate(() => document.getElementById('menuBtn').click());
-    await page.evaluate(() => document.getElementById('exportZip').click());
+    await exportAs(page, ['zip']);
     let zip = null;
     for (let i = 0; i < 40 && !zip; i++) {
       await sleep(250);

@@ -24,6 +24,16 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'stamper-handoff-'));
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 // ---- fixtures: audio, a background and a logo
 const WAV = path.join(TMP, 'song.wav');
@@ -298,7 +308,7 @@ const unzip = buf => {
   fs.readdirSync(DL).forEach(f => fs.unlinkSync(path.join(DL, f)));
 
   console.log('\nExport folder (zip)');
-  await A.evaluate(() => document.getElementById('exportZip').click());
+  await exportAs(A, ['zip']);
   const zip = await waitFile(DL, '.zip');
   ck('the folder is written', !!zip);
   if (zip) {
@@ -316,7 +326,7 @@ const unzip = buf => {
   fs.readdirSync(DL).forEach(f => fs.unlinkSync(path.join(DL, f)));
 
   console.log('\nLyrics .json (kirtan format)');
-  await A.evaluate(() => document.getElementById('exportKirtan').click());
+  await exportAs(A, ['json']);
   const kj = await waitFile(DL, '.json');
   ck('the lyrics file is written', !!kj);
   if (kj) {

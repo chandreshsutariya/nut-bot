@@ -31,6 +31,16 @@ const WAV = path.join(TMP, 'tone.wav');
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 // what the aligner wrote for lines 3, 11 and 44 of the song
 const REAL = [
@@ -133,7 +143,7 @@ const saved = page => page.evaluate(() =>
   const cdp = await page.target().createCDPSession();
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
   await page.evaluate(() => document.getElementById('menuBtn').click());
-  await page.evaluate(() => document.getElementById('exportKirtan').click());
+  await exportAs(page, ['json']);
   let out = null;
   for (let i = 0; i < 30 && !out; i++) {
     await sleep(200);

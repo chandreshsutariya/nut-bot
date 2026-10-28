@@ -4,7 +4,7 @@
   subtitles or a lyrics video. One file: save it anywhere and open it in a
   browser. Nothing is uploaded; the audio and your work stay on this machine.
 
-  Generated from stamper.html (ab07bfe) by tools/make-share.js — do not edit
+  Generated from stamper.html (a02e05f) by tools/make-share.js — do not edit
   this file by hand, the next build overwrites it.
 -->
 <html lang="en">
@@ -792,6 +792,10 @@
   .kind-switch input { position: absolute; opacity: 0; pointer-events: none; }
   .kind-switch label:has(input:checked) { background: var(--primary-bg); color: var(--primary-fg); }
   .kind-switch label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* the Export popup: a row a question, each shown only when it has a choice */
+  #exportModal .kind-switch { margin: 0 0 10px; }
+  #exportModal .kind-switch > span { width: 66px; flex: none; }
+  #exportModal .kind-switch label[hidden] { display: none; }
   /* the sung-lyrics tool's version, as the stamper's sits under its title */
   .kind-switch .kind-ver {
     padding: 0 6px; min-height: 0; border-radius: var(--r-pill);
@@ -1619,30 +1623,20 @@
       <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
       <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
       <div class="menu-sep"></div>
-      <h2>Export</h2>
+      <h2>Project</h2>
       <div class="btn-col">
-        <button id="exportWordSrt" class="primary"><svg class="i"><use href="#i-captions"/></svg>Export SRT — word by word</button>
-        <button id="exportLineSrt" class="primary"><svg class="i"><use href="#i-captions"/></svg>Export SRT — line by line</button>
-        <button id="exportLrc" class="primary" title="Enhanced LRC (eLRC): every line and every word timed — for music players and karaoke apps that light word by word"><svg class="i"><use href="#i-lrc"/></svg>Export LRC — word by word</button>
-        <button id="exportLrcLine" class="primary" title="Plain LRC: one time per line, each Gujarati line with its English at the same time — the way players show a translation"><svg class="i"><use href="#i-lrc"/></svg>Export LRC — line by line</button>
-        <button id="exportSrtGj"><svg class="i"><use href="#i-captions"/></svg>SRT — Gujarati only</button>
-        <button id="exportLrcEn" title="The English line as its own LRC, every English word at its own time"><svg class="i"><use href="#i-lrc"/></svg>LRC — English, word by word</button>
-        <button id="exportKirtan" title="Line by line, with the transliteration, the word timings and the display groups together"><svg class="i"><use href="#i-json"/></svg>Lyrics .json — kirtan format</button>
-        <div class="menu-sep"></div>
-        <button id="exportZip" class="primary"><svg class="i"><use href="#i-zip"/></svg>Export folder — SRTs + LRCs + audio + project (.zip)</button>
-        <div class="menu-sep"></div>
+        <button id="exportBtn" class="primary" title="SRT, LRC, the kirtan .json, or all of it in a folder — asks which"><svg class="i"><use href="#i-captions"/></svg>Export…</button>
         <button id="saveProject"><svg class="i"><use href="#i-download"/></svg>Save project</button>
         <div class="btn-row">
           <button id="copyDataBtn"><svg class="i"><use href="#i-copy"/></svg>Copy data</button>
           <button id="pasteDataBtn"><svg class="i"><use href="#i-paste"/></svg>Paste &amp; load</button>
         </div>
-        <button id="copySrtBtn"><svg class="i"><use href="#i-copy"/></svg>Copy SRT — line by line</button>
         <div class="menu-sep"></div>
         <button id="resetBtn" class="danger"><svg class="i"><use href="#i-trash"/></svg>Reset project</button>
       </div>
-      <div class="hint">"Lyrics .json" is the kirtan interchange format — one object per line
-        with its Gujarati, transliteration, word timings and display groups — and it loads back
-        through "Load project / SRT". "Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
+      <div class="hint">"Export…" writes the lyrics with their times — SRT subtitles, LRC for music players, the
+        kirtan .json (it loads back through "Load project / SRT"), or all of it with the audio in a folder.
+        "Save project" downloads a complete .json — audio included — that "Load project / SRT" fully restores anytime. Progress (and the audio) also autosaves in this browser. "Copy data" / "Paste &amp; load" move the project as copy-pasteable text (without audio — too big to paste). "Reset project" wipes everything — lyrics, stamps, the loaded audio and the autosave.</div>
     </div>
   </div>
 
@@ -1689,10 +1683,6 @@
     <h2>Timing offset (ms)</h2>
     <input type="number" id="offset" step="10" value="0">
     <div class="hint">Applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
-    <label class="toggle">
-      <span>Apply offset to exported SRT too</span>
-      <input type="checkbox" id="applyOffsetExport" role="switch">
-    </label>
   </section>
 
   <section>
@@ -2146,6 +2136,43 @@
   </div>
 </div>
 
+<div class="overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b>Export</b>
+      <button id="exportClose" class="x-btn" title="Cancel" aria-label="Cancel"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="kind-switch" role="radiogroup" aria-label="File">
+      <span>File</span>
+      <label title="Subtitles, for video players and editors"><input type="radio" name="exFile" value="srt" checked>SRT</label>
+      <label title="Lyrics for music players and karaoke apps"><input type="radio" name="exFile" value="lrc">LRC</label>
+      <label title="The kirtan format — it loads back through Load project / SRT"><input type="radio" name="exFile" value="json">Lyrics .json</label>
+      <label title="A folder: the SRTs, the LRCs, the lyrics .json, the audio and the project"><input type="radio" name="exFile" value="zip">Everything (.zip)</label>
+    </div>
+    <div class="kind-switch" id="exTimingRow" role="radiogroup" aria-label="Timing">
+      <span>Timing</span>
+      <label><input type="radio" name="exTiming" value="word">Word by word</label>
+      <label><input type="radio" name="exTiming" value="line" checked>Line by line</label>
+    </div>
+    <div class="kind-switch" id="exLangRow" role="radiogroup" aria-label="Language">
+      <span>Language</span>
+      <label><input type="radio" name="exLang" value="both" checked>Gujarati + English</label>
+      <label><input type="radio" name="exLang" value="gj">Gujarati only</label>
+      <label><input type="radio" name="exLang" value="en">English only</label>
+    </div>
+    <div class="hint" id="exportWhat"></div>
+    <label class="toggle" id="exOffsetRow">
+      <span><span id="exOffsetText">Shift the times by the timing offset</span><small>As the highlighting is shifted while it plays.</small></span>
+      <input type="checkbox" id="applyOffsetExport" role="switch">
+    </label>
+    <div class="btn-row" style="margin-top:14px;">
+      <button id="exportCancel">Cancel</button>
+      <button id="exportCopy" title="Show the file's text, to copy it"><svg class="i"><use href="#i-copy"/></svg>Copy</button>
+      <button id="exportGo" class="primary"><svg class="i"><use href="#i-download"/></svg>Export</button>
+    </div>
+  </div>
+</div>
+
 
 <div class="overlay" id="editModal">
   <div class="modal">
@@ -2250,7 +2277,7 @@
       <p>1. <b>Load your MP3</b> with the button at the top — or <b>drag &amp; drop</b> files anywhere on the page (audio, lyrics .txt, project .json, .srt).</p>
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
       <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> — or the <b><svg class="i"><use href="#i-stamp"/></svg> STAMP</b> button in the top bar — exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
-      <p>4. <b>Export</b> the word-by-word or line-by-line <b>.srt</b> from the <b><svg class="i"><use href="#i-more"/></svg> menu</b>.</p>
+      <p>4. <b>Export…</b> in the <b><svg class="i"><use href="#i-more"/></svg> menu</b> writes the <b>.srt</b> (word by word or line by line), the <b>.lrc</b>, the kirtan <b>.json</b>, or all of it in a folder — it asks which.</p>
       <p>5. <b><svg class="i"><use href="#i-video"/></svg> Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
       <p><b>Fill the line as it is sung</b> (Text → Highlight) puts the whole line up in the base
@@ -2781,7 +2808,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.0';
+  const APP_VERSION = '6.1';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -8965,10 +8992,6 @@
     openDataBox('Copy project data', JSON.stringify(projectData(), null, 2), false);
   });
   $('pasteDataBtn').addEventListener('click', () => openDataBox('Paste project data', '', true));
-  $('copySrtBtn').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    openDataBox('Line-by-line SRT', buildLineSrt(), false);
-  });
   $('stampMode').addEventListener('change', () => {
     awaitingEnd = false;
     refreshStampBtn();
@@ -9052,48 +9075,102 @@
     toast(on ? 'Stamped times shown under every word' : 'Stamped times hidden — hover a word to see one');
   });
 
-  $('exportWordSrt').addEventListener('click', () => {
+  // ---------- Export: one popup, the file asked for ----------
+  // What to write — SRT, LRC, the kirtan .json, or all of it in a folder —
+  // word by word or line by line, in which language: a row only where the
+  // file has a choice, the timing offset only when there is one, as last
+  // chosen in this browser. Each choice is one of the exports the menu had,
+  // with its name and its words. (No English-only SRT: asked to go.)
+  const EXPORTS = {
+    'srt/word/both': { name: '_word_by_word.srt', build: () => buildWordSrt(), done: 'Word-by-word SRT exported',
+                       what: 'one subtitle a word, its English under it' },
+    'srt/line/both': { name: '_lines.srt', build: () => buildLineSrt(), done: 'Line-by-line SRT exported',
+                       what: 'one subtitle a line, its English under it' },
+    // Gujarati on its own, for players that show a single subtitle track.
+    // The English equivalent still ships inside the folder export.
+    'srt/line/gj': { name: '_gujarati.srt', build: () => buildLineSrt('gj'), done: 'Gujarati-only SRT exported',
+                     what: 'one subtitle a line, the Gujarati alone — for players that show a single subtitle track' },
+    // named as the song is, so a music player finds it beside the audio file
+    'lrc/word/gj': { name: '.lrc', build: () => buildElrc(), done: 'LRC exported — word by word',
+                     what: 'every line and every word timed (enhanced LRC), for music players and karaoke apps that ' +
+                           'light word by word; named as the song, so a player finds it beside the audio' },
+    'lrc/word/en': { name: '_english.lrc', build: () => buildElrc('en'), english: true,
+                     done: 'English LRC exported — word by word',
+                     what: 'the English line on its own, every English word at its own time' },
+    'lrc/line/both': { name: '_lines.lrc', build: () => buildElrc('both', false),
+                       done: () => enLines().some(l => l) ? 'LRC exported — line by line, Gujarati and English'
+                                                          : 'LRC exported — line by line',
+                       what: 'one time a line (plain LRC), each Gujarati line with its English at the same time — ' +
+                             'the way players show a translation' },
+    'json': { name: '.json', mime: 'application/json', build: () => JSON.stringify(buildKirtanJson(), null, 2),
+              done: 'Lyrics .json exported — kirtan format',
+              what: 'line by line, with the transliteration, the word timings and the display groups together; ' +
+                    'it loads back through Load project / SRT' },
+    'zip': { name: '.zip', folder: true, what: 'a folder with the SRTs, the LRCs, the lyrics .json, the audio and the project' },
+  };
+  // the languages each file and timing comes in
+  const EXPORT_LANGS = { 'srt/word': ['both'], 'srt/line': ['both', 'gj'], 'lrc/word': ['gj', 'en'], 'lrc/line': ['both'] };
+  const EXPORT_KEY = 'word-stamper-export-options';
+  const exportPicked = n => (document.querySelector('#exportModal input[name="' + n + '"]:checked') || {}).value;
+
+  function exportChoice() {
+    const file = exportPicked('exFile');
+    if (file === 'json' || file === 'zip') return { file, key: file, langs: [] };
+    const timing = exportPicked('exTiming'), langs = EXPORT_LANGS[file + '/' + timing];
+    const lang = langs.includes(exportPicked('exLang')) ? exportPicked('exLang') : langs[0];
+    return { file, timing, lang, langs, key: file + '/' + timing + '/' + lang };
+  }
+
+  function refreshExport() {
+    const c = exportChoice(), ex = EXPORTS[c.key];
+    $('exTimingRow').style.display = c.timing ? '' : 'none';
+    $('exLangRow').style.display = c.langs.length > 1 ? '' : 'none';
+    document.querySelectorAll('#exportModal input[name="exLang"]').forEach(r => {
+      r.closest('label').hidden = !c.langs.includes(r.value);
+      if (r.value === c.lang) r.checked = true;
+    });
+    $('exportWhat').textContent = baseName() + ex.name + ' — ' + ex.what + '.';
+    const ms = Math.round(offsetVal() * 1000);
+    $('exOffsetRow').style.display = ms ? '' : 'none';
+    $('exOffsetText').textContent = 'Shift the times by the timing offset (' + (ms > 0 ? '+' : '') + ms + ' ms)';
+    $('exportCopy').disabled = !!ex.folder;
+  }
+
+  function loadExportOptions() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(EXPORT_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    for (const [n, v] of [['exFile', o.file], ['exTiming', o.timing], ['exLang', o.lang]]) {
+      const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+      if (r) r.checked = true;
+    }
+  }
+
+  function openExport() {
+    $('menuPanel').classList.remove('open');
     if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildWordSrt(), baseName() + '_word_by_word.srt');
-    toast('Word-by-word SRT exported');
-  });
-  $('exportLineSrt').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildLineSrt(), baseName() + '_lines.srt');
-    toast('Line-by-line SRT exported');
-  });
-  // Gujarati on its own, for players that show a single subtitle track. The
-  // English equivalent still ships inside the folder export.
-  $('exportSrtGj').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildLineSrt('gj'), baseName() + '_gujarati.srt');
-    toast('Gujarati-only SRT exported');
-  });
-  // named as the song is, so a music player finds it beside the audio file
-  $('exportLrc').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildElrc(), baseName() + '.lrc');
-    toast('LRC exported — word by word');
-  });
-  $('exportLrcLine').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(buildElrc('both', false), baseName() + '_lines.lrc');
-    toast(enLines().some(l => l) ? 'LRC exported — line by line, Gujarati and English'
-                                 : 'LRC exported — line by line');
-  });
-  $('exportLrcEn').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    if (!enLines().some(l => l)) { toast('This song has no English lines yet', true); return; }
-    download(buildElrc('en'), baseName() + '_english.lrc');
-    toast('English LRC exported — word by word');
-  });
-  $('exportKirtan').addEventListener('click', () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
-    download(JSON.stringify(buildKirtanJson(), null, 2), baseName() + '.json', 'application/json');
-    toast('Lyrics .json exported — kirtan format');
-  });
-  $('exportZip').addEventListener('click', async () => {
-    if (!stampedWords().length) { toast('No stamped words yet', true); return; }
+    refreshExport();
+    $('exportModal').classList.add('show');
+  }
+
+  function closeExport() { $('exportModal').classList.remove('show'); }
+
+  // copy: the file's text in the data box, to copy from, instead of a download
+  function doExport(copy) {
+    const c = exportChoice(), ex = EXPORTS[c.key];
+    if (copy && ex.folder) return;
+    if (ex.english && !enLines().some(l => l)) { toast('This song has no English lines yet', true); return; }
+    try {
+      localStorage.setItem(EXPORT_KEY, JSON.stringify({ file: c.file, timing: exportPicked('exTiming'),
+                                                        lang: exportPicked('exLang') }));
+    } catch (e) {}
+    closeExport();
+    if (ex.folder) return exportFolder();
+    if (copy) { openDataBox(baseName() + ex.name, ex.build(), false); return; }
+    download(ex.build(), baseName() + ex.name, ex.mime);
+    toast(typeof ex.done === 'function' ? ex.done() : ex.done);
+  }
+
+  async function exportFolder() {
     const enc = new TextEncoder();
     const folder = baseName();
     const files = [
@@ -9125,7 +9202,16 @@
                  data: enc.encode(JSON.stringify(proj, null, 2)) });
     download(buildZip(files), folder + '.zip', 'application/zip');
     toast(audioBlob ? 'Folder exported: SRTs + LRCs + audio + project' : 'Folder exported without audio — load the audio file to include it', !audioBlob);
-  });
+  }
+  $('exportBtn').addEventListener('click', openExport);
+  $('exportGo').addEventListener('click', () => doExport(false));
+  $('exportCopy').addEventListener('click', () => doExport(true));
+  $('exportCancel').addEventListener('click', closeExport);
+  $('exportClose').addEventListener('click', closeExport);
+  document.querySelectorAll('#exportModal input[type="radio"]').forEach(r => r.addEventListener('change', refreshExport));
+  // the project's own setting (the radios are this browser's): kept with it at once
+  $('applyOffsetExport').addEventListener('change', saveLocal);
+  loadExportOptions();
   function fmtBytes(n) {
     return n >= 1048576 ? (Math.round(n / 1048576 * 10) / 10) + ' MB'
          : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
@@ -9310,6 +9396,12 @@
     // --- shortcuts help ---
     if ($('shortcutsModal').classList.contains('show')) {
       if (e.code === 'Escape' || e.key === '?') { e.preventDefault(); closeShortcuts(); }
+      return;
+    }
+    // --- export: Enter writes the file, Escape leaves ---
+    if ($('exportModal').classList.contains('show')) {
+      if (e.code === 'Escape') { e.preventDefault(); closeExport(); }
+      else if (e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); doExport(false); }
       return;
     }
     // --- save chooser ---

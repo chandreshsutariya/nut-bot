@@ -24,7 +24,33 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.0", "date": "28 October 2026", "title": "The options of Make sung lyrics and Auto stamp, in a popup",
+    {"v": "6.1", "date": "28 October 2026", "title": "One Export, asking what to write",
+     "notes": {
+         "The ⋮ menu": [
+             "Its eight export buttons and \"Copy SRT — line by line\" are one \"Export…\", which opens a popup "
+             "asking what to write: SRT, LRC, the kirtan .json, or everything in a folder (.zip); word by word or "
+             "line by line; in which language.",
+             "A row shows only where the file has a choice: an SRT line by line comes as Gujarati + English or "
+             "Gujarati only (no English-only SRT, as asked before), an LRC word by word as Gujarati only or English "
+             "only; the .json and the folder ask nothing more.",
+             "The popup names the file it will write and says what it is for. Each choice writes exactly what its "
+             "old button did — the same file name, the same bytes (checked on all eight, and the copy, with the "
+             "timing offset in the files and without).",
+             "Copy shows the chosen file's text, to copy (not for the folder). Enter exports, Escape closes; the "
+             "popup opens as last used in this browser.",
+             "With nothing stamped yet, Export… says so and opens nothing.",
+             "The menu's section is called Project now: Export…, Save project, Copy data / Paste & load, Reset "
+             "project.",
+         ],
+         "The timing offset": [
+             "\"Apply offset to exported SRT too\" left the side panel for the Export popup, where it shows only "
+             "when the offset is not 0, with its value: \"Shift the times by the timing offset (+120 ms)\".",
+             "Turning it on or off is kept with the project at once; before, only when something else was changed "
+             "after it.",
+         ],
+     }},
+
+    {"v": "6.0", "commit": "a02e05f", "date": "28 October 2026", "title": "The options of Make sung lyrics and Auto stamp, in a popup",
      "notes": {
          "Make sung lyrics and Auto stamp": [
              "✨ Make sung lyrics and ✨ Auto stamp first open a popup with their options; its button starts the "

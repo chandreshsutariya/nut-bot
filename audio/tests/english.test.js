@@ -28,6 +28,16 @@ const WAV = path.join(TMP, 'tone.wav');
 let pass = 0, fail = 0;
 const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ : fail++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the Export popup, as the menu's export buttons were: what to write (file,
+// timing, language), then Export — or Copy
+const exportAs = (pg, c, go = 'exportGo') => pg.evaluate((c, go) => {
+  document.getElementById('exportBtn').click();
+  for (const [n, v] of [['exFile', c[0]], ['exTiming', c[1]], ['exLang', c[2]]]) {
+    const r = v && document.querySelector('#exportModal input[name="' + n + '"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.getElementById(go).click();
+}, c, go);
 
 // line 0: 2 Gujarati words, 3 English — the તેમાંથી / "tema thi" case
 // line 1: 2 and 2, which must keep pairing exactly as before
@@ -166,18 +176,8 @@ const enState = page => page.evaluate(() =>
      en[0].time === gu0.toFixed(2) + 's');
 
   console.log('\nthe exported SRTs');
-  const srt = k => page.evaluate(kind => {
-    // reach the builders the way the buttons do
-    document.getElementById('menuPanel').classList.remove('open');
-    document.getElementById('menuBtn').click();
-    document.getElementById(kind).click();
-    return document.getElementById('dataText') ? '' : '';
-  }, k);
-  const both = await page.evaluate(() => {
-    document.getElementById('menuBtn').click();
-    document.getElementById('copySrtBtn').click();
-    return document.getElementById('dataText').value;
-  });
+  await exportAs(page, ['srt', 'line', 'both'], 'exportCopy');
+  const both = await page.evaluate(() => document.getElementById('dataText').value);
   await sleep(200);
   ck('the line SRT still carries both languages',
      /તેમાંથી આવે\n/.test(both) && /tema thi aave/.test(both));
