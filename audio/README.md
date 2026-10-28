@@ -401,7 +401,7 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v6.2 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v6.3 |
 | the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.5 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 

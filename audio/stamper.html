@@ -1670,12 +1670,14 @@
       <input type="file" id="loadProjectFile" accept=".json,.srt">
       <div class="menu-sep"></div>
       <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
+      <button id="shortcutsBtn"><svg class="i"><use href="#i-keyboard"/></svg>Keyboard shortcuts <span class="key">?</span></button>
       <button id="offsetBtn" title="If every word lights up a little early or late"><svg class="i"><use href="#i-clock"/></svg>Timing offset…</button>
       <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
       <div class="menu-sep"></div>
       <h2>Project</h2>
       <div class="btn-col">
         <button id="exportBtn" class="primary" title="SRT, LRC, the kirtan .json, or all of it in a folder — asks which"><svg class="i"><use href="#i-captions"/></svg>Export…</button>
+        <button id="videoBtn" title="A lyrics video of the song — colours, fonts, background, vertical or landscape, 1080p or 4K"><svg class="i"><use href="#i-video"/></svg>Export video…</button>
         <button id="saveProject"><svg class="i"><use href="#i-download"/></svg>Save project</button>
         <div class="btn-row">
           <button id="copyDataBtn"><svg class="i"><use href="#i-copy"/></svg>Copy data</button>
@@ -1729,25 +1731,6 @@
         words here or on the page with <b><svg class="i"><use href="#i-pencil"/></svg> Edit words</b>; drag one in the timeline's
         <b><svg class="i"><use href="#i-english"/></svg> English</b> row to place it yourself. Leave a line blank to skip it.</div>
     </details>
-  </section>
-
-  <section>
-    <h2>Playback</h2>
-    <div class="btn-col">
-      <div class="btn-row">
-        <button id="playBtn" class="primary"><svg class="i f"><use href="#i-play"/></svg>Play / Pause <span class="key">↵</span></button>
-      </div>
-      <div class="btn-row">
-        <button id="back5" title="Back 5 seconds"><svg class="i"><use href="#i-back"/></svg>5 sec</button>
-        <button id="restartBtn" title="Back to the start"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
-        <button id="fwd5" title="Forward 5 seconds">5 sec<svg class="i"><use href="#i-fwd"/></svg></button>
-      </div>
-      <div class="btn-row">
-        <button id="previewBtn"><svg class="i"><use href="#i-preview"/></svg>Full preview</button>
-        <button id="videoBtn"><svg class="i"><use href="#i-video"/></svg>Export video</button>
-      </div>
-      <button id="shortcutsBtn" class="quiet"><svg class="i"><use href="#i-keyboard"/></svg>Keyboard shortcuts <span class="key">?</span></button>
-    </div>
   </section>
 
   <section>
@@ -1824,6 +1807,7 @@
   </div>
   <div id="timelinePanel">
     <div id="tlBar">
+      <button id="restartBtn" class="icon-btn" title="Back to the start" aria-label="Back to the start"><svg class="i"><use href="#i-restart"/></svg></button>
       <button id="tlBack5" class="icon-btn" title="Back 5 seconds" aria-label="Back 5 seconds"><svg class="i"><use href="#i-back"/></svg></button>
       <button id="tlPlay" class="primary icon-btn" title="Play / pause" aria-label="Play"><svg class="i f"><use href="#i-play"/></svg></button>
       <button id="tlFwd5" class="icon-btn" title="Forward 5 seconds" aria-label="Forward 5 seconds"><svg class="i"><use href="#i-fwd"/></svg></button>
@@ -1833,6 +1817,7 @@
         <button id="spdReset" title="Back to normal speed (shortcut: 0)">1.0×</button>
         <button id="spdUp" class="icon-btn" title="Faster (shortcut: =)" aria-label="Faster"><svg class="i"><use href="#i-plus"/></svg></button>
       </span>
+      <button id="previewBtn" class="icon-btn" title="Full preview: the song with its words as subtitles, full screen" aria-label="Full preview"><svg class="i"><use href="#i-preview"/></svg></button>
       <audio id="player" controls></audio>
       <span id="tlSpacer"></span>
       <button id="tlZoomOut" class="tl-only icon-btn" title="Zoom out" aria-label="Zoom out"><svg class="i"><use href="#i-zoom-out"/></svg></button>
@@ -2423,7 +2408,7 @@
       <p>2. <b>Paste the lyrics</b> (any language) and press <b>Load words</b>. Each text line becomes one subtitle line. Include every sung repetition.</p>
       <p>3. Press <b>Play</b>, then hit <kbd>Space</kbd> — or the <b><svg class="i"><use href="#i-stamp"/></svg> STAMP</b> button in the top bar — exactly when each word — or, in line mode, each <b>line</b> — starts. <kbd>⌫ Backspace</kbd> undoes the last stamp and rewinds slightly. Slow the speed down for fast songs.</p>
       <p>4. <b>Export…</b> in the <b><svg class="i"><use href="#i-more"/></svg> menu</b> writes the <b>.srt</b> (word by word or line by line), the <b>.lrc</b>, the kirtan <b>.json</b>, or all of it in a folder — it asks which.</p>
-      <p>5. <b><svg class="i"><use href="#i-video"/></svg> Export video</b> (Playback section) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
+      <p>5. <b><svg class="i"><use href="#i-video"/></svg> Export video…</b> (in the <b><svg class="i"><use href="#i-more"/></svg> menu</b>) builds a lyrics video of the song — colours, fonts, background, watermark, vertical or landscape, 1080p or 4K.</p>
       <p>The lyrics <b>scroll continuously</b>, showing several lines at once, so a congregation can read ahead and sing along without ever losing their place. Set how many lines are on screen under <b>Lines</b>; the same tab also offers slide, crossfade and instant-cut changes if you want a punchier reel instead.</p>
       <p><b>Fill the line as it is sung</b> (Text → Highlight) puts the whole line up in the base
         colour and lets the active colour creep through it in time with the words, the way a karaoke
@@ -2978,7 +2963,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.2';
+  const APP_VERSION = '6.3';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -9054,7 +9039,7 @@
     tlBuildPeaks();
   });
 
-  $('videoBtn').addEventListener('click', openVideoModal);
+  $('videoBtn').addEventListener('click', () => { $('menuPanel').classList.remove('open'); openVideoModal(); });
   $('videoClose').addEventListener('click', closeVideoModal);
   $('vidPlayBtn').addEventListener('click', togglePlay);
   $('vidRestartBtn').addEventListener('click', () => {
@@ -9814,7 +9799,6 @@
   });
 
   $('loadWordsBtn').addEventListener('click', loadWords);
-  $('playBtn').addEventListener('click', togglePlay);
   $('restartBtn').addEventListener('click', () => {
     if (!player.src) { toast('Load an audio file first', true); return; }
     previewEndTime = null;
@@ -9822,8 +9806,6 @@
     const p = player.play();
     if (p && p.catch) p.catch(err => toast('Could not play audio: ' + err.message, true));
   });
-  $('back5').addEventListener('click', () => player.currentTime = Math.max(0, player.currentTime - 5));
-  $('fwd5').addEventListener('click', () => player.currentTime = Math.min(player.duration || 1e9, player.currentTime + 5));
   $('spdDown').addEventListener('click', () => setSpeed(currentSpeed - 0.1));
   $('spdUp').addEventListener('click', () => setSpeed(currentSpeed + 0.1));
   $('spdReset').addEventListener('click', () => setSpeed(1));
@@ -9831,7 +9813,7 @@
   $('previewBtn').addEventListener('click', openPreview);
   $('previewClose').addEventListener('click', closePreview);
   $('previewPlay').addEventListener('click', togglePlay);
-  $('shortcutsBtn').addEventListener('click', openShortcuts);
+  $('shortcutsBtn').addEventListener('click', () => { $('menuPanel').classList.remove('open'); openShortcuts(); });
   $('shortcutsClose').addEventListener('click', closeShortcuts);
   /* #auto */
   $('autoStampBtn').addEventListener('click', autoStamp);

@@ -20,8 +20,8 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb',words:[{t:'aaa',l:0,s:0.3},{t:'
   await sleep(400);
   for (const [name,open,panel,expect] of [
       ['Help','helpBtn','helpModal','menuBtn'],
-      ['Shortcuts','shortcutsBtn','shortcutsModal','shortcutsBtn'],
-      ['Video export','videoBtn','videoModal','videoBtn'],
+      ['Shortcuts','shortcutsBtn','shortcutsModal','menuBtn'],
+      ['Video export','videoBtn','videoModal','menuBtn'],
       ['Full preview','previewBtn','previewOverlay','previewBtn']]) {
     // open the ⋮ menu when the button lives inside it, as a user would
     await page.evaluate(i => {

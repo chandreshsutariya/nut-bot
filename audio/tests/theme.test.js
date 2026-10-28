@@ -233,6 +233,7 @@ const ensureTimeline = async page => {
 
   console.log('\nthe exported video ignores the theme');
   await page.evaluate(() => document.getElementById('tlClose').click());
+  await page.click('#menuBtn'); await sleep(200);
   await page.click('#videoBtn'); await sleep(400);
   await page.evaluate(() => { document.getElementById('player').currentTime = 1.15; });
   await sleep(900);

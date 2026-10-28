@@ -51,7 +51,7 @@ const P = { app: 'word-stamper', v: 1, lyrics: L.join('\n'),
 
 // which of these controls the rail is sitting on top of
 const RAIL_CLEAR = ['menuBtn', 'lyrics', 'loadWordsBtn', 'sideBtn', 'timelineBtn',
-                    'hdrStats', 'playBtn', 'videoBtn', 'stampBtn', 'clock', 'themeBtn'];
+                    'hdrStats', 'previewBtn', 'videoBtn', 'stampBtn', 'clock', 'themeBtn'];
 const railHits = page => page.evaluate(ids => {
   const rail = document.getElementById('sizeRail').getBoundingClientRect();
   const hit = [];

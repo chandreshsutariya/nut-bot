@@ -128,6 +128,7 @@ async function load(page, project) {
   await page.evaluate(() => document.getElementById('previewClose').click());
 
   console.log('\nexport panel');
+  await page.click('#menuBtn'); await sleep(200);
   await page.click('#videoBtn'); await sleep(300);
   for (const [q, f, w, h] of [['hd', 'vertical', 1080, 1920], ['uhd', 'horizontal', 3840, 2160]]) {
     await setv(page, 'vidQuality', q); await setv(page, 'vidFormat', f); await sleep(200);

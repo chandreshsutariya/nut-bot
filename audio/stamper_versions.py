@@ -24,7 +24,19 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.2", "date": "28 October 2026", "title": "The timing offset out of the side panel",
+    {"v": "6.3", "date": "28 October 2026", "title": "No Playback section: each button where it is used",
+     "notes": [
+         "The side panel's Playback section is gone. Its Play / Pause and ±5 s were the player bar's already "
+         "(it stays at the bottom even with the timeline folded); Enter still plays and pauses.",
+         "Restart (back to the start, and play) is in the player bar, first, before back 5 s.",
+         "Full preview is in the player bar too, after the speed — an icon, its name on hover.",
+         "Export video… is in the ⋮ menu, after Export…; Keyboard shortcuts under Help there — the ? key opens "
+         "them as before.",
+         "They were meant for the top bar, but it has no room left: even as icons they made it two rows on a "
+         "laptop (1000, 1181 and 1461–1500 px wide). It is as it was.",
+     ]},
+
+    {"v": "6.2", "commit": "b5d89b1", "date": "28 October 2026", "title": "The timing offset out of the side panel",
      "notes": [
          "The Timing offset section left the side panel: \"⋮ → Timing offset…\" opens a small popup with the "
          "number (milliseconds), Back to 0 and Done; Enter or Escape closes it, keeping the number.",
