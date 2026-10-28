@@ -24,7 +24,17 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.1", "date": "28 October 2026", "title": "One Export, asking what to write",
+    {"v": "6.2", "date": "28 October 2026", "title": "The timing offset out of the side panel",
+     "notes": [
+         "The Timing offset section left the side panel: \"⋮ → Timing offset…\" opens a small popup with the "
+         "number (milliseconds), Back to 0 and Done; Enter or Escape closes it, keeping the number.",
+         "While the offset is not 0, a chip beside the clock shows it (\"+120 ms\") — easy to forget otherwise; "
+         "a click on it opens the popup. At 0 there is nothing there.",
+         "The offset works as before — in the highlighting, the previews and the video, and in the exported files "
+         "when the Export popup's switch says so — and is kept with the project as before.",
+     ]},
+
+    {"v": "6.1", "commit": "d717f49", "date": "28 October 2026", "title": "One Export, asking what to write",
      "notes": {
          "The ⋮ menu": [
              "Its eight export buttons and \"Copy SRT — line by line\" are one \"Export…\", which opens a popup "

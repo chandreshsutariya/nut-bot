@@ -586,6 +586,10 @@
   /* Progress belongs where you look while working. As three cards at the
      bottom of the sidebar it was off screen most of the session, and the
      audio duration was already on the transport. */
+  /* the timing offset, shown only while there is one; a click changes it */
+  #offsetChip { font-variant-numeric: tabular-nums; color: var(--tint); }
+  #offsetChip[hidden] { display: none; }
+  #offsetModal input[type="number"] { width: 120px; }
   #hdrStats {
     display: flex; align-items: center; gap: var(--s2);
     margin-left: auto; padding: 5px 12px;
@@ -1666,6 +1670,7 @@
       <input type="file" id="loadProjectFile" accept=".json,.srt">
       <div class="menu-sep"></div>
       <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
+      <button id="offsetBtn" title="If every word lights up a little early or late"><svg class="i"><use href="#i-clock"/></svg>Timing offset…</button>
       <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
       <div class="menu-sep"></div>
       <h2>Project</h2>
@@ -1746,12 +1751,6 @@
   </section>
 
   <section>
-    <h2>Timing offset (ms)</h2>
-    <input type="number" id="offset" step="10" value="0">
-    <div class="hint">Applied to SRT timings during playback highlighting. Use this if the words are slightly early or late. Positive values delay highlighting.</div>
-  </section>
-
-  <section>
     <h2>Stamping</h2>
     <div class="btn-col">
       <select id="stampMode">
@@ -1801,6 +1800,7 @@
     <span id="autoLive" hidden><i class="spin"></i><b id="autoLiveText"></b><em id="autoLiveTime"></em></span>
     <!-- #auto-end -->
     <span id="clock">00:00.000</span>
+    <button id="offsetChip" hidden></button>
     <div id="hdrStats" title="Words stamped, out of the words loaded">
       <span class="n"><b id="statStamped">0</b> / <b id="statWords">0</b></span>
       <span class="lab">stamped</span>
@@ -2216,6 +2216,25 @@
   </div>
 </div>
 
+<div class="overlay" id="offsetModal">
+  <div class="modal">
+    <div class="modal-head">
+      <b>Timing offset</b>
+      <button id="offsetClose" class="x-btn" title="Done" aria-label="Done"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="hint" style="margin-bottom:12px;">If every word lights up a little early or late, shift them all:
+      a positive number delays the highlighting, a negative one brings it forward. The stamps stay as they are;
+      the Export popup asks whether to shift the files too.</div>
+    <div class="btn-row" style="align-items:center;">
+      <input type="number" id="offset" step="10" value="0" aria-label="Timing offset in milliseconds"><span>ms</span>
+    </div>
+    <div class="btn-row" style="margin-top:14px;">
+      <button id="offsetZero">Back to 0</button>
+      <button id="offsetDone" class="primary">Done</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="exportModal">
   <div class="modal">
     <div class="modal-head">
@@ -2467,7 +2486,7 @@
         zoomed in</b> to have it appear by itself once you zoom close enough for the words to be
         readable.</p>
       <h3>Checking your work</h3>
-      <p>During playback the current word/line highlights karaoke-style; <b><svg class="i"><use href="#i-preview"/></svg> Full preview</b> shows it as subtitles. Use the timing offset (sidebar) if everything is slightly early or late.</p>
+      <p>During playback the current word/line highlights karaoke-style; <b><svg class="i"><use href="#i-preview"/></svg> Full preview</b> shows it as subtitles. Use <b><svg class="i"><use href="#i-more"/></svg> menu → Timing offset…</b> if everything is slightly early or late.</p>
       <!-- #auto -->
       <h3>Auto stamping (AI)</h3>
       <p><b><svg class="i"><use href="#i-sparkles"/></svg> Auto stamp</b>, in the top bar, uses the loaded audio + lyrics and stamps every line for you (takes a few minutes; its options open first); you then fine-tune with <kbd>E</kbd> and re-stamp mode.</p>
@@ -2781,6 +2800,27 @@
   // the input is in milliseconds; everything else works in seconds
   function offsetVal() { return (parseFloat($('offset').value) || 0) / 1000; }
 
+  // The timing offset is set in a popup (⋮ → Timing offset…) and shown, while
+  // it is not 0, as a chip beside the clock — easy to forget otherwise.
+  function refreshOffsetChip() {
+    const ms = Math.round(offsetVal() * 1000), chip = $('offsetChip');
+    chip.hidden = !ms;
+    chip.textContent = (ms > 0 ? '+' : '') + ms + ' ms';
+    chip.title = 'Timing offset: the highlighting is ' + (ms > 0 ? 'delayed' : 'brought forward') + ' by ' +
+                 Math.abs(ms) + ' ms — click to change it';
+  }
+
+  function openOffset() {
+    $('menuPanel').classList.remove('open');
+    $('offsetModal').classList.add('show');
+  }
+
+  function closeOffset() {
+    $('offsetModal').classList.remove('show');
+    refreshOffsetChip();
+    saveLocal();
+  }
+
   function lineMode() { return $('stampMode').value !== 'word'; }
 
   function endMode() { return $('stampMode').value === 'lineend'; }
@@ -2938,7 +2978,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.1';
+  const APP_VERSION = '6.2';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4816,6 +4856,7 @@
     $('vidMode').value = 'word';
     $('enDetails').open = false;
     $('offset').value = 0;
+    refreshOffsetChip();
     $('applyOffsetExport').checked = false;
     // unload the audio and forget the remembered copy
     player.pause();
@@ -9313,6 +9354,7 @@
       $('enDetails').open = true;
     }
     $('offset').value = Math.round((d.offset || 0) * 1000);
+    refreshOffsetChip();
     // Word by word is the default everywhere. Only a saved mode overrides it,
     // and a project with every word stamped is word-by-word whatever it says —
     // the aligner used to write "line" into files it had stamped per word.
@@ -9851,6 +9893,13 @@
   $('clearBtn').addEventListener('click', clearAll);
   $('resetBtn').addEventListener('click', resetAll);
   $('offset').addEventListener('change', saveLocal);
+  $('offset').addEventListener('input', refreshOffsetChip);
+  $('offsetBtn').addEventListener('click', openOffset);
+  $('offsetChip').addEventListener('click', openOffset);
+  $('offsetDone').addEventListener('click', closeOffset);
+  $('offsetClose').addEventListener('click', closeOffset);
+  $('offsetZero').addEventListener('click', () => { $('offset').value = 0; closeOffset(); });
+  refreshOffsetChip();
 
   $('themeSel').addEventListener('change', e => setTheme(e.target.value));
   const WORD_SIZE_DEFAULT = 24;
@@ -10240,6 +10289,11 @@
       return;
     }
     /* #auto-end */
+    // --- the timing offset: Enter or Escape closes it, keeping the number ---
+    if ($('offsetModal').classList.contains('show')) {
+      if (e.code === 'Escape' || (e.code === 'Enter' && tag !== 'BUTTON')) { e.preventDefault(); closeOffset(); }
+      return;
+    }
     // --- export: Enter writes the file, Escape leaves ---
     if ($('exportModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeExport(); }
