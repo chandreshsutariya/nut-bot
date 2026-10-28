@@ -24,7 +24,23 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.6", "date": "28 October 2026", "title": "Timeline lines that no longer overlap",
+    {"v": "6.7", "date": "28 October 2026", "title": "More glow: up to 100, a spread, a colour",
+     "notes": [
+         "Every glow in the video — the Gujarati line's, the English line's, the surrounding lines' — goes up to "
+         "100; it stopped at 40.",
+         "Past 40 the glow is drawn again in proportion, so it keeps its strength as it widens: a wider blur alone "
+         "is the same light spread further, and looked fainter at 100 than at 40.",
+         "Glow spread, new (Text → Gujarati line): how solid the glow stays around the letters before it fades — "
+         "0 is the soft glow as before, more makes it fuller and stronger. It works in every highlight: the "
+         "coloured text, the filled box, the line filled as it is sung, the English line and the title.",
+         "Glow colour, new: \"Glow in the active colour\" is on to start (as before); turned off, a colour picker "
+         "appears and every line's glow takes that colour. A very strong spread in the word's own colour melts "
+         "the word into its glow; a colour of its own keeps it readable.",
+         "At their starting values nothing changes: the video's frames at glows up to 40 came out identical, "
+         "pixel for pixel, before and after (36 frames: every highlight, with and without the English line).",
+     ]},
+
+    {"v": "6.6", "commit": "b6b0e10", "date": "28 October 2026", "title": "Timeline lines that no longer overlap",
      "notes": [
          "Dragging a line on the timeline stops at its neighbours. Before, nothing held it: moving a line to the "
          "right always ran its end into the next line (its end was written where the drag left it), and either "

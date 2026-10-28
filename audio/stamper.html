@@ -1956,7 +1956,16 @@
         <label class="hint" style="margin-top:6px;">Text size</label>
         <input type="range" id="vidTextSize" min="40" max="220" value="100">
         <label class="hint">Glow</label>
-        <input type="range" id="vidGlow" min="0" max="40" value="14">
+        <input type="range" id="vidGlow" min="0" max="100" value="14">
+        <label class="hint">Glow spread</label>
+        <input type="range" id="vidGlowSpread" min="0" max="100" value="0">
+        <label class="toggle">
+          <span>Glow in the active colour<small>Off: a colour of its own, for every line's glow.</small></span>
+          <input type="checkbox" id="vidGlowSame" role="switch" checked>
+        </label>
+        <div class="vid-colors" id="vidGlowColorRow" style="display:none;">
+          <div><label class="hint">Glow colour</label><input type="color" id="vidGlowColor" value="#34d399"></div>
+        </div>
         <select id="vidWeight" style="width:100%;margin-top:6px;">
           <option value="400">Weight: regular</option>
           <option value="600">Weight: semi-bold</option>
@@ -1999,7 +2008,7 @@
           <label class="hint">Rotate (degrees)</label>
           <input type="range" id="vidEnRotate" min="-180" max="180" value="0">
           <label class="hint">Glow</label>
-          <input type="range" id="vidEnGlow" min="0" max="40" value="14">
+          <input type="range" id="vidEnGlow" min="0" max="100" value="14">
           <select id="vidEnWeight" style="width:100%;margin-top:6px;">
             <option value="400">Weight: regular</option>
             <option value="600" selected>Weight: semi-bold</option>
@@ -2096,7 +2105,7 @@
           <label class="hint">Size (% of the sung line)</label>
           <input type="range" id="vidOtherSize" min="30" max="150" value="100">
           <label class="hint">Glow</label>
-          <input type="range" id="vidOtherGlow" min="0" max="40" value="0">
+          <input type="range" id="vidOtherGlow" min="0" max="100" value="0">
           <label class="hint">Move sideways</label>
           <input type="range" id="vidOtherPosX" min="-50" max="50" value="0">
           <label class="hint">Rotate (degrees)</label>
@@ -2971,7 +2980,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.6';
+  const APP_VERSION = '6.7';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -6378,8 +6387,46 @@
       dy: (+$('vidShadowY').value || 0) * sc,
       col: $('vidShadowColor').value,
       strokeW: (+$('vidStroke').value || 0) * sc,
-      strokeCol: $('vidStrokeColor').value
+      strokeCol: $('vidStrokeColor').value,
+      spread: (+$('vidGlowSpread').value || 0) / 100,
+      glowRef: 40 * sc                  // the widest glow one pass carries at full strength
     };
+  }
+
+  // Past 40, a wider glow alone would only look fainter — the same light
+  // spread further — so it is drawn again, in proportion, to keep its
+  // strength as it widens. At 40 and under nothing is added: as before.
+  function vidGlowMore(ctx, glowBlur, ts, col, shape) {
+    const more = glowBlur / ts.glowRef - 1;
+    for (let k = 0; more > 0 && k < Math.ceil(more); k++) {
+      const part = Math.min(1, more - k);
+      vidShadowOnly(ctx, col, glowBlur, () => { ctx.globalAlpha *= part; shape(); });
+    }
+  }
+
+  // the glow's colour: the text's own active colour, or one chosen for it
+  function vidGlowCol(active) {
+    return $('vidGlowSame').checked ? active : $('vidGlowColor').value;
+  }
+
+  // A shape's shadow alone, where the shape would be: the shape is drawn far
+  // off the frame and its shadow offset back. A shadow's offset is in the
+  // canvas's own pixels and the shape in the turned, moved space, so the
+  // offset goes through the transform — the glow lands exactly in place.
+  function vidShadowOnly(ctx, col, blur, draw) {
+    const FAR = 10000, m = ctx.getTransform();
+    ctx.save();
+    ctx.shadowColor = col;
+    ctx.shadowBlur = Math.max(0, blur);
+    ctx.shadowOffsetX = m.a * FAR;
+    ctx.shadowOffsetY = m.b * FAR;
+    ctx.translate(-FAR, 0);
+    draw();
+    ctx.restore();
+  }
+
+  function refreshGlowColorRow() {
+    $('vidGlowColorRow').style.display = $('vidGlowSame').checked ? 'none' : '';
   }
 
   function vidClearShadow(ctx) {
@@ -6431,6 +6478,20 @@
     if (glowBlur > 0 && glowCol) {
       ctx.fillText(text, x, y);        // shadow pass
       vidClearShadow(ctx);
+      if (ts.spread > 0) {
+        // the spread: the letters widened and blurred less, behind the glow,
+        // so it stays solid further out before it fades
+        const dil = glowBlur * ts.spread;
+        vidShadowOnly(ctx, glowCol, glowBlur * (1 - 0.7 * ts.spread), () => {
+          ctx.lineWidth = dil * 2;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = fill;
+          ctx.fillStyle = fill;
+          ctx.strokeText(text, x, y);
+          ctx.fillText(text, x, y);
+        });
+      }
+      vidGlowMore(ctx, glowBlur, ts, glowCol, () => { ctx.fillStyle = fill; ctx.fillText(text, x, y); });
       ctx.shadowColor = glowCol;
       ctx.shadowBlur = glowBlur;
     }
@@ -6589,7 +6650,7 @@
     const noStroke = { ...ts, strokeW: 0 };
     x = x0;
     for (const tk of row) {
-      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(actCol, 0.7 * alpha), glow);
+      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(vidGlowCol(actCol), 0.7 * alpha), glow);
       x += ctx.measureText(tk.text + ' ').width;
     }
     ctx.restore();
@@ -6734,15 +6795,28 @@
             const wW = ctx.measureText(tk.text).width;
             const lit = lineLit || tk.i === activeWord;
             if (lit && boxStyle) {
+              const bx = x - fontPx * 0.22, by = cy - fontPx * 0.62, bw = wW + fontPx * 0.44, bh = fontPx * 1.24,
+                    br = fontPx * 0.16;
+              if (glow > 0 && ts.spread > 0) {
+                const dil = glow * ts.spread;
+                vidShadowOnly(ctx, hexA(vidGlowCol(aCol), 0.6 * alpha), glow * (1 - 0.7 * ts.spread), () => {
+                  ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+                  vidRoundRect(ctx, bx - dil, by - dil, bw + 2 * dil, bh + 2 * dil, br + dil);
+                });
+              }
+              vidGlowMore(ctx, glow, ts, hexA(vidGlowCol(aCol), 0.6 * alpha), () => {
+                ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+                vidRoundRect(ctx, bx, by, bw, bh, br);
+              });
               ctx.save();
               ctx.fillStyle = hexA(aCol, 0.9 * alpha);
-              ctx.shadowColor = hexA(aCol, 0.6 * alpha);
+              ctx.shadowColor = hexA(vidGlowCol(aCol), 0.6 * alpha);
               ctx.shadowBlur = glow;
-              vidRoundRect(ctx, x - fontPx * 0.22, cy - fontPx * 0.62, wW + fontPx * 0.44, fontPx * 1.24, fontPx * 0.16);
+              vidRoundRect(ctx, bx, by, bw, bh, br);
               ctx.restore();
               vidPaint(ctx, tk.text, x, cy, hexA('#ffffff', alpha), alpha, ts, null, 0);
             } else if (lit) {
-              vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+              vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(vidGlowCol(aCol), 0.7 * alpha), glow);
             } else {
               vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
             }
@@ -6782,7 +6856,7 @@
             for (const tk of row) {
               const enLit = lineLit || tk.k === enActive;
               if (enLit)
-                vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(enACol, 0.7 * alpha), enGlow);
+                vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(vidGlowCol(enACol), 0.7 * alpha), enGlow);
               else
                 vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
               x += ctx.measureText(tk.text + ' ').width;
@@ -6864,7 +6938,7 @@
       const cy = top + rowH / 2;
       if (ink) { vidInkRow(ctx, ink, row, x, cy, 0, ts.strokeW); top += rowH; continue; }
       for (const tk of row) {
-        vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(aCol, 0.7 * alpha), glow);
+        vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(vidGlowCol(aCol), 0.7 * alpha), glow);
         x += ctx.measureText(tk.text + ' ').width;
       }
       top += rowH;
@@ -8968,7 +9042,8 @@
       otherRotate: +$('vidOtherRotate').value,
       enSameColor: $('vidEnSameColor').checked, enActive: $('vidEnActiveColor').value,
       enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
-      glow: +$('vidGlow').value, style: $('vidStyle').value,
+      glow: +$('vidGlow').value, glowSpread: +$('vidGlowSpread').value, glowSame: $('vidGlowSame').checked,
+      glowColor: $('vidGlowColor').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       posX: +$('vidPosX').value, rotate: +$('vidRotate').value,
       enPosX: +$('vidEnPosX').value, enRotate: +$('vidEnRotate').value,
@@ -9021,6 +9096,10 @@
     if (v.base) $('vidBaseColor').value = v.base;
     if (v.next) $('vidNextColor').value = v.next;
     if (v.glow != null) $('vidGlow').value = v.glow;
+    if (v.glowSpread != null) $('vidGlowSpread').value = v.glowSpread;
+    if (v.glowSame != null) $('vidGlowSame').checked = !!v.glowSame;
+    if (v.glowColor) $('vidGlowColor').value = v.glowColor;
+    refreshGlowColorRow();
     if (v.style) $('vidStyle').value = v.style;
     if (v.pos) $('vidPos').value = v.pos;
     if (v.posY != null) $('vidPosY').value = v.posY;
@@ -9316,7 +9395,8 @@
    'vidEnActiveColor', 'vidEnBaseColor', 'vidEnNextColor',
    'vidOtherFont', 'vidOtherWeight', 'vidOtherSize', 'vidOtherGlow',
    'vidOtherPosX', 'vidOtherRotate',
-   'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidStyle',
+   'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidGlowSpread', 'vidGlowSame',
+   'vidGlowColor', 'vidStyle',
    'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
    'vidTransMs', 'vidMotion', 'vidVisible', 'vidLineGap',
    'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
@@ -9327,6 +9407,7 @@
       if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidFps' || id === 'vidCodec' ||
           id === 'vidEngine') refreshQualityUI();
       if (id === 'vidWmMode') refreshLogoUI();
+      if (id === 'vidGlowSame') refreshGlowColorRow();
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       vidFrameCheckSoon();
