@@ -45,11 +45,12 @@ Writes, next to the song (or into --out-dir):
     <song>_sung.json     both, in the kirtan-lyrics format, with when each
                          line and word is sung — "Load project / SRT" opens it
 
-laid out the way the sung lyrics made by hand here are: a verse's number at
-the end of its last line (…૧), each time it is sung; a few words of the
+laid out the way the sung lyrics made by hand here are: a few words of the
 refrain on the verse's line when the verse runs on into it; a line started
 again part-way kept on one line, unless the singer stopped at its comma; a
-short line sung twice running, on one line, as the tune goes. Some
+short line sung twice running, on one line, as the tune goes; no verse
+numbers (…૧) — the lines are made with them, as before, and a last step
+takes them off (unnumbered), after all the rest. Some
 kirtans are written with each half of a line on a line of its own: that is
 --split-at-commas. It prints which written lines were repeated, and which
 sung lines are worth a listen, and why; the .json carries the same marks
@@ -1329,6 +1330,35 @@ def _ascii_digits(n):
     return "".join(str("૦૧૨૩૪૫૬૭૮૯".index(ch)) if ch in "૦૧૨૩૪૫૬૭૮૯" else ch for ch in str(n))
 
 
+# a verse's number as build() ends the verse's last line with it: …૧ in the
+# Gujarati, …1 in its English
+NUMBERED = re.compile(r"\.\.\.(?:[૦-૯]+|[0-9]+)$")
+
+
+def unnumbered(kj, out=()):
+    """The last step, after all the rest — the English too: the verses'
+    numbers (…૧, …1 in the English) off the lyrics as sung, off the
+    kirtan-lyrics file's lines and their last words, and off out (build()'s
+    lines). Nothing else changes: the words, the lines, when each is sung and
+    the review marks stay as they were made. The book's numbers are still
+    read (parse_written), to know where each verse ends."""
+    def off(s):
+        return NUMBERED.sub("", s) if isinstance(s, str) else s
+    for line in kj.get("lines", []):
+        for k in ("gujarati", "transliteration"):
+            if k in line:
+                line[k] = off(line[k])
+        for w in line.get("words", []):
+            for k in ("gu", "tr"):
+                if k in w:
+                    w[k] = off(w[k])
+    for line in out:
+        for k in ("gu", "en"):
+            if k in line:
+                line[k] = off(line[k])
+    return kj
+
+
 def report(lyr, ph, lines, notify):
     """Which written lines were sung how often, and what is worth a listen."""
     written = lyr.lines
@@ -1394,7 +1424,38 @@ def self_test():
         letters_of = real
     ok = got == sung
     print("self-test:", "the order sung comes back exactly" if ok else f"expected {sung}, got {got}")
-    return parse_test() and ok
+    parsed, numbers = parse_test(), numbers_test()
+    return parsed and numbers and ok
+
+
+def numbers_test():
+    """The last step on a made-up kirtan-lyrics file: the verses' numbers
+    come off the lines and their last words, Gujarati and English — one
+    number or two, after a semicolon, on a filler — and nothing else does:
+    not a held note (એ…), not dots without a number, not a time or a mark."""
+    import copy
+    def line(gu, tr, starts, review=None):
+        d = {"id": 1, "start": starts[0], "end": starts[-1] + 1, "gujarati": gu, "transliteration": tr,
+             "meaning": "", "words": [{"gu": g, "tr": e, "start": t} for g, e, t in zip(gu.split(), tr.split(), starts)]}
+        return dict(d, review=review) if review else d
+    made = {"format": "kirtan-lyrics", "lines": [
+        line("કખ ગઘ ચછ...૧", "Kakh gagh chachh...1", [1.0, 1.5, 2.0], ["nearly heard as sung twice"]),
+        line("જઝ; ટઠ;...૧૨", "Jaz; ṭaṭh;...12", [3.0, 3.25]),
+        line("ડઢ તથ રે...૩", "Ḍaḍh tath re...3", [4.0, 4.5, 5.0]),
+        line("એ… પફ બભ...", "E… paph babh...", [6.0, 6.5, 7.0]),
+        line("મય ૨ રલ", "May 2 ral", [8.0, 8.5, 9.0])]}
+    want = copy.deepcopy(made)
+    for ln, (gu, tr) in zip(want["lines"][:3], [("કખ ગઘ ચછ", "Kakh gagh chachh"), ("જઝ; ટઠ;", "Jaz; ṭaṭh;"),
+                                                 ("ડઢ તથ રે", "Ḍaḍh tath re")]):
+        ln["gujarati"], ln["transliteration"] = gu, tr
+        ln["words"][-1]["gu"], ln["words"][-1]["tr"] = gu.split()[-1], tr.split()[-1]
+    out = [{"gu": l["gujarati"], "en": l["transliteration"], "start": l["start"]} for l in made["lines"]]
+    out_want = [{"gu": l["gujarati"], "en": l["transliteration"], "start": l["start"]} for l in want["lines"]]
+    unnumbered(made, out)
+    ok = made == want and out == out_want
+    print("numbers test:", "the verses' numbers come off, and nothing else" if ok else
+          f"expected {want['lines']}, got {made['lines']}")
+    return ok
 
 
 def parse_test():
@@ -1508,6 +1569,7 @@ def main(argv=None):
     except ValueError as e:
         sys.exit(f"{e} in {args.lyrics}")
     out, kj, title = r["out"], r["kirtan"], r["title"]
+    unnumbered(kj, out)                     # the last step: the verses' numbers (…૧) off
     folder = Path(args.out_dir) if args.out_dir else Path(args.song).parent
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{title}_sung.txt").write_text("\n".join(l["gu"] for l in out) + "\n", encoding="utf-8")

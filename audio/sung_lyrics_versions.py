@@ -30,7 +30,26 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "4.3", "date": "27 October 2026", "title": "Music Flamingo's lines sung to their end",
+    {"v": "4.4", "date": "28 October 2026", "title": "The lyrics as sung without verse numbers",
+     "notes": [
+         "The lyrics as sung come out without the verses' numbers: \"…તવ બાળ એ વર મુને આપજો...૮\" is now "
+         "\"…તવ બાળ એ વર મુને આપજો\" — in the Gujarati and in its English (\"...8\"), on the line and on its last "
+         "word, in the stamper's Make sung lyrics and in the files sung_lyrics.py writes.",
+         "A last step of its own takes them off (unnumbered in sung_lyrics.py), after all the rest — on the "
+         "stamper's server, after the English tools too. The lines are still made with their numbers, exactly as "
+         "before, so which words are sung, how the lines are laid out, when each word is sung, the English and the "
+         "review marks are all as they were. The book's numbers are still read, to know where each verse ends.",
+         "Checked before and after on 148 kirtans — the 142 with a recording, with the aligner alone, and the six "
+         "with Music Flamingo: the number came off 1,174 lines and nothing else changed (4,874 lines, 26,086 words: "
+         "every word, time, English word and review mark the same). Auto stamp on kirtan 17's lines with the "
+         "numbers and without stamps all 182 words at the same times.",
+         "--self-test checks the step: a number of one figure or two, after a semicolon or on a filler, comes off; "
+         "a held એ…, dots with no number after them and a number inside a line stay.",
+     ],
+     "stage": "verse-numbers-off",
+     "measured": "as v4.3 — the measure leaves verse numbers aside: 6 kirtans with --flamingo words 92.9%, lines 64.9%"},
+
+    {"v": "4.3", "commit": "5acf36a", "date": "27 October 2026", "title": "Music Flamingo's lines sung to their end",
      "notes": {
          "Reading its transcript": [
              "A line's last words, heard a little unlike the book's spelling, are the line's again, not a filler "
@@ -50,6 +69,7 @@ VERSIONS = [
              "short a dropped — it helped kirtan 17 as much but took kirtan 50 from 89.8% to 82.0% of words.",
          ],
      },
+     "stage": "music-flamingo-line-ends",
      "measured": "6 kirtans with --flamingo: words 92.9%, lines 64.9% (the aligner alone 84.5%, 64.4%)"},
 
     {"v": "4.2", "commit": "84e84fc", "date": "26 October 2026", "title": "Music Flamingo without soundfile",

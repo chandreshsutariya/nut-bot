@@ -181,7 +181,7 @@ With the server, the stamper takes a kirtan from the book's lyrics in two
 steps. Above the lyrics box, say which lyrics these are:
 
 1. **As in the book** — the top bar's **✨ Make sung lyrics** writes them out
-   the way they are sung (every repeat, every return to the refrain, the
+   the way they are sung (every repeat, every return to the refrain; no
    verse numbers), with their English — from the English tools (below): the
    book's English word for word where you gave it, the rest spelt by them —
    and marks the lines worth a listen, and the English words to check.
@@ -233,7 +233,8 @@ recording, and writes the lyrics as they are sung: the refrain after every
 verse, a line or half a line sung again, a verse running on into the
 refrain. It is not tied to one book: it reads the marks kirtan books print
 (ટેક, …૩, …સ્વા, બાલપણે૦, (૨), ॥૨॥, a held એ…) and lays the lines out the
-way the sung lyrics made by hand here are, verse numbers included. It separates the voice
+way the sung lyrics made by hand here are, without the verses' numbers (…૧: a last step takes them
+off, after all the rest). It separates the voice
 (demucs), has the MMS aligner say which letter is sung every 20 ms, and
 finds the order of written lines that fits the singing best. Out come
 `<song>_sung.txt`, `<song>_sung_en.txt` and a kirtan-lyrics `<song>_sung.json`
@@ -393,8 +394,8 @@ it touches:
 
 | System | Its log | Now |
 |---|---|---|
-| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.8 |
-| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.3 |
+| the stamper (page, server, aligner, desktop app, copy to share) | `stamper_versions.py` | v5.9 |
+| the sung-lyrics tools (`sung_lyrics.py`, `sung_flamingo.py`, `gu_translit.py`, `book_lyrics.py`) | `sung_lyrics_versions.py` | v4.4 |
 | the English tools (`english_lyrics.py`) | `english_lyrics_versions.py` | v1.1 |
 
 **Everyone sees which version it is; only admins see the logs.** The

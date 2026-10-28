@@ -24,7 +24,15 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "5.8", "date": "28 October 2026", "title": "Messages long enough to read",
+    {"v": "5.9", "date": "28 October 2026", "title": "Make sung lyrics without verse numbers",
+     "notes": [
+         "✨ Make sung lyrics gives the lyrics as sung without the verses' numbers — no …૧ at the end of a verse's "
+         "last line, no …1 in its English. The server takes them off as the very last step, after the English is "
+         "made (sung lyrics v4.4); the lines, words, times, English and review marks it gives are otherwise the "
+         "same as before. After git pull, restart the server.",
+     ]},
+
+    {"v": "5.8", "commit": "c698568", "date": "28 October 2026", "title": "Messages long enough to read",
      "notes": {
          "Messages": [
              "Every message the stamper shows at the foot of the page stays up long enough to read: 5 s at least, "
