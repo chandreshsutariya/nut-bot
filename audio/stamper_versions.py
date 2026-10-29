@@ -24,7 +24,28 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.8", "date": "28 October 2026", "title": "Stop a job part-way",
+    {"v": "6.9", "date": "29 October 2026", "title": "Every button: what it is, and its key",
+     "notes": [
+         "Hovering any button says what it does and, on a line under it, \"Shortcut:\" and its key — the "
+         "same way everywhere, in the popups too. Before, many showed only a name, or nothing, and few said "
+         "their key.",
+         "Buttons that had no key now have one. Main screen: A Auto stamp / Make sung lyrics (⇧A stops it), "
+         "K the ⋮ menu, X Export…, V Export video…, ⌘S / Ctrl+S Save project, C Copy data, ⇧V Paste & load, "
+         "O Timing offset, H Help, ⇧H How to stamp, N What's new, ⇧N Reset project and ⇧⌫ Clear all stamps "
+         "(both still ask first), ⇧Q Logout, S the settings panel, L the timeline (⇧L how it works), "
+         "[ ] \\ zoom out / in / fit, P Full preview, Home back to the start, F / ⇧F the lyrics full screen, "
+         "B the book's lyrics again, G Make English, ⌘↵ / Ctrl+Enter Load words (from inside the lyrics box "
+         "too).",
+         "A line's own buttons work on the line the cursor is on: ⇧Space stamps it, D deletes its stamps, "
+         "J groups it with the next, ⇧R takes the review mark off the line R played (E edits it, as before).",
+         "In the popups: the video panel's tabs on 1–4, F full screen, ⌫ removes the background or logo, "
+         "⌘↵ Export video, then Enter starts it and Esc goes back to the panel, S stops an export; the edit "
+         "screen's ±100 ms on ⌥/Alt with the arrows; Export's Copy on C; Timing offset back to 0 on Z; "
+         "What's new's tabs on ← →; ⌘↵ in the full-screen lyrics and the pasted-data box.",
+         "Keys never act while you type in a box (except ⌘S and ⌘↵), and a key whose button is out of sight "
+         "does nothing. The keyboard shortcuts list (?) names them all.",
+     ]},
+    {"v": "6.8", "commit": "fbf62b5", "date": "28 October 2026", "title": "Stop a job part-way",
      "notes": [
          "Make sung lyrics and Auto stamp can be stopped while they run: a ■ in the job's chip in the top bar "
          "(beside its progress and time). Before, a job once started had to be left to finish, a wrong input "

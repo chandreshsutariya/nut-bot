@@ -1716,7 +1716,7 @@
       <span>These lyrics are</span>
       <label title="As the book prints them — first make the lyrics as sung from them"><input type="radio" name="lyricsKind" value="book" checked>As in the book</label>
       <label title="Exactly as sung — every repeat written out — ready to stamp"><input type="radio" name="lyricsKind" value="sung">As sung</label>
-      <button id="sungVersionBtn" class="kind-ver" hidden></button>
+      <button id="sungVersionBtn" class="kind-ver" title="Sung lyrics — what's new" hidden></button>
     </div>
     <!-- #auto-end -->
     <textarea id="lyrics" placeholder="Paste lyrics here…&#10;One line here = one line in the line-by-line SRT.&#10;&#10;જય દિવ્ય મૂર્તિ ઘનશ્યામ તમને અનંત પ્રણામ&#10;સ્વામિનારાયણ ભગવાન તમને અનંત પ્રણામ"></textarea>
@@ -1739,7 +1739,7 @@
       <!-- #auto -->
       <button id="makeEnBtn" class="quiet" style="width:100%;margin-top:6px;display:none;"
               title="Write the English of the Gujarati lyrics, Gujarati in English letters, line for line — every English line already here is kept where it fits its line — and mark the words to check"><svg class="i"><use href="#i-sparkles"/></svg>Make English from the Gujarati</button>
-      <button id="enVersionBtn" class="kind-ver" hidden></button>
+      <button id="enVersionBtn" class="kind-ver" title="English lyrics — what's new" hidden></button>
       <!-- #auto-end -->
       <div class="hint">One line per Gujarati line. English word 1 takes Gujarati word 1's time,
         word 2 takes word 2's, and so on. A word you <b>add</b> is fitted into the gap after the
@@ -2373,8 +2373,16 @@
     <table class="sc-table">
       <tr class="sc-group"><td colspan="2">Stamping</td></tr>
       <tr><td><kbd>Space</kbd> or <kbd>M</kbd></td><td>Stamp the next word / line</td></tr>
+      <tr><td><kbd>⇧Space</kbd></td><td>Stamp the line the cursor is on, now (its <b>Stamp</b> button)</td></tr>
       <tr><td><kbd>⌘Z</kbd> / <kbd>Ctrl+Z</kbd> or <kbd>⌫</kbd></td><td>Undo the last change (rewinds a little)</td></tr>
       <tr><td><kbd>E</kbd></td><td>Edit the line the cursor is on</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Delete the stamps of the line the cursor is on</td></tr>
+      <tr><td><kbd>J</kbd></td><td>Group the line the cursor is on with the next (press again to separate)</td></tr>
+      <!-- #auto -->
+      <tr><td><kbd>A</kbd> / <kbd>⇧A</kbd></td><td><b>Auto stamp</b> or <b>Make sung lyrics</b> / stop it part-way</td></tr>
+      <!-- #auto-end -->
+      <tr><td><kbd>⇧⌫</kbd></td><td>Clear all stamps (asks first)</td></tr>
+      <tr><td><kbd>⇧H</kbd></td><td>How to stamp</td></tr>
       <tr><td><kbd>T</kbd></td><td>Show / hide every word's stamped time (<b><svg class="i"><use href="#i-clock"/></svg> Word times</b> in the top bar)</td></tr>
       <tr><td><kbd>W</kbd></td><td>Edit the words on the page (<b><svg class="i"><use href="#i-pencil"/></svg> Edit words</b>); <kbd>Esc</kbd> stops</td></tr>
       <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>Move the cursor a word back / forward (the song keeps playing)</td></tr>
@@ -2386,13 +2394,34 @@
       <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seek −5s / +5s</td></tr>
       <tr><td><kbd>−</kbd> <kbd>=</kbd> <kbd>0</kbd></td><td>Speed −0.1× / +0.1× / back to 1×</td></tr>
       <tr><td><kbd>R</kbd></td><td>Go to the next line worth a listen and play it (<b><svg class="i"><use href="#i-flag"/></svg> Review</b> in the top bar, when the lyrics came with lines to review)</td></tr>
+      <tr><td><kbd>⇧R</kbd></td><td>Listened — take the mark off the line <kbd>R</kbd> played</td></tr>
+      <tr><td><kbd>Home</kbd> (<kbd>fn ←</kbd> on a Mac)</td><td>Back to the start</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Full preview</td></tr>
+      <tr><td><kbd>L</kbd> / <kbd>⇧L</kbd></td><td>Show / hide the timeline tracks / how the timeline works</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd> <kbd>\</kbd></td><td>Timeline: zoom out / zoom in / fit the whole song</td></tr>
+      <tr class="sc-group"><td colspan="2">Lyrics</td></tr>
+      <tr><td><kbd>⌘↵</kbd> / <kbd>Ctrl+Enter</kbd></td><td>Load words — from inside the lyrics box too</td></tr>
+      <tr><td><kbd>F</kbd> / <kbd>⇧F</kbd></td><td>Edit the lyrics full screen / Gujarati + English side by side</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Use the book's lyrics again</td></tr>
+      <tr><td><kbd>G</kbd></td><td>Make English from the Gujarati</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Hide / show the settings panel</td></tr>
       <tr class="sc-group"><td colspan="2">Anywhere</td></tr>
       <tr><td><kbd>?</kbd></td><td>Open this list (press again, or <kbd>Esc</kbd>, to close)</td></tr>
+      <tr><td>Hover a button</td><td>Says what it does, and its key</td></tr>
+      <tr><td><kbd>K</kbd></td><td>The <b><svg class="i"><use href="#i-more"/></svg> menu</b></td></tr>
+      <tr><td><kbd>X</kbd> / <kbd>V</kbd></td><td>Export… / Export video…</td></tr>
+      <tr><td><kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd></td><td>Save project</td></tr>
+      <tr><td><kbd>C</kbd> / <kbd>⇧V</kbd></td><td>Copy data / Paste &amp; load</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Timing offset</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Help — how to use</td></tr>
+      <tr><td><kbd>N</kbd></td><td>What's new (<kbd>←</kbd> <kbd>→</kbd> between its tabs)</td></tr>
+      <tr><td><kbd>⇧N</kbd></td><td>Reset project — start anew (asks first)</td></tr>
+      <tr><td><kbd>⇧Q</kbd></td><td>Logout</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close whatever is open — menu, dialog, preview, full screen</td></tr>
       <tr class="sc-group"><td colspan="2">Edit screen</td></tr>
       <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>Set In (start) / Out (end) to the playing time</td></tr>
-      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Start −50ms / +50ms (replays instantly)</td></tr>
-      <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>End −50ms / +50ms (replays instantly)</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Start −50ms / +50ms (replays instantly); with <kbd>⌥</kbd>/<kbd>Alt</kbd> ±100ms</td></tr>
+      <tr><td><kbd>⇧←</kbd> <kbd>⇧→</kbd></td><td>End −50ms / +50ms (replays instantly); with <kbd>⌥</kbd>/<kbd>Alt</kbd> ±100ms</td></tr>
       <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next line (saves &amp; auto-plays)</td></tr>
       <tr><td><kbd>Space</kbd></td><td>Preview the line (auto-stop)</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Save &amp; close</td></tr>
@@ -2402,10 +2431,23 @@
       <tr><td><kbd>Esc</kbd></td><td>Close the preview</td></tr>
       <tr class="sc-group"><td colspan="2">Video export</td></tr>
       <tr><td><kbd>Space</kbd> / <kbd>↵</kbd></td><td>Play / pause the preview</td></tr>
+      <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>The Video / Text / Lines / Extras tab</td></tr>
+      <tr><td><kbd>Home</kbd> / <kbd>F</kbd></td><td>Back to the start / full screen preview</td></tr>
+      <tr><td><kbd>⌫</kbd></td><td>Remove the background or the logo (on its tab)</td></tr>
+      <tr><td><kbd>⌘↵</kbd> / <kbd>Ctrl+Enter</kbd></td><td>Export video; then <kbd>↵</kbd> starts it, <kbd>Esc</kbd> goes back</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Stop an export that is being made</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Leave full screen, or close the panel</td></tr>
       <tr class="sc-group"><td colspan="2">Save project</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Save with the ticked items</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
+      <tr class="sc-group"><td colspan="2">Other popups</td></tr>
+      <tr><td><kbd>↵ Enter</kbd> / <kbd>Esc</kbd></td><td>Go / cancel — Export, Timing offset</td></tr>
+      <!-- #auto -->
+      <tr><td><kbd>↵ Enter</kbd> / <kbd>Esc</kbd></td><td>Go / cancel — Make sung lyrics, Auto stamp</td></tr>
+      <!-- #auto-end -->
+      <tr><td><kbd>C</kbd></td><td>Export: show the file's text, to copy it</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>Timing offset: back to 0</td></tr>
+      <tr><td><kbd>⌘↵</kbd> / <kbd>Ctrl+Enter</kbd></td><td>Full-screen lyrics: Load words; pasted data: Load now</td></tr>
     </table>
   </div>
 </div>
@@ -2990,7 +3032,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.8';
+  const APP_VERSION = '6.9';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -3138,7 +3180,9 @@
     b.querySelector('b').textContent = n;
   }
   // play a marked line from a second before it to a second after
+  let lastReviewLn = -1;        // the line R or Listen last played, for ⇧R
   function playReviewLine(ln) {
+    lastReviewLn = ln;
     if (!player.src) { toast('Load an audio file first', true); return; }
     const s = lineStartTime(ln);
     if (s === null) { toast('Line ' + (ln + 1) + ' has no stamp to play from', true); return; }
@@ -10482,9 +10526,89 @@
     player.play();
   });
 
+  // ---------- every button: what it is, and its key ----------
+  // Hovering a button shows what it does and the key that does the same.
+  // The keys themselves are handled just below; this table only names them.
+  // The key is added on each hover to whatever the title is then, so a
+  // title the code changes keeps its key.
+  const BUTTON_KEYS = [
+    ['#versionBtn', 'N'], ['#sungVersionBtn, #enVersionBtn', 'N, then ← → to its tab'],
+    ['#menuBtn', 'K'], ['#helpBtn', 'H'], ['#shortcutsBtn', '?'],
+    ['#offsetBtn, #offsetChip', 'O'], ['#logoutBtn', '⇧Q'],
+    ['#exportBtn', 'X'], ['#videoBtn', 'V'], ['#saveProject', '⌘S / Ctrl+S'],
+    ['#copyDataBtn', 'C'], ['#pasteDataBtn', '⇧V'],
+    ['#clearBtn', '⇧⌫ (Shift+Backspace)'], ['#resetBtn', '⇧N'],
+    ['#loadWordsBtn', '⌘↵ / Ctrl+Enter'], ['#lyricsFullBtn', 'F'], ['#lyricsEnFullBtn', '⇧F'],
+    ['#backToBookBtn', 'B'], ['#makeEnBtn', 'G'],
+    ['#undoBtn', '⌘Z / Ctrl+Z, or ⌫'], ['#stampHowBtn', '⇧H'], ['#sideBtn', 'S'],
+    ['#stampBtn', 'Space or M'],
+    /* #auto */
+    ['#autoStampBtn', 'A'], ['#autoStopBtn', '⇧A'],
+    /* #auto-end */
+    ['#editTextBtn', 'W'], ['#timesBtn', 'T'], ['#timelineBtn, #tlClose', 'L'], ['#reviewBtn', 'R'],
+    ['#restartBtn, #vidRestartBtn', 'Home (fn ← on a Mac)'],
+    ['#tlBack5', '←'], ['#tlPlay', '↵ Enter'], ['#tlFwd5', '→'],
+    ['#spdDown', '−'], ['#spdReset', '0'], ['#spdUp', '='], ['#previewBtn', 'P'],
+    ['#tlZoomOut', '['], ['#tlZoomIn', ']'], ['#tlFit', '\\'], ['#tlHelpBtn', '⇧L'],
+    // a line's own buttons: the key works on the line the cursor is on
+    ['.stampline', '⇧Space (the line the cursor is on)'], ['.editline', 'E (the line the cursor is on)'],
+    ['.delline', 'D (the line the cursor is on)'], ['.joinline', 'J (the line the cursor is on)'],
+    ['.reviewline', 'R (the next line worth a listen)'], ['.reviewdone', '⇧R (the line R last played)'],
+    ['#previewClose', 'Esc'], ['#previewPlay', 'Space or ↵ Enter'],
+    ['#videoClose', 'Esc'], ['#vidTabs .vid-tab', '1 2 3 4'],
+    ['#vidBgRemove, #vidWmRemove', '⌫ (on its tab)'], ['#vidRecordBtn', '⌘↵ / Ctrl+Enter'],
+    ['#vidSheetCancel', 'Esc'], ['#vidSheetGo', '↵ Enter'], ['#vidCancelBtn', 'S'],
+    ['#vidPlayBtn', 'Space or ↵ Enter'], ['#vidFullBtn', 'F'],
+    ['#saveClose, #saveCancel', 'Esc'], ['#saveGo', '↵ Enter'],
+    ['#offsetClose, #offsetDone', '↵ Enter or Esc'], ['#offsetZero', 'Z'],
+    ['#exportClose, #exportCancel', 'Esc'], ['#exportCopy', 'C'], ['#exportGo', '↵ Enter'],
+    ['#runClose, #runCancel', 'Esc'], ['#runGo', '↵ Enter'],
+    ['#editPrev', '↑'], ['#editNext', '↓'],
+    ['.ms-row [data-t="start"][data-d="-0.1"]', '⌥←'], ['.ms-row [data-t="start"][data-d="-0.05"]', '←'],
+    ['.ms-row [data-t="start"][data-d="0.05"]', '→'], ['.ms-row [data-t="start"][data-d="0.1"]', '⌥→'],
+    ['.ms-row [data-t="end"][data-d="-0.1"]', '⌥⇧←'], ['.ms-row [data-t="end"][data-d="-0.05"]', '⇧←'],
+    ['.ms-row [data-t="end"][data-d="0.05"]', '⇧→'], ['.ms-row [data-t="end"][data-d="0.1"]', '⌥⇧→'],
+    ['#editPreview', 'Space'], ['#editCancel', 'Esc'], ['#editSave', '↵ Enter'],
+    ['#shortcutsClose', 'Esc or ?'], ['#versionsClose, #helpClose, #dataClose, #lyricsFullClose, #lyricsFullDone', 'Esc'],
+    ['#versionTabs .vid-tab', '← →'], ['#lyricsFullLoad', '⌘↵ / Ctrl+Enter'],
+    ['#dataBtns button', '⌘↵ / Ctrl+Enter'],
+  ];
+  const KEY_SEP = '\nShortcut: ';
+  function buttonKey(b) {
+    for (const [sel, k] of BUTTON_KEYS) if (b.matches(sel)) return k;
+    return '';
+  }
+  function buttonTip(b) {
+    let base = (b.getAttribute('title') || '').split(KEY_SEP)[0]   // what an earlier hover added
+      .replace(/\s*\(shortcut: [^)]*\)/i, '').replace(/\s*—\s*shortcut:.*$/i, '');
+    if (!base) base = b.getAttribute('aria-label') || b.textContent.replace(/\s+/g, ' ').trim();
+    const k = buttonKey(b);
+    return k ? base + KEY_SEP + k : base;
+  }
+  document.addEventListener('mouseover', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const t = buttonTip(b);
+    if (b.getAttribute('title') !== t) b.setAttribute('title', t);
+  });
+  // a key presses its button only when that button is there to press
+  function pressKey(b, shown) {
+    if (!b || b.disabled || b.hidden || b.closest('[hidden]') || b.style.display === 'none') return false;
+    if (shown && !b.getClientRects().length) return false;
+    b.click();
+    return true;
+  }
+  function cursorLineButton(cls) {
+    if (!words.length) return null;
+    const ln = words[Math.min(cursor, words.length - 1)].line;
+    const el = wordsArea.querySelectorAll('.line')[ln];
+    return el ? el.querySelector(cls) : null;
+  }
+
   // keyboard
   document.addEventListener('keydown', e => {
     const tag = document.activeElement.tagName;
+    const mod = e.metaKey || e.ctrlKey, plain = !mod && !e.altKey;
 
     // ⌘Z / Ctrl+Z inside a lyrics box, before anything else looks at the key:
     // the browser cannot undo here, so the text's own history does it.
@@ -10508,6 +10632,14 @@
     // --- what's new ---
     if ($('versionsModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); $('versionsModal').classList.remove('show'); }
+      else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        const tabs = [...$('versionTabs').querySelectorAll('[data-log]')];
+        const at = tabs.findIndex(t => t.classList.contains('on'));
+        if (tabs.length > 1) {
+          e.preventDefault();
+          tabs[(at + (e.code === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].click();
+        }
+      }
       return;
     }
     /* #server-end */
@@ -10532,12 +10664,14 @@
     // --- the timing offset: Enter or Escape closes it, keeping the number ---
     if ($('offsetModal').classList.contains('show')) {
       if (e.code === 'Escape' || (e.code === 'Enter' && tag !== 'BUTTON')) { e.preventDefault(); closeOffset(); }
+      else if (e.code === 'KeyZ' && plain) { e.preventDefault(); $('offsetZero').click(); }
       return;
     }
     // --- export: Enter writes the file, Escape leaves ---
     if ($('exportModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeExport(); }
       else if (e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); doExport(false); }
+      else if (e.code === 'KeyC' && plain && tag !== 'SELECT' && tag !== 'TEXTAREA') { e.preventDefault(); $('exportCopy').click(); }
       return;
     }
     // --- save chooser ---
@@ -10549,11 +10683,13 @@
     // --- data box: only Escape ---
     if ($('dataModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeDataBox(); }
+      else if (e.code === 'Enter' && mod) { e.preventDefault(); pressKey($('dataBtns').querySelector('button')); }
       return;
     }
     // --- fullscreen lyrics editor: Escape closes (and syncs back) ---
     if ($('lyricsModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeLyricsFull(); }
+      else if (e.code === 'Enter' && mod) { e.preventDefault(); $('lyricsFullLoad').click(); }
       return;
     }
     // --- edit screen ---
@@ -10562,8 +10698,8 @@
       if (tag === 'INPUT') return; // typing directly in the time fields
       if (e.code === 'KeyI') { e.preventDefault(); setEditTimeToNow('start'); }
       else if (e.code === 'KeyO') { e.preventDefault(); setEditTimeToNow('end'); }
-      else if (e.code === 'ArrowLeft') { e.preventDefault(); adjustEditTime(e.shiftKey ? 'end' : 'start', -0.05); }
-      else if (e.code === 'ArrowRight') { e.preventDefault(); adjustEditTime(e.shiftKey ? 'end' : 'start', 0.05); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); adjustEditTime(e.shiftKey ? 'end' : 'start', e.altKey ? -0.1 : -0.05); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); adjustEditTime(e.shiftKey ? 'end' : 'start', e.altKey ? 0.1 : 0.05); }
       else if (e.code === 'ArrowUp') { e.preventDefault(); editStep(-1); }
       else if (e.code === 'ArrowDown') { e.preventDefault(); editStep(1); }
       else if (e.code === 'Space') { e.preventDefault(); previewEditLine(); }
@@ -10573,9 +10709,26 @@
     // --- 🎬 video export ---
     if ($('videoModal').classList.contains('show')) {
       if (e.code === 'Escape' && vidFullscreenOn()) { e.preventDefault(); toggleVidFullscreen(); return; }
+      // the export's own choices: Enter starts it, Escape leaves just them
+      if ($('vidSheet').style.display !== 'none') {
+        if (e.code === 'Escape') { e.preventDefault(); $('vidSheetCancel').click(); }
+        else if (e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); $('vidSheetGo').click(); }
+        return;
+      }
       if (e.code === 'Escape') { e.preventDefault(); closeVideoModal(); return; }
+      if (e.code === 'Enter' && mod) { e.preventDefault(); pressKey($('vidRecordBtn'), true); return; }
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); togglePlay(); }
+      else if (!plain) return;
+      else if (/^Digit[1-4]$/.test(e.code)) {
+        e.preventDefault(); document.querySelectorAll('#vidTabs .vid-tab')[+e.code.slice(5) - 1].click();
+      }
+      else if (e.code === 'Home') { e.preventDefault(); $('vidRestartBtn').click(); }
+      else if (e.code === 'KeyF') { e.preventDefault(); $('vidFullBtn').click(); }
+      else if (e.code === 'KeyS') { e.preventDefault(); pressKey($('vidCancelBtn'), true); }
+      else if (e.code === 'Backspace' || e.code === 'Delete') {
+        e.preventDefault(); pressKey($('vidBgRemove'), true) || pressKey($('vidWmRemove'), true);
+      }
       return;
     }
     // --- fullscreen preview ---
@@ -10586,6 +10739,9 @@
     }
 
     // --- global ---
+    // these two work from inside the lyrics boxes too
+    if (e.code === 'KeyS' && mod && !e.shiftKey) { e.preventDefault(); $('saveProject').click(); return; }
+    if (e.code === 'Enter' && mod) { e.preventDefault(); $('loadWordsBtn').click(); return; }
     if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
     // a word being typed into owns every key, Space most of all
     if (document.activeElement && document.activeElement.isContentEditable) return;
@@ -10597,8 +10753,15 @@
     // M stamps as well as Space — handy when a click has left the focus on a
     // button, or on keyboards where the space bar is awkward mid-kirtan
     if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
+    else if (e.code === 'Space' && e.shiftKey) { e.preventDefault(); pressKey(cursorLineButton('.stampline')); }
     else if (e.code === 'Space' || e.code === 'KeyM') { e.preventDefault(); stamp(); }
+    else if (e.code === 'Backspace' && e.shiftKey) { e.preventDefault(); $('clearBtn').click(); }
     else if (e.code === 'Backspace') { e.preventDefault(); undo(); }
+    else if (e.code === 'KeyR' && e.shiftKey && plain) {
+      e.preventDefault();
+      if (lineReview[lastReviewLn]) reviewDone(lastReviewLn);
+      else toast('Press R first: ⇧R then marks the line it played as listened to');
+    }
     else if (e.code === 'Enter') { e.preventDefault(); togglePlay(); }
     else if (e.shiftKey && e.code === 'ArrowLeft') { e.preventDefault(); stepCursor(-1, false); }
     else if (e.shiftKey && e.code === 'ArrowRight') { e.preventDefault(); stepCursor(1, false); }
@@ -10616,6 +10779,29 @@
     else if (e.code === 'Equal') { e.preventDefault(); setSpeed(currentSpeed + 0.1); }
     else if (e.code === 'Digit0') { e.preventDefault(); setSpeed(1); }
     else if (e.key === '?') { e.preventDefault(); openShortcuts(); }
+    else if (!plain) return;
+    else if (e.code === 'Home') { e.preventDefault(); $('restartBtn').click(); }
+    else if (e.code === 'BracketLeft') { e.preventDefault(); pressKey($('tlZoomOut'), true); }
+    else if (e.code === 'BracketRight') { e.preventDefault(); pressKey($('tlZoomIn'), true); }
+    else if (e.code === 'Backslash') { e.preventDefault(); pressKey($('tlFit'), true); }
+    else {
+      // a letter presses a button (with ⇧, its second one); one out of
+      // sight — the side panel hidden, say — is left alone, except in the menu
+      const k = e.code.replace(/^Key/, ''), sh = e.shiftKey;
+      const b = {
+        /* #auto */
+        A: sh ? $('autoStopBtn') : $('autoStampBtn'),
+        /* #auto-end */
+        B: $('backToBookBtn'), C: !sh && $('copyDataBtn'),
+        D: !sh && cursorLineButton('.delline'), F: sh ? $('lyricsEnFullBtn') : $('lyricsFullBtn'),
+        G: !sh && $('makeEnBtn'), H: sh ? $('stampHowBtn') : $('helpBtn'),
+        J: !sh && cursorLineButton('.joinline'), K: !sh && $('menuBtn'),
+        L: sh ? $('tlHelpBtn') : $('timelineBtn').getClientRects().length ? $('timelineBtn') : $('tlClose'), N: sh ? $('resetBtn') : $('versionBtn'),
+        O: !sh && $('offsetBtn'), P: !sh && $('previewBtn'), Q: sh && $('logoutBtn'),
+        S: !sh && $('sideBtn'), V: sh ? $('pasteDataBtn') : $('videoBtn'), X: !sh && $('exportBtn'),
+      }[k];
+      if (b) { e.preventDefault(); pressKey(b, !b.closest('#menuPanel')); }
+    }
   });
 
   applyTheme();

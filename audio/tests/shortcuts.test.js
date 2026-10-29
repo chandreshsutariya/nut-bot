@@ -45,7 +45,10 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',
   const listed=await page.evaluate(()=>{
     const t=document.querySelector('#shortcutsModal .sc-table');
     return [...t.querySelectorAll('kbd')].map(k=>k.textContent.trim());});
-  const known=new Set(['Space','M','⌘Z','Ctrl+Z','⌫','E','T','W','R','↵ Enter','↵','←','→','−','=','0','?','Esc','I','O','⇧←','⇧→','⇧↑','⇧↓','↑','↓']);
+  const known=new Set(['Space','M','⌘Z','Ctrl+Z','⌫','E','T','W','R','↵ Enter','↵','←','→','−','=','0','?','Esc','I','O','⇧←','⇧→','⇧↑','⇧↓','↑','↓',
+  // v6.9: a key for every button
+  '⇧Space','D','J','A','⇧A','⇧⌫','⇧H','⇧R','Home','fn ←','P','L','⇧L','[',']','\\','⌘↵','Ctrl+Enter','F','⇧F',
+  'B','G','S','K','X','V','⌘S','Ctrl+S','C','⇧V','H','N','⇧N','⇧Q','⌥','Alt','1','4','Z']);
   const unknown=listed.filter(k=>!known.has(k));
   ck('the table lists only real keys'+(unknown.length?': '+unknown.join(','):''), unknown.length===0);
 
