@@ -24,7 +24,21 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "6.9", "date": "29 October 2026", "title": "Every button: what it is, and its key",
+    {"v": "7.0", "date": "3 November 2026", "title": "A line stamped too fast is marked worth a listen",
+     "notes": [
+         "A line whose words are stamped in under half the time the same line takes elsewhere in the song is "
+         "marked worth a listen (⚑ Review, R), saying both times. It is the soft repeat by the group that Auto "
+         "stamp can miss and squeeze in beside the lead's line: 024 line 20 (1.4 s, about 3.1 s elsewhere), "
+         "028 lines 2 and 24 (2.5 and 1.3 s, about 6.3 s).",
+         "Only marked: no stamp moves, and Auto stamp itself is as it was. It judges every stamping — Auto stamp, "
+         "stamping by hand, a loaded project — once a line's last word is stamped; a line with no copy in the "
+         "song is never judged.",
+         "Ticked off, a mark stays off, after a reload too, until that line is stamped again; a mark the lyrics "
+         "tool wrote on the same line is kept as it is. On the kirtans measured before, it marks nothing on five; "
+         "on 014 it marks two lines the accepted stamps show really are sung fast, and one Auto stamp placed "
+         "wrong.",
+     ]},
+    {"v": "6.9", "commit": "3956d58", "date": "29 October 2026", "title": "Every button: what it is, and its key",
      "notes": [
          "Hovering any button says what it does and, on a line under it, \"Shortcut:\" and its key — the "
          "same way everywhere, in the popups too. Before, many showed only a name, or nothing, and few said "

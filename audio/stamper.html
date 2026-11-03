@@ -2632,6 +2632,7 @@
   // them in the kirtan-lyrics file it writes ("review" on a line); a mark goes
   // when its line is checked, or edited. Without marks nothing of it shows.
   let lineReview = {};
+  let paceHeard = {};          // line -> its stamps when its pace mark was ticked off
   // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
   // the server, the book's are first made into the lyrics as sung; the book's
   // text is kept (bookText, bookEn) to go back to, and to read the lyrics as
@@ -3032,7 +3033,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '6.9';
+  const APP_VERSION = '7.0';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -3204,11 +3205,66 @@
     playReviewLine(after !== undefined ? after : ls[0]);
   }
   function reviewDone(ln) {
+    if ((lineReview[ln] || []).some(isPaceWhy)) paceHeard[ln] = paceSig(ln);
     delete lineReview[ln];
     render();
     saveLocal();
     const n = reviewLines().length;
     toast('Line ' + (ln + 1) + ' listened to — ' + (n ? n + ' left to review' : 'all reviewed'));
+  }
+
+  // ---------- pace: a line stamped far faster than its own copies ----------
+  // A kirtan sings most lines more than once, and each time at much the same
+  // pace. A line whose words are stamped in under half the time the same
+  // line takes elsewhere in the song has most likely been squeezed in where
+  // it is not sung — a soft repeat by the group that the aligner missed, or
+  // a slip by hand — so it is marked worth a listen, whoever stamped it. Only
+  // marked: no stamp moves. A line is judged once all its words are stamped;
+  // ticked off, its mark stays off until its stamps change.
+  const PACE_WHY = 'Stamped much faster than the same line elsewhere: ';
+  function isPaceWhy(r) { return r.startsWith(PACE_WHY); }
+  function paceLines() {
+    const L = [];
+    words.forEach(w => { (L[w.line] = L[w.line] || []).push(w); });
+    return L.map(ws => {
+      if (!ws || ws.length < 3 || ws.some(w => w.start === null)) return null;
+      return { key: ws.map(w => w.text.replace(/[^\p{L}\p{M}\p{N}]/gu, '')).join(' '),
+               span: ws[ws.length - 1].start - ws[0].start };
+    });
+  }
+  function paceSig(ln) {
+    const ws = words.filter(w => w.line === ln);
+    return ws.map(w => w.start === null ? '-' : w.start.toFixed(2)).join(',');
+  }
+  // brings every line's pace mark up to date; true when one changed
+  function paceCheck() {
+    const L = paceLines();
+    let changed = false;
+    for (let ln = 0; ln < lineCount; ln++) {
+      const me = L[ln];
+      let why = null;
+      if (me) {
+        const twins = L.filter((o, m) => o && m !== ln && o.key === me.key).map(o => o.span).sort((a, b) => a - b);
+        if (twins.length) {
+          const h = twins.length >> 1;
+          const med = twins.length % 2 ? twins[h] : (twins[h - 1] + twins[h]) / 2;
+          if (med > 2 && me.span < 0.5 * med)
+            why = PACE_WHY + me.span.toFixed(1) + ' s here, about ' + med.toFixed(1) +
+                  ' s elsewhere — are its words stamped where they are sung?';
+        }
+      }
+      if (why && paceHeard[ln] !== undefined) {
+        if (paceHeard[ln] === paceSig(ln)) why = null;
+        else delete paceHeard[ln];                  // stamped again since: judged again
+      }
+      const had = lineReview[ln] || [];
+      const rest = had.filter(r => !isPaceWhy(r));
+      const now = why ? rest.concat(why) : rest;
+      if (now.length === had.length && now.every((r, i) => r === had[i])) continue;
+      if (now.length) lineReview[ln] = now; else delete lineReview[ln];
+      changed = true;
+    }
+    return changed;
   }
 
   // ---------- editing the words in place ----------
@@ -3869,6 +3925,9 @@
     $('statStamped').textContent = done;
     $('statBar').style.width = (words.length ? done / words.length * 100 : 0) + '%';
     refreshStampHow(done);
+    // a mark that came or went needs the lines drawn again (render comes
+    // back here, and finds nothing more to change)
+    if (paceCheck()) setTimeout(() => { render(); saveLocal(); }, 0);
   }
 
   // How to stamp: in full until the first stamp; then a link that shows it
@@ -3893,6 +3952,7 @@
     lineEnds = {};
     lineJoin = {};
     lineReview = {};
+    paceHeard = {};
     vidUnitsDirty();
     awaitingEnd = false;
     refreshStampBtn();
@@ -4984,6 +5044,7 @@
     bookText = ''; bookEn = '';
     lyricsKind = 'book';
     lineReview = {};
+    paceHeard = {};
     for (const k in TEXT_DOCS) { TEXT_DOCS[k].stack = []; TEXT_DOCS[k].redo = []; }
     /* #auto */
     fromSungStep = false;
@@ -9607,6 +9668,7 @@
       ends: lineEnds,
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       review: lineReview,
+      reviewHeard: paceHeard,
       lyricsKind, bookLyrics: bookText, bookEnglish: bookEn,
       video: vidSettings(),
       words: words.map(w => (w.ons
@@ -9659,6 +9721,9 @@
     if (d.review && typeof d.review === 'object' && !Array.isArray(d.review))
       for (const l in d.review)
         if (Array.isArray(d.review[l]) && d.review[l].length) lineReview[+l] = d.review[l].map(String);
+    paceHeard = {};
+    if (d.reviewHeard && typeof d.reviewHeard === 'object' && !Array.isArray(d.reviewHeard))
+      for (const l in d.reviewHeard) if (typeof d.reviewHeard[l] === 'string') paceHeard[+l] = d.reviewHeard[l];
     if (Array.isArray(d.joins)) for (const l of d.joins) lineJoin[l] = true;
     // displayGroups, the shape the kirtan-lyrics files use: 1-based line ids
     else if (Array.isArray(d.displayGroups))
@@ -9914,6 +9979,15 @@
       }
     }
     lineReview = newReview;
+    const newHeard = {};
+    if (keepStamps) {
+      for (const l in paceHeard) {
+        const li = +l;
+        if (li < pre) newHeard[li] = paceHeard[l];
+        else if (li >= oldLines.length - suf) newHeard[li + shift] = paceHeard[l];
+      }
+    }
+    paceHeard = newHeard;
     vidUnitsDirty();
     if (!keepStamps) {
       lyricsKind = 'book'; bookText = ''; bookEn = '';
