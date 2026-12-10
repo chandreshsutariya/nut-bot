@@ -24,7 +24,22 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "7.0", "date": "3 November 2026", "title": "A line stamped too fast is marked worth a listen",
+    {"v": "7.1", "date": "10 December 2026", "title": "The title's own settings, and each line's own width",
+     "notes": [
+         "The video's title has settings of its own (Extras → Title text): font, weight, size, colour, glow "
+         "colour, glow, position (centre, top, bottom or custom), sideways and width. Before, it took all of "
+         "them from the lyrics, so changing the lyrics changed the title. A project saved before keeps the "
+         "title it had: its settings are set from the lyrics' when it opens.",
+         "Each line can have a width of its own, 20–100% of the frame (90% unless changed); a line wider "
+         "wraps. Point at a line on the preview, or touch it, and a handle shows at either side: drag one with "
+         "the mouse or a finger. Double-click a handle for 90% again; Lines → Every line back to 90% (W) does "
+         "every line. A group has one width for its lines. The widths are saved with the project, follow the "
+         "lines when the lyrics are edited, and are used by every export, the server's too.",
+         "While a video is being made, the text on the preview cannot be dragged — to place it, or to change a "
+         "line's width — and the handles are never drawn into a video.",
+         "Tapping the preview no longer switches Position on screen to Custom; only a drag does.",
+     ]},
+    {"v": "7.0", "commit": "0d6b45b", "date": "3 November 2026", "title": "A line stamped too fast is marked worth a listen",
      "notes": [
          "A line whose words are stamped in under half the time the same line takes elsewhere in the song is "
          "marked worth a listen (⚑ Review, R), saying both times. It is the soft repeat by the group that Auto "
