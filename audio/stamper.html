@@ -796,9 +796,11 @@
 
   .line {
     display: flex; flex-wrap: wrap; align-items: baseline;
-    gap: var(--s2) var(--s5);
-    margin-bottom: var(--s2);
-    padding: var(--s3) var(--s4) var(--s4);
+    /* --zk: the word size against the usual 24px, at most 1 — smaller words
+       bring the space around them down too, so more lines fit */
+    gap: calc(var(--s2) * var(--zk, 1)) calc(var(--s5) * var(--zk, 1));
+    margin-bottom: calc(var(--s2) * var(--zk, 1));
+    padding: calc(var(--s3) * var(--zk, 1)) calc(var(--s4) * var(--zk, 1)) calc(var(--s4) * var(--zk, 1));
     border-radius: var(--r-lg);
     border: 1px solid transparent;
     transition: background-color .15s ease, border-color .15s ease;
@@ -812,10 +814,11 @@
 
   .line-head {
     flex-basis: 100%; display: flex; align-items: center; gap: 6px;
-    margin-bottom: var(--s2); min-height: 26px;
+    margin-bottom: calc(var(--s2) * var(--zk, 1)); min-height: calc(26px * var(--zk, 1));
   }
   .line-head button {
-    padding: 3px 10px; font-size: var(--t-small); border-radius: var(--r-pill);
+    padding: calc(3px * var(--zk, 1)) calc(10px * var(--zk, 1));
+    font-size: calc(var(--t-small) * max(0.85, var(--zk, 1))); border-radius: var(--r-pill);
     opacity: 0; transition: opacity .13s ease, background-color .15s var(--ease);
   }
   .line-head button .i { width: 14px; height: 14px; }
@@ -1030,7 +1033,8 @@
   }
   #previewText > .i { width: 56px; height: 56px; color: rgba(255, 255, 255, .3); stroke-width: 1.6; }
   /* the sung word lights up here exactly as it does on the stamping page */
-  #previewText .pw, #previewTextEn .pw { padding: 0 2px; }
+  #previewText .pw { padding: 2px 10px; border-radius: 8px; }
+  #previewTextEn .pw { padding: 0 2px; }
   #previewText .pw.on {
     background: #4ade80; color: #06220f;
     border-radius: 8px; padding: 2px 10px;
@@ -1047,9 +1051,9 @@
      on the same gaps, not a sentence. Colour is what tells the two apart. */
   .line-en {
     width: 100%; display: flex; flex-wrap: wrap; align-items: baseline;
-    gap: var(--s2) var(--s5);
+    gap: calc(var(--s2) * var(--zk, 1)) calc(var(--s5) * var(--zk, 1));
     font-family: var(--font-gu); font-size: var(--word-size); color: var(--dim);
-    line-height: var(--lh-gujarati); margin-top: var(--s2);
+    line-height: var(--lh-gujarati); margin-top: calc(var(--s2) * var(--zk, 1));
   }
   .line-en .globe { font-size: var(--t-body); opacity: .55; align-self: center; }
   .line-en.active { color: var(--text-2); }
@@ -1102,7 +1106,7 @@
   .enw {
     position: relative; border-radius: var(--r-sm);
     padding: 1px 5px; margin: 0 -5px;
-    transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+    transition: color .22s ease-in-out, background-color .22s ease-in-out;
   }
   /* colour only, like the Gujarati word: a heavier face is wider, and the row
      must not reflow while the song is playing */
@@ -1272,6 +1276,14 @@
   }
   #vidSettingsCol details[open] > summary { margin-bottom: 2px; }
   .vid-colors { display: flex; gap: 8px; }
+  /* a text block of the video: its text, its times, its look */
+  .vid-block { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; margin-top: 8px; }
+  .vid-block-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .vid-block-head b { flex: 1; font-size: var(--t-small); }
+  .vid-block textarea { width: 100%; min-height: 54px; }
+  .vid-block-time { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--t-small); }
+  .vid-block-time input[type="number"] { width: 70px; min-width: 0; }
+  .vid-block-time button { padding: 3px 8px; font-size: var(--t-small); }
   .vid-colors > div { flex: 1; min-width: 0; }
   .vid-colors label.hint { margin-top: 0 !important; }
   /* every slider carries a number box you can type into */
@@ -1527,14 +1539,14 @@
     font-family: var(--font-gu);
     font-size: var(--word-size);
     line-height: var(--lh-gujarati);
-    padding: 2px 12px;
+    padding: calc(2px * var(--zk, 1)) calc(12px * var(--zk, 1));
     border-radius: var(--r-md);
     cursor: pointer;
     color: var(--word-idle);
     border: 1px solid transparent;
     /* colour only — never geometry, which would reflow the line under the
        user's eye while they are tapping in time with the music */
-    transition: color .12s ease, background-color .12s ease, box-shadow .12s ease;
+    transition: color .22s ease-in-out, background-color .22s ease-in-out, box-shadow .12s ease;
     user-select: none;
   }
   .word .num {
@@ -1778,6 +1790,12 @@
     </div>
   </section>
 
+  <section>
+    <h2>Video</h2>
+    <button id="sideVideoBtn" style="width:100%;"
+            title="A lyrics video of the song — colours, fonts, background, vertical or landscape, 1080p or 4K"><svg class="i"><use href="#i-video"/></svg>Export video…</button>
+  </section>
+
   <!-- #auto -->
   <section id="autoSection" style="display:none;">
     <h2>Auto stamping (AI)</h2>
@@ -1885,7 +1903,7 @@
 
 <div id="sizeRail">
   <span class="cap" style="font-size:15px;">A</span>
-  <input type="range" id="sizeSlider" min="16" max="64" value="24" step="1"
+  <input type="range" id="sizeSlider" min="12" max="64" value="24" step="1"
          orient="vertical" aria-label="Word display size" title="Word display size — drag, or double-click to reset">
   <span class="cap" style="font-size:9px;">A</span>
   <span id="sizeVal">24</span>
@@ -2096,12 +2114,17 @@
         <div class="hint">How far apart the lines sit on the page. The gap between a
           Gujarati line and its own English line is set separately, under Text.</div>
         <h2>Line width</h2>
-        <div class="hint">Each line can have a width of its own. On the preview, drag the
-          <b>handle at either side</b> of a line, with the mouse or a finger, to make it narrower or
-          wider; a line wider than its width wraps onto the next. Double-click (or double-tap) a handle to
-          put that line back to 90%. A line read with the next (a group) has one width for both.</div>
+        <label class="hint">Gujarati — every line (% of the frame)</label>
+        <input type="range" id="vidGjWidth" min="20" max="100" value="90">
+        <label class="hint">English — every line (% of the frame)</label>
+        <input type="range" id="vidEnWidth" min="20" max="100" value="90">
+        <div class="hint">A line wider than its width wraps onto the next. Each line can also have widths
+          of its own: on the preview, drag the <b>handle at either side</b> of its Gujarati or of its English,
+          with the mouse or a finger. Double-click (or double-tap) a handle to put that line back to the
+          width above.</div>
         <div class="hint" id="vidWidthNote"></div>
-        <button id="vidWidthReset" title="Put every line back to 90% of the frame wide" style="width:100%;margin-top:6px;">Every line back to 90%</button>
+        <button id="vidWidthAll" title="Make the line last dragged's widths the width of every line" style="width:100%;margin-top:6px;" hidden>Apply this line's widths to every line</button>
+        <button id="vidWidthReset" title="Put every line back to the widths above" style="width:100%;margin-top:6px;">Every line to the widths above</button>
         <h2>Surrounding lines</h2>
         <label class="toggle">
           <span>Show the lines around the one being sung</span>
@@ -2137,6 +2160,11 @@
         <h2>Title</h2>
         <input type="text" id="vidTitle" placeholder="Shown until the singing starts" style="width:100%;">
         <div class="hint">Held on screen from the start of the video until the first stamp.</div>
+        <label class="toggle">
+          <span>Fade the title out<small>Off: it is gone the moment the singing starts. On: it fades out over
+            the last half second while the first line fades in.</small></span>
+          <input type="checkbox" id="vidTitleFade" role="switch">
+        </label>
         <details id="vidTitleBox">
           <summary class="disclose">Title text</summary>
           <div class="hint">The title's own look and place: changing the lyrics' text settings leaves it as it is.</div>
@@ -2151,9 +2179,24 @@
           <input type="range" id="vidTitleSize" min="40" max="260" value="110">
           <label class="hint">Glow</label>
           <input type="range" id="vidTitleGlow" min="0" max="100" value="14">
+          <label class="hint">Glow spread</label>
+          <input type="range" id="vidTitleGlowSpread" min="0" max="100" value="0">
           <div class="vid-colors" style="margin-top:6px;">
             <div><label class="hint">Colour</label><input type="color" id="vidTitleColor" value="#34d399"></div>
             <div><label class="hint">Glow colour</label><input type="color" id="vidTitleGlowColor" value="#34d399"></div>
+          </div>
+          <label class="hint" style="margin-top:6px;">Shadow size (blur)</label>
+          <input type="range" id="vidTitleShadow" min="0" max="60" value="8">
+          <label class="hint">Shadow darkness (%)</label>
+          <input type="range" id="vidTitleShadowDark" min="0" max="100" value="60">
+          <label class="hint">Shadow offset — sideways / down</label>
+          <input type="range" id="vidTitleShadowX" min="-30" max="30" value="0">
+          <input type="range" id="vidTitleShadowY" min="-30" max="30" value="0">
+          <label class="hint">Outline thickness</label>
+          <input type="range" id="vidTitleStroke" min="0" max="16" value="0">
+          <div class="vid-colors" style="margin-top:6px;">
+            <div><label class="hint">Shadow colour</label><input type="color" id="vidTitleShadowColor" value="#000000"></div>
+            <div><label class="hint">Outline colour</label><input type="color" id="vidTitleStrokeColor" value="#000000"></div>
           </div>
           <label class="hint" style="margin-top:6px;">Position</label>
           <select id="vidTitlePos" style="width:100%;">
@@ -2165,16 +2208,56 @@
           <input type="range" id="vidTitlePosY" min="5" max="95" value="50">
           <label class="hint">Move sideways</label>
           <input type="range" id="vidTitlePosX" min="-50" max="50" value="0">
+          <label class="hint">Rotate (degrees)</label>
+          <input type="range" id="vidTitleRotate" min="-180" max="180" value="0">
           <label class="hint">Width (% of the frame)</label>
           <input type="range" id="vidTitleWidth" min="20" max="100" value="90">
-          <div class="hint">A title wider than this wraps onto the next line. The shadow and outline
-            (Text → Shadow &amp; outline) are shared with the lyrics.</div>
+          <div class="hint">A title wider than this wraps onto the next line.</div>
         </details>
+
+        <h2>Extra time</h2>
+        <label class="hint">Before the song starts (seconds)</label>
+        <input type="range" id="vidLeadIn" min="0" max="60" step="0.5" value="0">
+        <label class="hint">After the song ends (seconds)</label>
+        <input type="range" id="vidTailOut" min="0" max="60" step="0.5" value="0">
+        <div class="hint">The video runs this much longer than the song, in silence — room for the title, a
+          text block or the background before the kirtan starts and after it ends. The preview plays it too.
+          A video recorded in real time is the song's length only.</div>
+
+        <h2>Text blocks</h2>
+        <div class="hint">Text of your own, shown when you say — as many times as you like. The times are
+          the video's clock: 0 is its very start (the song starts after the extra time before it).</div>
+        <div id="vidBlocks"></div>
+        <button id="vidBlockAdd" title="Add a block of text to the video, shown at the times you give it" style="width:100%;margin-top:6px;"><svg class="i"><use href="#i-plus"/></svg>Add a text block</button>
+
+        <h2>Ending</h2>
+        <select id="vidEndFade" style="width:100%;">
+          <option value="off" selected>At the end: no fade</option>
+          <option value="text">At the end: the words fade out</option>
+          <option value="black">At the end: everything fades to black</option>
+        </select>
+        <label class="hint" style="margin-top:6px;">Fade length (seconds)</label>
+        <input type="range" id="vidEndFadeLen" min="0.5" max="10" step="0.5" value="2">
+        <div class="hint">Over the last seconds of the video. "The words" leaves the background as it is.</div>
 
         <details id="vidWmBox">
           <summary class="disclose">Watermark &amp; logo</summary>
           <label class="hint">Watermark text</label>
           <input type="text" id="vidWmText" placeholder="e.g. @MyChannel" style="width:100%;">
+          <label class="hint" style="margin-top:6px;">Text font</label>
+          <select id="vidWmFont" style="width:100%;"></select>
+          <select id="vidWmWeight" style="width:100%;margin-top:6px;">
+            <option value="400">Weight: regular</option>
+            <option value="600" selected>Weight: semi-bold</option>
+            <option value="700">Weight: bold</option>
+          </select>
+          <label class="hint" style="margin-top:6px;">Text size (%)</label>
+          <input type="range" id="vidWmTextSize" min="40" max="400" value="100">
+          <label class="hint">Text opacity (%)</label>
+          <input type="range" id="vidWmOpacity" min="5" max="100" value="50">
+          <div class="vid-colors" style="margin-top:6px;">
+            <div><label class="hint">Text colour</label><input type="color" id="vidWmColor" value="#ffffff"></div>
+          </div>
           <label class="hint" style="margin-top:6px;">Text position</label>
           <select id="vidWmPos" style="width:100%;">
             <option value="br" selected>Bottom right</option>
@@ -2351,6 +2434,20 @@
         <span>Separate vocals first<small>Better for songs, but slower.</small></span>
         <input type="checkbox" id="autoVocals" role="switch" checked>
       </label>
+      <div id="autoModelRow">
+        <label class="hint" for="autoModel" style="margin-top:4px;">Model</label>
+        <select id="autoModel" style="width:100%;">
+          <option value="mms" selected>MMS aligner — the most accurate on singing (recommended)</option>
+          <option value="whisper:large-v3">Whisper large-v3 — best Whisper, slowest</option>
+          <option value="whisper:medium">Whisper medium</option>
+          <option value="whisper:small">Whisper small</option>
+          <option value="whisper:base">Whisper base</option>
+          <option value="whisper:tiny">Whisper tiny — fastest, roughest</option>
+        </select>
+        <div class="hint">MMS places every letter on the song; Whisper listens for the words. Lines either one
+          loses its place in are retried with Whisper — the size chosen here, or the server's own with MMS.
+          A Whisper model downloads once, the first time it is used.</div>
+      </div>
     </div>
     <div class="hint" id="runWarn" style="margin-top:10px;display:none;"></div>
     <div class="btn-row" style="margin-top:14px;">
@@ -2476,7 +2573,8 @@
       <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>The Video / Text / Lines / Extras tab</td></tr>
       <tr><td><kbd>Home</kbd> / <kbd>F</kbd></td><td>Back to the start / full screen preview</td></tr>
       <tr><td><kbd>⌫</kbd></td><td>Remove the background or the logo (on its tab)</td></tr>
-      <tr><td><kbd>W</kbd></td><td>Every line back to 90% wide (on the Lines tab)</td></tr>
+      <tr><td><kbd>W</kbd> / <kbd>⇧W</kbd></td><td>Every line to the widths set for all / the last line dragged's widths for every line (on the Lines tab)</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Add a text block (on the Extras tab)</td></tr>
       <tr><td><kbd>⌘↵</kbd> / <kbd>Ctrl+Enter</kbd></td><td>Export video; then <kbd>↵</kbd> starts it, <kbd>Esc</kbd> goes back</td></tr>
       <tr><td><kbd>S</kbd></td><td>Stop an export that is being made</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Leave full screen, or close the panel</td></tr>
@@ -2535,8 +2633,10 @@
         in the frame while it is sung — a <b>warning under the preview</b> says which lines, and <b>Show</b> jumps
         to the first. Lines scrolling in and out at the top and bottom of the page are meant to, and are not counted.</p>
       <p><b>Drag the lyrics</b> straight on the preview to place them — it writes the same Position on screen settings the sliders do, and picks the text up from exactly where it is. A line too wide for the frame wraps onto the next, and a single word too wide for the frame is broken rather than running off the edge.</p>
-      <p><b>Each line's width</b>: point at a line on the preview (or touch it) and a handle shows at either side — drag one, with the mouse or a finger, to make that line narrower or wider (20–100% of the frame). Double-click a handle to put it back to 90%; <b>Lines → Every line back to 90%</b> does every line. While a video is being made, the text cannot be dragged or resized.</p>
-      <p>The <b>title</b> has settings of its own, under <b>Extras → Title text</b>: font, weight, size, colour, glow, position and width. Changing the lyrics' text settings leaves it as it is.</p>
+      <p><b>Line widths</b>: <b>Lines → Line width</b> sets how wide every line's Gujarati and every line's English may run (20–100% of the frame) before wrapping. A line can have widths of its own: point at it on the preview (or touch it) and handles show at either side of its Gujarati (white) and of its English (blue) — drag one, with the mouse or a finger. Double-click a handle to put that line back to the width every line has; <b>Line N's widths for every line</b> (<kbd>⇧W</kbd>) makes the line last dragged the width of all, and <b>Every line to the widths above</b> (<kbd>W</kbd>) clears every line's own. While a video is being made, the text cannot be dragged or resized.</p>
+      <p>The <b>title</b> has settings of its own, under <b>Extras → Title text</b> — the text settings the lyrics have: font, weight, size, colour, glow, glow spread, shadow, outline, position, rotation and width — and stays on screen until the singing starts, then is gone; turn on <b>Fade the title out</b> for a half-second fade. <b>Extras → Ending</b> fades the words, or the whole picture to black, over the last seconds of the video. The watermark's text has its own font, weight, size, colour and strength.</p>
+      <p><b>Extras → Extra time</b> makes the video longer than the song — silence before it starts and after it ends, up to a minute each — for the title, a text block or the background alone. The preview plays it and its scrub bar covers it; every export but a real-time recording has it.</p>
+      <p><b>Extras → Text blocks</b> (<kbd>T</kbd> adds one): text of your own, with its own font, weight, size, colour and place, shown from and to the times you give it — <b>Add a time</b> shows it again later, as many times as you like, and <b>Now</b> takes the time from where the preview is. The times are the video's clock: 0 is its very start, before any extra time.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
       <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
@@ -2678,13 +2778,21 @@
   // when its line is checked, or edited. Without marks nothing of it shows.
   let lineReview = {};
   let paceHeard = {};          // line -> its stamps when its pace mark was ticked off
-  // A line's own width in the video, in % of the frame (line -> 20…100); unset
-  // = 90. Dragged on the preview; a line wider than it wraps.
-  let lineWidth = {};
+  // A line's own width in the video, in % of the frame (line -> 20…100), its
+  // Gujarati's and its English's; unset = every line's width (Lines → Line
+  // width, 90 unless changed). Dragged on the preview; a line wider than it wraps.
+  let lineWidth = {}, lineWidthEn = {};
   const VID_LINE_W = 90, VID_LINE_W_MIN = 20;
-  const vidLineW = l => {
-    const w = +lineWidth[l];
-    return w >= VID_LINE_W_MIN && w <= 100 ? w : VID_LINE_W;
+  const vidOkW = w => w >= VID_LINE_W_MIN && w <= 100;
+  // every line's width, Gujarati or English
+  const vidAllW = en => {
+    const el = document.getElementById(en ? 'vidEnWidth' : 'vidGjWidth');
+    const w = el ? Math.round(+el.value) : VID_LINE_W;
+    return vidOkW(w) ? w : VID_LINE_W;
+  };
+  const vidLineW = (l, en) => {
+    const w = +(en ? lineWidthEn : lineWidth)[l];
+    return vidOkW(w) ? w : vidAllW(en);
   };
   // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
   // the server, the book's are first made into the lyrics as sung; the book's
@@ -3086,7 +3194,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '7.1';
+  const APP_VERSION = '7.3';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -4006,7 +4114,7 @@
     lineJoin = {};
     lineReview = {};
     paceHeard = {};
-    lineWidth = {};
+    lineWidth = {}; lineWidthEn = {};
     vidUnitsDirty();
     awaitingEnd = false;
     refreshStampBtn();
@@ -4372,15 +4480,19 @@
         else shifted[li] = lineEnds[l];
       }
       lineEnds = shifted;
-      // every piece keeps the width the line had
-      const widths = {};
-      for (const l in lineWidth) {
-        const li = +l;
-        if (li > ln) widths[li + added] = lineWidth[l];
-        else if (li === ln) for (let k = 0; k <= added; k++) widths[ln + k] = lineWidth[l];
-        else widths[li] = lineWidth[l];
-      }
-      lineWidth = widths;
+      // every piece keeps the widths the line had
+      const splitW = m => {
+        const o = {};
+        for (const l in m) {
+          const li = +l;
+          if (li > ln) o[li + added] = m[l];
+          else if (li === ln) for (let k = 0; k <= added; k++) o[ln + k] = m[l];
+          else o[li] = m[l];
+        }
+        return o;
+      };
+      lineWidth = splitW(lineWidth);
+      lineWidthEn = splitW(lineWidthEn);
       lineCount += added;
     }
     words.splice(first, lineWords.length, ...replacement);
@@ -4754,6 +4866,13 @@
   function loadRunOptions() {
     const saved = savedRunOptions();
     for (const id of RUN_OPTIONS) if (typeof saved[id] === 'boolean') $(id).checked = saved[id];
+    if (typeof saved.autoModel === 'string' && [...$('autoModel').options].some(o => o.value === saved.autoModel))
+      $('autoModel').value = saved.autoModel;
+  }
+  // the model Auto stamp asks the server for: the aligner, and Whisper's size
+  function autoModelChoice() {
+    const v = $('autoModel').value;
+    return v.startsWith('whisper:') ? { aligner: 'whisper', model: v.slice(8) } : { aligner: 'mms' };
   }
 
   function saveRunOptions() {
@@ -4761,6 +4880,7 @@
     // installed) keeps the choice made where it could
     const saved = savedRunOptions();
     for (const id of RUN_OPTIONS) if (!$(id).disabled) saved[id] = $(id).checked;
+    saved.autoModel = $('autoModel').value;
     try { localStorage.setItem(RUN_KEY, JSON.stringify(saved)); } catch (e) {}
   }
 
@@ -4772,6 +4892,7 @@
         'the lines worth a listen (⚑ Review, or R). Check them: the stamps depend on it. A few minutes.'
       : 'Stamps every word of the lyrics as sung, with the loaded audio. A few minutes.';
     $('autoFlamingoRow').style.display = $('autoNoNumbersRow').style.display = sung ? '' : 'none';
+    $('autoModelRow').style.display = sung ? 'none' : '';
     $('runWarn').textContent = warn ? '⚠ ' + warn : '';
     $('runWarn').style.display = warn ? '' : 'none';
     if (runAnswer) runAnswer(false);
@@ -4850,6 +4971,7 @@
           audio: await blobToDataURL(audioBlob),
           lyrics: $('lyrics').value,
           separateVocals: $('autoVocals').checked,
+          ...autoModelChoice(),
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'server error ' + res.status);
@@ -5096,7 +5218,7 @@
     activeIdx = -1;
     undoStack = [];
     lineEnds = {};
-    lineWidth = {};
+    lineWidth = {}; lineWidthEn = {};
     previewEndTime = null;
     $('lyrics').value = '';
     $('lyricsEn').value = '';
@@ -5243,11 +5365,12 @@
     // Only the line being sung lights one: a line above it in its group has
     // every stamp in the past.
     const enK = ln >= 0 && !lineMode() ? enActiveK(ln, now) : -1;
-    const sig = ui + '|' + active + '|' + ln + ':' + enK + '|' + (lineMode() ? 'L' : 'W');
-    if (sig === previewSig) return;             // nothing changed since last frame
+    const sig = ui + '|' + (lineMode() ? 'L' : 'W');
+    const rebuild = sig !== previewSig;
     previewSig = sig;
 
     const gj = $('previewText'), en = $('previewTextEn');
+    if (rebuild) {
     gj.innerHTML = '';
     en.innerHTML = '';
     if (ln < 0) { gj.innerHTML = ic('music'); return; }
@@ -5259,7 +5382,8 @@
       for (let i = 0; i < words.length; i++) if (words[i].line === l) lineWords.push(i);
       lineWords.forEach((i, k) => {
         const sp = document.createElement('span');
-        sp.className = 'pw' + (lit(i) ? ' on' : '');
+        sp.className = 'pw';
+        sp.dataset.word = i;
         sp.textContent = words[i].text;
         gj.appendChild(sp);
         if (k < lineWords.length - 1) gj.appendChild(document.createTextNode(' '));
@@ -5271,11 +5395,25 @@
     enList.forEach(({ w, l, k, br }, n) => {
       if (br) en.appendChild(document.createElement('br'));
       const sp = document.createElement('span');
-      sp.className = 'pw' + ((lineMode() || (l === ln && k === enK)) ? ' on' : '');
+      sp.className = 'pw';
+      sp.dataset.line = l; sp.dataset.k = k;
       sp.textContent = w.text;
       en.appendChild(sp);
       if (n < enList.length - 1) en.appendChild(document.createTextNode(' '));
     });
+    }
+    if (ln < 0) return;
+    for (const sp of gj.querySelectorAll('.pw')) {
+      const i = +sp.dataset.word;
+      const q = vidHighlight(lineMode() ? vidLineSpan(words[i].line) : vidWordSpan(i), now);
+      sp.style.backgroundColor = hexA('#4ade80', q);
+      sp.style.color = vidMixColor('#4ade80', '#06220f', q);
+    }
+    for (const sp of en.querySelectorAll('.pw')) {
+      const l = +sp.dataset.line, w = enLineWords(l)[+sp.dataset.k];
+      const q = vidHighlight(lineMode() ? vidLineSpan(l) : vidEnSpan(w), now);
+      sp.style.color = vidMixColor('#e8ecf4', '#4ade80', q);
+    }
   }
 
   // ---------- 🎞 timeline ----------
@@ -6356,7 +6494,7 @@
   let vidServedFaces = [];        // the fonts the hosted app's server hands every device
   let vidServedOnly = false;      // true once they are in: device-only fonts are then not offered
   // fonts load asynchronously; these hold a requested choice until it exists
-  let vidWantFont = '', vidWantEnFont = '', vidWantOtherFont = '', vidWantTitleFont = '';
+  let vidWantFont = '', vidWantEnFont = '', vidWantOtherFont = '', vidWantTitleFont = '', vidWantWmFont = '';
   const vidFontIdsUsed = {};      // ids handed out this session, never reused
 
   function vidFontStack(id) {
@@ -6372,7 +6510,7 @@
   function vidEnFont() { return vidFontStack($('vidEnFont').value); }
 
   function refreshFontSelects() {
-    for (const id of ['vidFont', 'vidEnFont', 'vidOtherFont', 'vidTitleFont']) {
+    for (const id of ['vidFont', 'vidEnFont', 'vidOtherFont', 'vidTitleFont', 'vidWmFont']) {
       const sel = $(id);
       const keep = sel.value;
       sel.innerHTML = '';
@@ -6385,7 +6523,8 @@
       vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
       const want = (id === 'vidFont' ? vidWantFont
                  : id === 'vidEnFont' ? vidWantEnFont
-                 : id === 'vidTitleFont' ? vidWantTitleFont : vidWantOtherFont) || keep;
+                 : id === 'vidTitleFont' ? vidWantTitleFont
+                 : id === 'vidWmFont' ? vidWantWmFont : vidWantOtherFont) || keep;
       const gone = vidServedOnly && VID_FONT_LIST.find(f => f.device && f.id === want);
       if (gone) toast(gone.name + ' is only on some devices, so it cannot be used here — ' +
                       'the video uses Automatic. Add a font file to choose another.', true);
@@ -6395,7 +6534,13 @@
       if (id === 'vidEnFont' && has(vidWantEnFont)) vidWantEnFont = '';
       if (id === 'vidOtherFont' && has(vidWantOtherFont)) vidWantOtherFont = '';
       if (id === 'vidTitleFont' && has(vidWantTitleFont)) vidWantTitleFont = '';
+      if (id === 'vidWmFont' && has(vidWantWmFont)) vidWantWmFont = '';
     }
+    // the text blocks' font lists too, each keeping its choice
+    document.querySelectorAll('#vidBlocks select[data-k="font"]').forEach(sel => {
+      const b = vidBlocks[+sel.closest('.vid-block').dataset.bi];
+      if (b) vidFontOptionsInto(sel, b.font);
+    });
     const list = $('vidFontList');
     list.innerHTML = '';
     vidCustomFonts.forEach(f => {
@@ -6492,8 +6637,11 @@
   let vidFocusUnit = -1;         // the unit the last frame read from
   let vidGuideBoxes = [];        // the lines the last frame drew, their width and centre — for the width handles
   let vidGuideCanvas = null;     // ...on which canvas
+  // where the video ends, on the clock the frames are drawn by (the song's,
+  // less the offset) — for fading out at the end
+  let vidEndAt = Infinity;
   // the width handles on the preview: which line shows them, and why
-  const vidGuide = { hover: -1, picked: -1, until: 0, drag: null, hot: null };
+  const vidGuide = { hover: -1, picked: -1, until: 0, drag: null, hot: null, last: -1 };
   let vidLastFrame = 0;
   let vidSeeking = false;             // true while the scrub bar is being dragged
   let vidRendering = false;           // an offline frame-by-frame render is running
@@ -6620,18 +6768,20 @@
   // ran off the bottom, so the frame height caps it too.
   function vidScale(c) { return Math.min(c.width / 1080, c.height / 1350); }
 
-  // the user's shadow + outline settings, scaled to the canvas resolution
-  function vidTextStyle(c) {
+  // the user's shadow + outline settings, scaled to the canvas resolution —
+  // the lyrics' (Text → Shadow & outline), or the title's own (pre 'vidTitle')
+  function vidTextStyle(c, pre) {
     const sc = vidScale(c);
+    const v = n => $((pre || 'vid') + n);
     return {
-      blur: (+$('vidShadow').value || 0) * sc,
-      dark: (+$('vidShadowDark').value || 0) / 100,
-      dx: (+$('vidShadowX').value || 0) * sc,
-      dy: (+$('vidShadowY').value || 0) * sc,
-      col: $('vidShadowColor').value,
-      strokeW: (+$('vidStroke').value || 0) * sc,
-      strokeCol: $('vidStrokeColor').value,
-      spread: (+$('vidGlowSpread').value || 0) / 100,
+      blur: (+v('Shadow').value || 0) * sc,
+      dark: (+v('ShadowDark').value || 0) / 100,
+      dx: (+v('ShadowX').value || 0) * sc,
+      dy: (+v('ShadowY').value || 0) * sc,
+      col: v('ShadowColor').value,
+      strokeW: (+v('Stroke').value || 0) * sc,
+      strokeCol: v('StrokeColor').value,
+      spread: (+v('GlowSpread').value || 0) / 100,
       glowRef: 40 * sc                  // the widest glow one pass carries at full strength
     };
   }
@@ -6849,6 +6999,30 @@
     }
     return (vidSpanCache = { gj, en });
   }
+  // Audio-time envelope: deterministic for preview, scrubbing and offline export.
+  // Short syllables use shorter ramps so the highlight still reaches its peak.
+  const VID_HIGHLIGHT_FADE = 0.22;
+  function vidHighlight(sp, t) {
+    if (!sp || !Number.isFinite(t) || t <= sp.s || t >= sp.e) return 0;
+    const ramp = Math.min(VID_HIGHLIGHT_FADE, (sp.e - sp.s) * 0.45);
+    const x = Math.max(0, Math.min(1, (t - sp.s) / ramp, (sp.e - t) / ramp));
+    return x * x * (3 - 2 * x);
+  }
+  function vidLineSpan(l) {
+    const s = lineStartTime(l);
+    if (s === null) return null;
+    let e = lineEndTime(l);
+    if (e === null) {
+      const last = words.filter(w => w.line === l && w.start !== null).at(-1);
+      e = Math.max(s + 0.4, last ? last.start + 0.4 : s + 0.4);
+      if (Number.isFinite(player.duration) && player.duration > s) e = player.duration;
+    }
+    return { s, e: Math.max(s + 0.001, e) };
+  }
+  function vidMixColor(a, b, k) {
+    const channel = i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1-k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0');
+    return '#' + channel(1) + channel(3) + channel(5);
+  }
   const vidWordSpan = i => vidSpanInfo().gj[i] || null;
   const vidEnSpan = e => (e ? vidSpanInfo().en.get(e) || null : null);
 
@@ -6856,7 +7030,7 @@
   // the active colour clipped to however far the singing has got. The edge of
   // the clip moves across the word currently being sung, so the colour creeps
   // through the line rather than jumping from word to word.
-  function vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts, spanOf, baseCol, actCol, glow, allLit, fontPx) {
+  function vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts, spanOf, baseCol, actCol, glow, allLit, fontPx, strength = 1) {
     let x = x0;
     for (const tk of row) {
       vidPaint(ctx, tk.text, x, cy, hexA(baseCol, 0.9 * alpha), alpha, ts, null, 0);
@@ -6877,7 +7051,7 @@
         break;
       }
     }
-    if (edge <= x0) return;
+    if (edge <= x0 || strength <= 0) return;
     // A hard edge reads as a wiper blade. The colour arrives over a band
     // instead, so a word lights up rather than being cut into.
     const soft = Math.max(6, (fontPx || 48) * 0.45);
@@ -6886,14 +7060,14 @@
     ctx.rect(0, cy - c.height, edge + soft, c.height * 2);   // room for the tail
     ctx.clip();
     const grad = ctx.createLinearGradient(edge - soft, 0, edge + soft, 0);
-    grad.addColorStop(0, hexA(actCol, alpha));
+    grad.addColorStop(0, hexA(actCol, alpha * strength));
     grad.addColorStop(1, hexA(actCol, 0));
     // the outline was already laid down by the base pass, so this pass puts
     // the fill on alone — a second outline would have a hard edge of its own
     const noStroke = { ...ts, strokeW: 0 };
     x = x0;
     for (const tk of row) {
-      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(vidGlowCol(actCol), 0.7 * alpha), glow);
+      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(vidGlowCol(actCol), 0.7 * alpha * strength), glow);
       x += ctx.measureText(tk.text + ' ').width;
     }
     ctx.restore();
@@ -6955,12 +7129,13 @@
       for (let i = 0; i < words.length; i++)
         if (words[i].line === l) gjToks.push({ text: words[i].text, i });
       if (!gjToks.length) continue;
-      const maxW = c.width * vidLineW(l) / 100;     // the line's own width, its English with it
+      const maxW = c.width * vidLineW(l) / 100;           // the line's own widths: its Gujarati's
+      const enMaxW = c.width * vidLineW(l, true) / 100;   // and its English's
       const gjRows = vidWrap(ctx, gjToks, maxW);
       let eRows = [];
       if (wantEn) {
         const toks = enLineWords(l).map((e, k) => ({ text: e.text, k, e }));
-        if (toks.length) { ctx.font = enFace; eRows = vidWrap(ctx, toks, maxW); }
+        if (toks.length) { ctx.font = enFace; eRows = vidWrap(ctx, toks, enMaxW); }
       }
       segs.push({ l, gjRows, enRows: eRows });
     }
@@ -7012,11 +7187,17 @@
     // A wipe only makes sense on the line actually being sung — the lines
     // ahead have not started and the ones behind are done.
     const wipeOn = $('vidStyle').value === 'fill' && isCurrent;
+    // where each line's Gujarati and English sit, and their centre — for the width handles
+    const parts = [];
+    const gjX = c.width / 2 + c.width * ((otherOwn ? +$('vidOtherPosX').value : +$('vidPosX').value) || 0) / 100;
+    const enX = enMatch ? gjX : c.width / 2 + c.width * ((+$('vidEnPosX').value) || 0) / 100;
 
     for (let si = 0; si < segs.length; si++) {
       const sg = segs[si];
+      const lineStrength = isCurrent ? vidHighlight(vidLineSpan(sg.l), t) : 0;
       if (si) top += innerGap;
 
+      const gjTop = top;
       const moved = nudge(
         otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value,
         otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value,
@@ -7031,35 +7212,35 @@
         if (lay.dry) { top += rowH; continue; }
         if (wipeOn) {
           vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
-            tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit, fontPx);
+            tk => vidWordSpan(tk.i), bCol, aCol, glow, lineLit, fontPx, lineStrength);
         } else {
           let x = x0;
           for (const tk of row) {
             const wW = ctx.measureText(tk.text).width;
-            const lit = lineLit || tk.i === activeWord;
+            const lit = lineLit ? lineStrength : (isCurrent ? vidHighlight(vidWordSpan(tk.i), t) : 0);
             if (lit && boxStyle) {
               const bx = x - fontPx * 0.22, by = cy - fontPx * 0.62, bw = wW + fontPx * 0.44, bh = fontPx * 1.24,
                     br = fontPx * 0.16;
               if (glow > 0 && ts.spread > 0) {
                 const dil = glow * ts.spread;
-                vidShadowOnly(ctx, hexA(vidGlowCol(aCol), 0.6 * alpha), glow * (1 - 0.7 * ts.spread), () => {
-                  ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+                vidShadowOnly(ctx, hexA(vidGlowCol(aCol), 0.6 * alpha * lit), glow * (1 - 0.7 * ts.spread), () => {
+                  ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
                   vidRoundRect(ctx, bx - dil, by - dil, bw + 2 * dil, bh + 2 * dil, br + dil);
                 });
               }
-              vidGlowMore(ctx, glow, ts, hexA(vidGlowCol(aCol), 0.6 * alpha), () => {
-                ctx.fillStyle = hexA(aCol, 0.9 * alpha);
+              vidGlowMore(ctx, glow, ts, hexA(vidGlowCol(aCol), 0.6 * alpha * lit), () => {
+                ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
                 vidRoundRect(ctx, bx, by, bw, bh, br);
               });
               ctx.save();
-              ctx.fillStyle = hexA(aCol, 0.9 * alpha);
-              ctx.shadowColor = hexA(vidGlowCol(aCol), 0.6 * alpha);
+              ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
+              ctx.shadowColor = hexA(vidGlowCol(aCol), 0.6 * alpha * lit);
               ctx.shadowBlur = glow;
               vidRoundRect(ctx, bx, by, bw, bh, br);
               ctx.restore();
-              vidPaint(ctx, tk.text, x, cy, hexA('#ffffff', alpha), alpha, ts, null, 0);
+              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, '#ffffff', lit), alpha), alpha, ts, null, 0);
             } else if (lit) {
-              vidPaint(ctx, tk.text, x, cy, hexA(aCol, alpha), alpha, ts, hexA(vidGlowCol(aCol), 0.7 * alpha), glow);
+              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, aCol, lit), alpha), alpha, ts, hexA(vidGlowCol(aCol), 0.7 * alpha * lit), glow);
             } else {
               vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
             }
@@ -7069,9 +7250,11 @@
         top += rowH;
       }
       if (moved) ctx.restore();
+      parts.push({ line: sg.l, en: false, top: gjTop, bottom: top, cx: gjX });
 
       if (sg.enRows.length) {
         top += gap;
+        const enTop = top;
         const enMoved = nudge(
           enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
           enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
@@ -7093,13 +7276,13 @@
           if (lay.dry) { top += enRowH; continue; }
           if (wipeOn) {
             vidWipeRow(c, ctx, row, x0, cy, t, alpha, ts,
-              tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit, enPx);
+              tk => vidEnSpan(tk.e), enBCol, enACol, enGlow, lineLit, enPx, lineStrength);
           } else {
             let x = x0;
             for (const tk of row) {
-              const enLit = lineLit || tk.k === enActive;
+              const enLit = lineLit ? lineStrength : (isCurrent ? vidHighlight(vidEnSpan(tk.e), t) : 0);
               if (enLit)
-                vidPaint(ctx, tk.text, x, cy, hexA(enACol, alpha), alpha, ts, hexA(vidGlowCol(enACol), 0.7 * alpha), enGlow);
+                vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(enBCol, enACol, enLit), alpha * (0.9 + 0.1 * enLit)), alpha, ts, hexA(vidGlowCol(enACol), 0.7 * alpha * enLit), enGlow);
               else
                 vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
               x += ctx.measureText(tk.text + ' ').width;
@@ -7108,10 +7291,11 @@
           top += enRowH;
         }
         if (enMoved) ctx.restore();
+        parts.push({ line: sg.l, en: true, top: enTop, bottom: top, cx: enX });
       }
     }
     ctx.restore();
-    return { top: top0, bottom: top, fontPx, base: topBase, height: total };
+    return { top: top0, bottom: top, fontPx, base: topBase, height: total, parts };
   }
 
   // The ink of one row as it lands on the canvas — through whatever move and
@@ -7175,7 +7359,13 @@
     top += dy;
     const shiftX = c.width * ((+$('vidTitlePosX').value || 0) / 100);
     const spaceW = ctx.measureText(' ').width;
-    const ts = vidTextStyle(c);
+    const ts = vidTextStyle(c, 'vidTitle');
+    // turned about the middle of the title, as the lyrics are about theirs
+    const rot = (+$('vidTitleRotate').value || 0) * Math.PI / 180;
+    if (rot) {
+      const mx = c.width / 2 + shiftX, my = top + total / 2;
+      ctx.translate(mx, my); ctx.rotate(rot); ctx.translate(-mx, -my);
+    }
     const aCol = $('vidTitleColor').value, gCol = $('vidTitleGlowColor').value;
     for (const row of rows) {
       const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
@@ -7244,17 +7434,27 @@
     }
     const baseFontPx = Math.round(vidScale(c) * (+$('vidTextSize').value || 100));
     const rise = baseFontPx * 2.2;
-    // the title holds the main slot until the singing starts, then fades out
-    // over the last half second while the first line takes over
+    // The end: over its last seconds the words fade out, or the whole picture
+    // to black (Extras → Ending). endK is how much is left, 1 → 0.
+    const endMode = $('vidEndFade').value;
+    let endK = 1;
+    if (endMode !== 'off' && isFinite(vidEndAt)) {
+      const len = Math.max(0.1, +$('vidEndFadeLen').value || 2);
+      endK = Math.max(0, Math.min(1, (vidEndAt - t) / len));
+    }
+    const wordsK = endMode === 'text' ? endK : 1;
+    // the title holds the main slot until the singing starts. With "Fade the
+    // title out" it fades over the last half second while the first line takes
+    // over; without it (as it starts) it is there until the singing, and gone.
     const title = $('vidTitle').value.trim();
     let titleAlpha = 0;
     if (title) {
       const fs = vidFirstStart();
       if (fs === null) titleAlpha = 1;                       // nothing stamped yet: preview the title
-      else if (t < fs) titleAlpha = Math.min(1, (fs - t) / 0.5);
+      else if (t < fs) titleAlpha = $('vidTitleFade').checked ? Math.min(1, (fs - t) / 0.5) : 1;
     }
-    if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha, -rise * 0.5 * (1 - titleAlpha));
-    const lyr = 1 - titleAlpha;                               // the lyrics fade in underneath
+    if (titleAlpha > 0) drawVidTitle(c, ctx, title, titleAlpha * wordsK, -rise * 0.5 * (1 - titleAlpha));
+    const lyr = (1 - titleAlpha) * wordsK;                    // the lyrics fade in underneath
     const motion = $('vidMotion').value;
     const scrollMode = motion === 'scroll';
     const showOthers = $('vidNextLine').checked;
@@ -7379,12 +7579,9 @@
         const dy = (lk.fading ? 0 : mid(ln) - Y) + edge * (hRef - h) / 2;
         const info = drawVidLine(c, ctx, vidU[ln], lk.active ? st.word : -1, lk.a * lyr, dy,
           lk.active, lk.sizeMul, lk.other ? nextCol : null, t, lay);
-        // where its width runs, for the handles the preview draws at its sides
-        const lines = [].concat(vidU[ln]);
-        const posX = lay.otherOwn ? +$('vidOtherPosX').value : +$('vidPosX').value;
         if (info) vidBoxes.push({ u: ln, top: Math.round(info.top), bottom: Math.round(info.bottom) });
-        if (info) vidGuideBoxes.push({ u: ln, top: info.top, bottom: info.bottom, lines,
-                                       w: vidLineW(lines[0]), cx: c.width / 2 + c.width * (posX || 0) / 100 });
+        // where each Gujarati and English block sits, for the width handles
+        if (info) for (const p of info.parts) vidGuideBoxes.push(Object.assign({ u: ln }, p));
         if (info && (scrollMode ? lk.active : ln === vidFocus)) focusInfo = info;
         if (info && !focusInfo && scrollMode && Math.abs(lk.d) < 0.5) focusInfo = info;
         if (info && focusInfo === info) vidFocusUnit = ln;
@@ -7394,6 +7591,8 @@
                          base: focusInfo.base, height: focusInfo.height };
       }
     }
+    // the text blocks, each at its own times on the video's clock
+    drawVidBlocks(c, ctx, t + offsetVal() + vidLeadIn(), wordsK);
     // watermark: a logo (corner badge, or stretched over the whole frame when
     // it is already frame-shaped) plus the watermark text, each freely placed
     const wmText = $('vidWmText').value.trim();
@@ -7420,13 +7619,24 @@
     }
     if (wmText) {
       ctx.save();
-      const px = Math.max(16, Math.round(c.height * 0.022));
-      ctx.font = '600 ' + px + 'px ' + vidGjFont();
+      // its own font, weight, size, colour and strength (Extras → Watermark & logo)
+      const px = Math.max(8, Math.round(Math.max(16, c.height * 0.022) * ((+$('vidWmTextSize').value || 100) / 100)));
+      ctx.font = ($('vidWmWeight').value || '600') + ' ' + px + 'px ' + vidFontStack($('vidWmFont').value);
       ctx.textAlign = wmPos.includes('l') ? 'left' : wmPos.includes('c') ? 'center' : 'right';
       ctx.textBaseline = wmPos[0] === 't' ? 'top' : 'bottom';
       const x = wmPos.includes('l') ? pad : wmPos.includes('c') ? c.width / 2 : c.width - pad;
       const y = wmPos[0] === 't' ? pad : c.height - pad;
-      vidPaint(ctx, wmText, x, y, 'rgba(255,255,255,0.5)', 1, vidTextStyle(c), null, 0);
+      const op = Math.max(0, Math.min(1, (+$('vidWmOpacity').value || 50) / 100));
+      vidPaint(ctx, wmText, x, y, hexA($('vidWmColor').value, op), 1, vidTextStyle(c), null, 0);
+      ctx.restore();
+    }
+    // to black, over everything — the background and the watermark too
+    if (endMode === 'black' && endK < 1) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,' + (1 - endK).toFixed(4) + ')';
+      ctx.fillRect(0, 0, c.width, c.height);
       ctx.restore();
     }
   }
@@ -7969,10 +8179,19 @@
     });
     enc.configure(cfg);
     const rate = cfg.sampleRate, BLOCK = 8192;
+    // the extra time before and after the song (Extras → Extra time), in silence
+    const lead = Math.round(vidLeadIn() * rate), tail = Math.round(vidTailOut() * rate);
+    const len = buf.length + lead + tail;
     const planes = [];
-    for (let c = 0; c < ch; c++) planes.push(buf.getChannelData(c));
-    for (let i = 0; i < buf.length && !failed && !vidCancelled; i += BLOCK) {
-      const n = Math.min(BLOCK, buf.length - i);
+    for (let c = 0; c < ch; c++) {
+      const src = buf.getChannelData(c);
+      if (!lead && !tail) { planes.push(src); continue; }
+      const p = new Float32Array(len);
+      p.set(src, lead);
+      planes.push(p);
+    }
+    for (let i = 0; i < len && !failed && !vidCancelled; i += BLOCK) {
+      const n = Math.min(BLOCK, len - i);
       const data = new Float32Array(n * ch);
       for (let c = 0; c < ch; c++) data.set(planes[c].subarray(i, i + n), c * n);
       const ad = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n,
@@ -7989,7 +8208,7 @@
              // 2112 is what every AAC encoder Chrome uses puts in, should the
              // measurement ever fail
              priming: measured === null ? 2112 : measured,
-             length: buf.length, bitrate: cfg.bitrate };
+             length: len, bitrate: cfg.bitrate };
   }
 
   // ---- the picture ----
@@ -8127,7 +8346,9 @@
     });
     enc.configure(setup.cfg);
     vidResetState();
-    const off = offsetVal(), gop = fps * 2;
+    // the extra time before the song: frame i is at i/fps on the video's clock
+    const off = offsetVal() + vidLeadIn(), gop = fps * 2;
+    vidEndAt = total / fps - off;
     const q = setup.kind === 'hevc' ? 'hevc' : 'avc';
     try {
       for (let i = 0; i < total; i++) {
@@ -8191,7 +8412,8 @@
       await vidYield();
       const audio = await vidEncodeAudio();
       if (vidCancelled) { toast('Render cancelled', true); return; }
-      const dur = audio ? audio.length / audio.sampleRate : player.duration;
+      // the song and the extra time either side (the sound comes padded with it)
+      const dur = audio ? audio.length / audio.sampleRate : player.duration + vidLeadIn() + vidTailOut();
       const total = Math.max(1, Math.round(dur * fps));
 
       $('vidStatus').textContent = 'getting ready…';
@@ -8484,7 +8706,8 @@
         if (!res.ok) throw new Error('the server stopped taking frames (' + res.status + ' ' + await res.text() + ')');
       };
       vidResetState();
-      const off = offsetVal();
+      const off = offsetVal() + vidLeadIn();       // and the extra time before the song
+      vidEndAt = total / fps - off;
       let k = 0;
       for (let i = 0; i < total; i++) {
         const t = i / fps - off;
@@ -8583,105 +8806,381 @@
   }
 
   // runs only while the modal is open (or recording) — not on every app frame
-  // ---- each line's width, dragged on the preview ----
+  // ---- the video's clock: the song, with extra time before and after it ----
+  // Extras → Extra time. The video runs from 0 to lead + song + tail; the song
+  // plays from `lead`. Outside the song the preview keeps a clock of its own.
+  function vidLeadIn() { return Math.max(0, +$('vidLeadIn').value || 0); }
+  function vidTailOut() { return Math.max(0, +$('vidTailOut').value || 0); }
+  function vidSongDur() { return isFinite(player.duration) && player.duration > 0 ? player.duration : 0; }
+  function vidVideoLen() { return vidLeadIn() + vidSongDur() + vidTailOut(); }
+  let vidVClock = null;          // the preview's place in the extra time; null = where the song is
+  let vidVPlaying = false;       // ...and whether it is running
+  function vidVideoNow() { return vidVClock !== null ? vidVClock : player.currentTime + vidLeadIn(); }
+  // put the preview at video time v: in the song, or in the extra time either side
+  function vidSeekVideo(v) {
+    const lead = vidLeadIn(), dur = vidSongDur();
+    v = Math.max(0, Math.min(vidVideoLen(), v));
+    if (v >= lead && v < lead + dur) {
+      vidVClock = null; vidVPlaying = false;
+      player.currentTime = v - lead;
+    } else {
+      const was = !player.paused || vidVPlaying;
+      player.pause();
+      player.currentTime = v < lead ? 0 : Math.max(0, dur - 0.001);
+      vidVClock = v; vidVPlaying = was;
+    }
+  }
+  // play / pause in the video panel: the song, or the extra time either side
+  function vidTogglePlay() {
+    if (vidRecording) return togglePlay();
+    if (vidVClock !== null) {
+      if (!vidVPlaying && vidVClock >= vidVideoLen() - 0.01) vidVClock = 0;   // at the very end: from the start
+      vidVPlaying = !vidVPlaying;
+      return;
+    }
+    togglePlay();
+  }
+  // the preview's own clock moves on through the extra time, and hands over
+  // to the song when it starts
+  function vidTickClock(dt) {
+    if (vidVClock === null || !vidVPlaying) return;
+    const lead = vidLeadIn(), dur = vidSongDur();
+    const was = vidVClock;
+    vidVClock += dt / 1000;
+    if (was < lead && vidVClock >= lead && dur > 0) {
+      vidVClock = null; vidVPlaying = false;
+      player.currentTime = 0;
+      const p = player.play();
+      if (p && p.catch) p.catch(() => {});
+    } else if (vidVClock >= vidVideoLen()) {
+      vidVClock = vidVideoLen(); vidVPlaying = false;
+    }
+  }
+
+  // ---- text blocks: text of the user's own, shown at the times they give ----
+  // Each: { text, font, weight, size, color, x, y, fade, times: [[from, to], …] },
+  // on the video's clock (0 = its very start, before any extra time).
+  let vidBlocks = [];
+  function vidBlockClean(b) {
+    b = b && typeof b === 'object' ? b : {};
+    const num = (v, lo, hi, d) => { v = parseFloat(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    const times = Array.isArray(b.times)
+      ? b.times.filter(t => Array.isArray(t) && t.length === 2).map(([a, z]) => [num(a, 0, 36000, 0), num(z, 0, 36000, 5)])
+      : [];
+    return {
+      text: typeof b.text === 'string' ? b.text : '',
+      font: typeof b.font === 'string' && b.font ? b.font : 'auto',
+      weight: ['400', '600', '700'].indexOf(String(b.weight)) >= 0 ? String(b.weight) : '700',
+      size: num(b.size, 20, 400, 80),
+      color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffffff',
+      x: num(b.x, -50, 50, 0), y: num(b.y, 0, 100, 50),
+      fade: b.fade !== false,
+      times: times.length ? times : [[0, 5]]
+    };
+  }
+  // how much a block shows at video time v: 0 hidden, 1 fully; with "Fade in
+  // and out" it comes and goes over 0.3 s
+  function vidBlockAlpha(b, v) {
+    let a = 0;
+    for (const [from, to] of b.times) {
+      if (!(to > from) || v < from || v > to) continue;
+      a = Math.max(a, b.fade ? Math.min(1, (v - from) / 0.3, (to - v) / 0.3) : 1);
+    }
+    return Math.max(0, Math.min(1, a));
+  }
+  function drawVidBlocks(c, ctx, v, strength) {
+    if (!vidBlocks.length) return;
+    const sc = vidScale(c), ts = vidTextStyle(c);
+    for (const b of vidBlocks) {
+      const a = vidBlockAlpha(b, v) * strength;
+      if (a <= 0.004 || !b.text.trim()) continue;
+      const px = Math.max(6, Math.round(sc * b.size));
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.font = b.weight + ' ' + px + 'px ' + vidFontStack(b.font);
+      // each line of the text its own row, wrapped where it is wider than the frame
+      const rows = [];
+      for (const para of b.text.split('\n')) {
+        const toks = para.split(/\s+/).filter(Boolean).map(t => ({ text: t }));
+        if (toks.length) rows.push(...vidWrap(ctx, toks, c.width * 0.9)); else rows.push([]);
+      }
+      const rowH = px * 1.4, total = rows.length * rowH;
+      const cx = c.width / 2 + c.width * b.x / 100;
+      let top = c.height * b.y / 100 - total / 2;
+      const spaceW = ctx.measureText(' ').width;
+      for (const row of rows) {
+        const rw = row.reduce((s, tk) => s + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
+        let x = cx - rw / 2;
+        for (const tk of row) {
+          vidPaint(ctx, tk.text, x, top + rowH / 2, hexA(b.color, a), a, ts, null, 0);
+          x += ctx.measureText(tk.text + ' ').width;
+        }
+        top += rowH;
+      }
+      ctx.restore();
+    }
+  }
+  // a font list, as the other font lists have it
+  function vidFontOptionsInto(sel, value) {
+    sel.innerHTML = '';
+    const add = (v, label) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = label;
+      sel.appendChild(o);
+    };
+    VID_FONT_LIST.forEach(f => { if (!(vidServedOnly && f.device)) add(f.id, f.name); });
+    vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
+    sel.value = [...sel.options].some(o => o.value === value) ? value : 'auto';
+  }
+  const vidSecs = s => String(Math.round(s * 10) / 10);
+  function vidBlocksChanged() { saveLocal(); vidFrameCheckSoon(); }
+  function renderVidBlocks() {
+    const box = $('vidBlocks');
+    box.innerHTML = '';
+    vidBlocks.forEach((b, bi) => {
+      const el = document.createElement('div');
+      el.className = 'vid-block';
+      el.dataset.bi = bi;
+      el.innerHTML =
+        '<div class="vid-block-head"><b>Text block ' + (bi + 1) + '</b>' +
+        '<button class="icon-btn" data-act="del" title="Remove this text block" aria-label="Remove this text block">' + ic('trash') + '</button></div>' +
+        '<textarea data-k="text" placeholder="The text — Enter starts a new line"></textarea>' +
+        '<div class="vid-block-times"></div>' +
+        '<button data-act="addtime" title="Show this text block at another time too" style="width:100%;margin-top:6px;">' + ic('plus') + 'Add a time</button>' +
+        '<label class="hint" style="margin-top:8px;">Font</label>' +
+        '<select data-k="font" style="width:100%;" aria-label="Font"></select>' +
+        '<select data-k="weight" style="width:100%;margin-top:6px;" aria-label="Weight">' +
+        '<option value="400">Weight: regular</option><option value="600">Weight: semi-bold</option>' +
+        '<option value="700">Weight: bold</option></select>' +
+        '<label class="hint" style="margin-top:6px;">Text size</label>' +
+        '<input type="range" data-k="size" min="20" max="400" step="1">' +
+        '<label class="hint">Across (−50 left … 50 right)</label>' +
+        '<input type="range" data-k="x" min="-50" max="50" step="1">' +
+        '<label class="hint">Down (% of the frame)</label>' +
+        '<input type="range" data-k="y" min="0" max="100" step="1">' +
+        '<div class="vid-colors" style="margin-top:6px;"><div><label class="hint">Colour</label>' +
+        '<input type="color" data-k="color"></div></div>' +
+        '<label class="toggle"><span>Fade in and out<small>Over 0.3 s, as it comes and goes.</small></span>' +
+        '<input type="checkbox" data-k="fade" role="switch"></label>';
+      el.querySelector('[data-k="text"]').value = b.text;
+      vidFontOptionsInto(el.querySelector('[data-k="font"]'), b.font);
+      el.querySelector('[data-k="weight"]').value = b.weight;
+      el.querySelector('[data-k="size"]').value = b.size;
+      el.querySelector('[data-k="x"]').value = b.x;
+      el.querySelector('[data-k="y"]').value = b.y;
+      el.querySelector('[data-k="color"]').value = b.color;
+      el.querySelector('[data-k="fade"]').checked = b.fade;
+      const times = el.querySelector('.vid-block-times');
+      b.times.forEach((tm, ti) => {
+        const row = document.createElement('div');
+        row.className = 'vid-block-time';
+        row.dataset.ti = ti;
+        row.innerHTML =
+          '<span>From</span><input type="number" min="0" step="0.1" data-t="0" aria-label="Show from, in seconds of the video">' +
+          '<button data-now="0" title="Show this time from where the preview is now">Now</button>' +
+          '<span>to</span><input type="number" min="0" step="0.1" data-t="1" aria-label="Show until, in seconds of the video">' +
+          '<button data-now="1" title="Show this time until where the preview is now">Now</button>' +
+          (b.times.length > 1 ? '<button class="icon-btn" data-deltime title="Remove this time" aria-label="Remove this time">' + ic('x') + '</button>' : '');
+        row.querySelector('[data-t="0"]').value = vidSecs(tm[0]);
+        row.querySelector('[data-t="1"]').value = vidSecs(tm[1]);
+        times.appendChild(row);
+      });
+      box.appendChild(el);
+    });
+    attachSliderNumbers(box);
+  }
+  // one listener for every block's controls
+  function wireVidBlocks() {
+    const box = $('vidBlocks');
+    const blockOf = el => {
+      const card = el.closest('.vid-block');
+      return card ? vidBlocks[+card.dataset.bi] : null;
+    };
+    box.addEventListener('input', e => {
+      const el = e.target, b = blockOf(el);
+      if (!b) return;
+      const k = el.dataset.k;
+      if (k === 'text' || k === 'font' || k === 'weight' || k === 'color') b[k] = el.value;
+      else if (k === 'fade') b.fade = el.checked;
+      else if (k === 'size' || k === 'x' || k === 'y') b[k] = +el.value;
+      else if (el.dataset.t !== undefined) {
+        const v = parseFloat(el.value);
+        if (!isFinite(v)) return;                   // mid-typing
+        b.times[+el.closest('.vid-block-time').dataset.ti][+el.dataset.t] = Math.max(0, v);
+      } else return;
+      vidBlocksChanged();
+    });
+    box.addEventListener('change', e => {
+      if (e.target.dataset.k === 'fade') { blockOf(e.target).fade = e.target.checked; vidBlocksChanged(); }
+    });
+    box.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const b = blockOf(btn);
+      if (!b) return;
+      if (btn.dataset.act === 'del') {
+        vidBlocks.splice(vidBlocks.indexOf(b), 1);
+        renderVidBlocks();
+        toast('Text block removed');
+      } else if (btn.dataset.act === 'addtime') {
+        const last = b.times[b.times.length - 1];
+        const from = Math.round(Math.max(vidVideoNow(), last ? last[1] : 0) * 10) / 10;
+        b.times.push([from, from + 5]);
+        renderVidBlocks();
+      } else if (btn.dataset.now !== undefined) {
+        const row = btn.closest('.vid-block-time'), j = +btn.dataset.now;
+        const v = Math.round(vidVideoNow() * 10) / 10;
+        b.times[+row.dataset.ti][j] = v;
+        row.querySelector('[data-t="' + j + '"]').value = vidSecs(v);
+      } else if (btn.hasAttribute('data-deltime')) {
+        b.times.splice(+btn.closest('.vid-block-time').dataset.ti, 1);
+        renderVidBlocks();
+      } else return;
+      vidBlocksChanged();
+    });
+    $('vidBlockAdd').addEventListener('click', () => {
+      const now = Math.round(vidVideoNow() * 10) / 10;
+      vidBlocks.push(vidBlockClean({ text: '', times: [[now, now + 5]] }));
+      renderVidBlocks();
+      const cards = $('vidBlocks').querySelectorAll('.vid-block');
+      const ta = cards[cards.length - 1].querySelector('textarea');
+      ta.focus();
+      vidBlocksChanged();
+    });
+  }
+
+  // ---- each line's widths, its Gujarati's and its English's, dragged on the preview ----
   // canvas pixels per screen pixel: the preview is drawn scaled down to fit
   function vidScreenK(c) {
     const r = c.getBoundingClientRect();
     return r.width ? c.width / r.width : 1;
   }
-  // where a line's two handles are drawn: at its width's edges, kept inside the frame
+  // where a block's two handles are drawn: at its width's edges, kept inside the frame
   function vidGuideEdges(c, b) {
-    const half = c.width * vidLineW(b.lines[0]) / 200, m = 8 * vidScreenK(c);   // the width now, not when drawn
+    const half = c.width * vidLineW(b.line, b.en) / 200, m = 8 * vidScreenK(c);   // the width now, not when drawn
     const keep = x => Math.max(m, Math.min(c.width - m, x));
     return { l: keep(b.cx - half), r: keep(b.cx + half) };
   }
-  // the line whose handles show: the one being dragged, else the one the
+  // the unit whose handles show: the one being dragged, else the one the
   // mouse is over (or the line being read, the mouse anywhere on the preview),
   // else for a few seconds the one a finger last touched
-  function vidGuideBox() {
-    if (vidGuideCanvas !== vidCanvas || vidRecording || vidRendering) return null;
-    const find = u => (u >= 0 && vidGuideBoxes.find(b => b.u === u)) || null;
-    if (vidGuide.drag) return find(vidGuide.drag.u);
-    if (vidGuide.hover !== -1) return find(vidGuide.hover === -2 ? vidFocusUnit : vidGuide.hover);
-    if (performance.now() < vidGuide.until) return find(vidGuide.picked) || find(vidFocusUnit);
-    return null;
+  function vidGuideUnit() {
+    if (vidGuideCanvas !== vidCanvas || vidRecording || vidRendering) return -1;
+    const has = u => u >= 0 && vidGuideBoxes.some(b => b.u === u);
+    if (vidGuide.drag) return has(vidGuide.drag.u) ? vidGuide.drag.u : -1;
+    if (vidGuide.hover !== -1) {
+      const u = vidGuide.hover === -2 ? vidFocusUnit : vidGuide.hover;
+      return has(u) ? u : -1;
+    }
+    if (performance.now() < vidGuide.until) {
+      if (has(vidGuide.picked)) return vidGuide.picked;
+      if (has(vidFocusUnit)) return vidFocusUnit;
+    }
+    return -1;
   }
-  // which handle is at (x, y), in canvas pixels — the shown line's first
+  const vidSameBlock = (a, b) => !!a && !!b && a.line === b.line && a.en === b.en;
+  // which handle is at (x, y), in canvas pixels — the shown unit's first
   function vidGuideHit(c, x, y, tol) {
-    const shown = vidGuideBox();
-    const order = shown ? [shown].concat(vidGuideBoxes.filter(b => b !== shown)) : vidGuideBoxes;
+    const u = vidGuideUnit();
+    const order = vidGuideBoxes.filter(b => b.u === u).concat(vidGuideBoxes.filter(b => b.u !== u));
+    let best = null;
     for (const b of order) {
       if (y < b.top - tol || y > b.bottom + tol) continue;
       const e = vidGuideEdges(c, b);
-      const dl = Math.abs(x - e.l), dr = Math.abs(x - e.r);
-      if (Math.min(dl, dr) <= tol) return { b, side: dl <= dr ? -1 : 1 };
+      const dl = Math.abs(x - e.l), dr = Math.abs(x - e.r), d = Math.min(dl, dr);
+      // the nearer of two blocks whose margins touch (a Gujarati line and its English)
+      const dy = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0;
+      if (d <= tol && (!best || dy < best.dy || (dy === best.dy && d < best.d)))
+        best = { b, side: dl <= dr ? -1 : 1, d, dy };
+      if (best && best.dy === 0 && b.u === u) break;
     }
-    return null;
+    return best;
   }
-  // the line under (x, y), in canvas pixels
+  // the unit under (x, y), in canvas pixels
   function vidGuideLineAt(y) {
     const b = vidGuideBoxes.find(b => y >= b.top && y <= b.bottom);
     return b ? b.u : -1;
   }
   function vidDrawGuides(c, ctx) {
-    const b = vidGuideBox();
-    if (!b) return;
-    const k = vidScreenK(c), e = vidGuideEdges(c, b);
-    const top = b.top - 6 * k, bottom = b.bottom + 6 * k, mid = (b.top + b.bottom) / 2;
-    const hot = vidGuide.drag ? vidGuide.drag.side : (vidGuide.hot && vidGuide.hot.b.u === b.u ? vidGuide.hot.side : 0);
+    const u = vidGuideUnit();
+    if (u < 0) return;
+    const k = vidScreenK(c);
+    const held = vidGuide.drag, hot = held ? held : vidGuide.hot && vidGuide.hot.b;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-    ctx.lineWidth = 1.5 * k;
-    ctx.setLineDash([6 * k, 5 * k]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-    for (const x of [e.l, e.r]) {
-      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    [[e.l, -1], [e.r, 1]].forEach(([x, side]) => {
-      const w = 12 * k, h = Math.min(40 * k, Math.max(22 * k, bottom - top));
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      vidRoundRect(ctx, x - w / 2 - k, mid - h / 2 - k, w + 2 * k, h + 2 * k, 6 * k);
-      ctx.fillStyle = side === hot ? '#38bdf8' : '#ffffff';
-      vidRoundRect(ctx, x - w / 2, mid - h / 2, w, h, 5 * k);
-    });
-    // how wide, while it is held or pointed at
-    if (vidGuide.drag || hot) {
-      const label = vidLineW(b.lines[0]) + '%';
-      ctx.font = '600 ' + Math.round(13 * k) + 'px system-ui, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const lw = ctx.measureText(label).width + 14 * k, lh = 22 * k;
-      const ly = Math.max(lh / 2 + 2 * k, top - lh / 2 - 4 * k);
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      vidRoundRect(ctx, b.cx - lw / 2, ly - lh / 2, lw, lh, 6 * k);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, b.cx, ly);
+    for (const b of vidGuideBoxes) {
+      if (b.u !== u) continue;
+      const e = vidGuideEdges(c, b);
+      const top = b.top - 4 * k, bottom = b.bottom + 4 * k, mid = (b.top + b.bottom) / 2;
+      const isHot = vidSameBlock(hot, b);
+      const hotSide = isHot ? (held ? held.side : vidGuide.hot.side) : 0;
+      // the English's handles are blue, the Gujarati's white
+      const col = b.en ? '#93c5fd' : '#ffffff';
+      ctx.lineWidth = 1.5 * k;
+      ctx.setLineDash([6 * k, 5 * k]);
+      ctx.strokeStyle = b.en ? 'rgba(147,197,253,0.85)' : 'rgba(255,255,255,0.8)';
+      for (const x of [e.l, e.r]) {
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      [[e.l, -1], [e.r, 1]].forEach(([x, side]) => {
+        const w = 12 * k, h = Math.min(40 * k, Math.max(18 * k, bottom - top));
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        vidRoundRect(ctx, x - w / 2 - k, mid - h / 2 - k, w + 2 * k, h + 2 * k, 6 * k);
+        ctx.fillStyle = side === hotSide ? '#38bdf8' : col;
+        vidRoundRect(ctx, x - w / 2, mid - h / 2, w, h, 5 * k);
+      });
+      // how wide, while it is held or pointed at
+      if (isHot) {
+        const label = (b.en ? 'English ' : 'Gujarati ') + vidLineW(b.line, b.en) + '%';
+        ctx.font = '600 ' + Math.round(13 * k) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const lw = ctx.measureText(label).width + 14 * k, lh = 22 * k;
+        const ly = Math.max(lh / 2 + 2 * k, top - lh / 2 - 4 * k);
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        vidRoundRect(ctx, b.cx - lw / 2, ly - lh / 2, lw, lh, 6 * k);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, b.cx, ly);
+      }
     }
     ctx.restore();
   }
-  // set the width of every line in a unit; 90% is no width of its own
-  function vidSetUnitWidth(lines, w) {
+  // a line's own width, its Gujarati's or its English's; the width every line
+  // has is no width of its own
+  function vidSetLineWidth(line, en, w) {
     w = Math.round(Math.max(VID_LINE_W_MIN, Math.min(100, w)));
-    for (const l of lines) { if (w === VID_LINE_W) delete lineWidth[l]; else lineWidth[l] = w; }
+    const m = en ? lineWidthEn : lineWidth;
+    if (w === vidAllW(en)) delete m[line]; else m[line] = w;
+    vidGuide.last = line;
     vidRefreshWidthNote();
     return w;
   }
   function vidRefreshWidthNote() {
-    const n = Object.keys(lineWidth).length;
-    $('vidWidthNote').textContent = n ? n + (n === 1 ? ' line has' : ' lines have') + ' a width of its own.' : '';
+    const n = new Set(Object.keys(lineWidth).concat(Object.keys(lineWidthEn))).size;
+    $('vidWidthNote').textContent = n ? n + (n === 1 ? ' line has' : ' lines have') + ' widths of its own.' : '';
     $('vidWidthReset').disabled = !n;
+    const l = vidGuide.last;
+    const show = l >= 0 && l < lineCount;
+    $('vidWidthAll').hidden = !show;
+    if (show) $('vidWidthAll').textContent = 'Line ' + (l + 1) + '\u2019s widths for every line (Gujarati ' +
+      vidLineW(l) + '%, English ' + vidLineW(l, true) + '%)';
   }
 
   function vidLoop() {
     if (!vidLoopOn) return;
     vidSyncBgPreview();
     initVidCanvas();
-    const t = player.currentTime - offsetVal();
     const now = performance.now();
     const dt = vidLastFrame ? Math.min(100, now - vidLastFrame) : 16;
     vidLastFrame = now;
+    if (vidRecording) vidVClock = null;              // a recording is the song alone
+    else vidTickClock(dt);
+    // the song's clock: in the extra time before it, below 0; after it, past its end
+    const t = (vidVClock !== null ? vidVClock - vidLeadIn() : player.currentTime) - offsetVal();
+    vidEndAt = (vidSongDur() ? vidSongDur() + vidTailOut() : Infinity) - offsetVal();
     const fr = vidAdvance(t, now, dt);
     drawVidFrame(vidCanvas, vidCtx, fr.st, fr.roll, fr.bright, t);
     // the width handles are drawn on the preview only — never into a video
@@ -8689,15 +9188,18 @@
     // geometry of the frame just drawn — handy when checking the scroll
     window.__vidDebug = { scroll: vidScroll, focus: vidFocus, page: vidPageY, boxes: vidBoxes, line: fr.st.line,
                           n: ((window.__vidDebug && window.__vidDebug.n) || 0) + 1 };
-    // transport: scrub position, clock and the play icon
+    // transport: scrub position, clock and the play icon — over the whole
+    // video, the extra time before and after the song included
     const dur = isFinite(player.duration) ? player.duration : 0;
+    const vLen = vidRecording ? dur : vidVideoLen(), vNow = vidRecording ? player.currentTime : vidVideoNow();
     if (!vidSeeking) {
-      const v = String(dur ? Math.round(player.currentTime / dur * 1000) : 0);
+      const v = String(vLen ? Math.round(vNow / vLen * 1000) : 0);
       if ($('vidSeek').value !== v) $('vidSeek').value = v;
     }
-    const clock = fmtClock(player.currentTime || 0) + ' / ' + fmtClock(dur);
+    const clock = fmtClock(vNow || 0) + ' / ' + fmtClock(vLen);
     if ($('vidTime').textContent !== clock) $('vidTime').textContent = clock;
-    setIcon($('vidPlayBtn'), player.paused ? 'play' : 'pause', player.paused ? 'Play' : 'Pause', true);
+    const going = vidVClock !== null ? vidVPlaying : !player.paused;
+    setIcon($('vidPlayBtn'), going ? 'pause' : 'play', going ? 'Pause' : 'Play', true);
     if (vidRecording) vidRecFrames++;
     if (vidRecording && dur > 0) {
       const pct = Math.min(100, player.currentTime / dur * 100);
@@ -8775,7 +9277,7 @@
   // How big the file can get at a bitrate, the sound included. An encoder
   // spends less where the picture does not need it, so this is the most.
   function vidRateSize(mbps) {
-    const dur = isFinite(player.duration) ? player.duration : 0;
+    const dur = vidSongDur() ? vidVideoLen() : 0;       // the extra time before and after included
     if (!dur || !mbps) return '';
     const mb = (mbps * 1e6 + 320e3) * dur / 8e6;
     return 'up to ' + (mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : Math.round(mb) + ' MB');
@@ -9118,6 +9620,7 @@
   }
 
   function closeVideoModal() {
+    vidVClock = null; vidVPlaying = false;     // the extra time is the video panel's alone
     vidCloseSheet();
     if (vidFullscreenOn()) toggleVidFullscreen();
     if (vidRendering) vidCancelled = true;      // abandon a frame-by-frame render
@@ -9409,6 +9912,17 @@
       titleColor: $('vidTitleColor').value, titleGlowColor: $('vidTitleGlowColor').value,
       titlePos: $('vidTitlePos').value, titlePosY: +$('vidTitlePosY').value,
       titlePosX: +$('vidTitlePosX').value, titleWidth: +$('vidTitleWidth').value,
+      titleFade: $('vidTitleFade').checked, titleGlowSpread: +$('vidTitleGlowSpread').value,
+      titleShadow: +$('vidTitleShadow').value, titleShadowDark: +$('vidTitleShadowDark').value,
+      titleShadowX: +$('vidTitleShadowX').value, titleShadowY: +$('vidTitleShadowY').value,
+      titleShadowColor: $('vidTitleShadowColor').value, titleStroke: +$('vidTitleStroke').value,
+      titleStrokeColor: $('vidTitleStrokeColor').value, titleRotate: +$('vidTitleRotate').value,
+      endFade: $('vidEndFade').value, endFadeLen: +$('vidEndFadeLen').value,
+      leadIn: +$('vidLeadIn').value, tailOut: +$('vidTailOut').value,
+      blocks: vidBlocks.map(b => Object.assign({}, b, { times: b.times.map(t => t.slice()) })),
+      gjWidth: +$('vidGjWidth').value, enWidth: +$('vidEnWidth').value,
+      wmFont: $('vidWmFont').value, wmWeight: $('vidWmWeight').value, wmTextSize: +$('vidWmTextSize').value,
+      wmOpacity: +$('vidWmOpacity').value, wmColor: $('vidWmColor').value,
       wmText: $('vidWmText').value, wmSize: +$('vidWmSize').value,
       wmPos: $('vidWmPos').value, wmMode: $('vidWmMode').value, logoPos: $('vidLogoPos').value
     };
@@ -9502,6 +10016,43 @@
       $('vidTitlePosX').value = 0;
       $('vidTitleWidth').value = VID_LINE_W;
     }
+    // the title's shadow, outline, glow spread and turn: a project saved before
+    // the title had them (v7.1 and older) drew it with the lyrics' — and no turn
+    if (v.titleShadow != null) {
+      if (v.titleGlowSpread != null) $('vidTitleGlowSpread').value = v.titleGlowSpread;
+      $('vidTitleShadow').value = v.titleShadow;
+      if (v.titleShadowDark != null) $('vidTitleShadowDark').value = v.titleShadowDark;
+      if (v.titleShadowX != null) $('vidTitleShadowX').value = v.titleShadowX;
+      if (v.titleShadowY != null) $('vidTitleShadowY').value = v.titleShadowY;
+      if (v.titleShadowColor) $('vidTitleShadowColor').value = v.titleShadowColor;
+      if (v.titleStroke != null) $('vidTitleStroke').value = v.titleStroke;
+      if (v.titleStrokeColor) $('vidTitleStrokeColor').value = v.titleStrokeColor;
+      if (v.titleRotate != null) $('vidTitleRotate').value = v.titleRotate;
+    } else if (v.size != null || v.font || v.active || v.titleSize != null) {
+      [['vidTitleGlowSpread', 'vidGlowSpread'], ['vidTitleShadow', 'vidShadow'],
+       ['vidTitleShadowDark', 'vidShadowDark'], ['vidTitleShadowX', 'vidShadowX'],
+       ['vidTitleShadowY', 'vidShadowY'], ['vidTitleShadowColor', 'vidShadowColor'],
+       ['vidTitleStroke', 'vidStroke'], ['vidTitleStrokeColor', 'vidStrokeColor']]
+        .forEach(([to, from]) => { $(to).value = $(from).value; });
+      $('vidTitleRotate').value = 0;
+    }
+    $('vidTitleFade').checked = !!v.titleFade;     // off unless chosen
+    if (['off', 'text', 'black'].indexOf(v.endFade) >= 0) $('vidEndFade').value = v.endFade;
+    if (v.endFadeLen != null) $('vidEndFadeLen').value = v.endFadeLen;
+    $('vidLeadIn').value = v.leadIn != null ? v.leadIn : 0;
+    $('vidTailOut').value = v.tailOut != null ? v.tailOut : 0;
+    vidBlocks = Array.isArray(v.blocks) ? v.blocks.map(vidBlockClean) : [];
+    renderVidBlocks();
+    if (v.gjWidth != null) $('vidGjWidth').value = v.gjWidth;
+    if (v.enWidth != null) $('vidEnWidth').value = v.enWidth;
+    // the watermark's text: a project saved before it had a font of its own
+    // drew it in the Gujarati line's, semi-bold, white at half strength
+    if (v.wmFont) vidWantWmFont = v.wmFont;
+    else if (v.font) vidWantWmFont = v.font;
+    if (v.wmWeight) $('vidWmWeight').value = v.wmWeight;
+    if (v.wmTextSize != null) $('vidWmTextSize').value = v.wmTextSize;
+    if (v.wmOpacity != null) $('vidWmOpacity').value = v.wmOpacity;
+    if (v.wmColor) $('vidWmColor').value = v.wmColor;
     refreshFontSelects();
     if (v.wmText != null) $('vidWmText').value = v.wmText;
     if (v.wmSize != null) $('vidWmSize').value = v.wmSize;
@@ -9605,14 +10156,31 @@
   });
 
   $('videoBtn').addEventListener('click', () => { $('menuPanel').classList.remove('open'); openVideoModal(); });
+  $('sideVideoBtn').addEventListener('click', openVideoModal);
   $('videoClose').addEventListener('click', closeVideoModal);
-  $('vidPlayBtn').addEventListener('click', togglePlay);
+  $('vidPlayBtn').addEventListener('click', vidTogglePlay);
   $('vidRestartBtn').addEventListener('click', () => {
     if (vidRecording) return;
+    // from the very start of the video: the extra time before the song first
+    if (vidLeadIn() > 0) {
+      player.pause();
+      player.currentTime = 0;
+      vidVClock = 0; vidVPlaying = true;
+      return;
+    }
+    vidVClock = null; vidVPlaying = false;
     player.currentTime = 0;
     const p = player.play();
     if (p && p.catch) p.catch(() => {});
   });
+  // the song over, the preview runs on through the extra time after it
+  player.addEventListener('ended', () => {
+    if (vidRecording || !$('videoModal').classList.contains('show') || vidTailOut() <= 0) return;
+    vidVClock = vidLeadIn() + vidSongDur(); vidVPlaying = true;
+  });
+  // the song played or moved by hand: the preview follows it again
+  player.addEventListener('play', () => { if (vidVClock !== null) { vidVClock = null; vidVPlaying = false; } });
+  wireVidBlocks();
   $('vidTabs').addEventListener('click', e => {
     const tab = e.target.closest('.vid-tab');
     if (!tab) return;
@@ -9625,8 +10193,9 @@
   $('vidSeek').addEventListener('input', () => {
     if (vidRecording) return;           // scrubbing would corrupt the capture
     vidSeeking = true;
-    const dur = isFinite(player.duration) ? player.duration : 0;
-    if (dur) player.currentTime = (+$('vidSeek').value / 1000) * dur;
+    // over the whole video: the extra time before and after the song included
+    const len = vidVideoLen();
+    if (len) vidSeekVideo((+$('vidSeek').value / 1000) * len);
   });
   ['change', 'pointerup', 'pointercancel', 'blur'].forEach(ev =>
     $('vidSeek').addEventListener(ev, () => { vidSeeking = false; }));
@@ -9677,7 +10246,7 @@
       }
       const hit = vidGuideHit(c, p.x, p.y, tol(e));
       if (hit) {
-        vidGuide.drag = { u: hit.b.u, side: hit.side, lines: hit.b.lines, cx: hit.b.cx, moved: false };
+        vidGuide.drag = { u: hit.b.u, side: hit.side, line: hit.b.line, en: hit.b.en, cx: hit.b.cx, moved: false };
       } else {
         drag = { x: e.clientX, y: e.clientY, px: num('vidPosX'), py: num('vidPosY'), moved: false };
       }
@@ -9691,8 +10260,8 @@
         const g = vidGuide.drag;
         // lines are centred, so the width is twice the distance from the centre
         const w = Math.abs(p.x - g.cx) * 2 / c.width * 100;
-        const was = vidLineW(g.lines[0]);
-        if (vidSetUnitWidth(g.lines, w) !== was) { g.moved = true; vidFrameCheckSoon(); }
+        const was = vidLineW(g.line, g.en);
+        if (vidSetLineWidth(g.line, g.en, w) !== was) { g.moved = true; vidFrameCheckSoon(); }
         vidGuide.until = performance.now() + 5000;
         return;
       }
@@ -9733,9 +10302,8 @@
         vidGuide.drag = null;
         if (g.moved) {
           saveLocal();
-          toast((g.lines.length > 1 ? 'Lines ' + (g.lines[0] + 1) + '–' + (g.lines[g.lines.length - 1] + 1)
-                                    : 'Line ' + (g.lines[0] + 1)) +
-                ' — ' + vidLineW(g.lines[0]) + '% of the frame wide');
+          toast('Line ' + (g.line + 1) + (g.en ? ', English' : ', Gujarati') + ' — ' +
+                vidLineW(g.line, g.en) + '% of the frame wide');
         }
       } else if (drag) {
         if (drag.moved) toast('Text placed — ' + Math.round(num('vidPosX')) + '% across, ' +
@@ -9749,26 +10317,41 @@
     c.addEventListener('pointerleave', e => {
       if (e.pointerType === 'mouse' && !drag && !vidGuide.drag) { vidGuide.hover = -1; vidGuide.hot = null; }
     });
-    // double-click (or double-tap) a handle: the line back to 90%
+    // double-click (or double-tap) a handle: that line back to the width every line has
     c.addEventListener('dblclick', e => {
       if (busy()) return;
       const p = at(e);
       const hit = vidGuideHit(c, p.x, p.y, 22 * vidScreenK(c));
       if (!hit) return;
-      vidSetUnitWidth(hit.b.lines, VID_LINE_W);
+      const w = vidSetLineWidth(hit.b.line, hit.b.en, vidAllW(hit.b.en));
       vidFrameCheckSoon();
       saveLocal();
-      toast('Line ' + (hit.b.lines[0] + 1) + ' back to ' + VID_LINE_W + '% of the frame wide');
+      toast('Line ' + (hit.b.line + 1) + (hit.b.en ? ', English' : ', Gujarati') + ' back to ' + w + '% of the frame wide');
     });
     idleLook();
   })();
   $('vidWidthReset').addEventListener('click', () => {
     if (vidRendering || vidRecording) { toast('Stop the export first', true); return; }
-    lineWidth = {};
+    lineWidth = {}; lineWidthEn = {};
     vidRefreshWidthNote();
     vidFrameCheckSoon();
     saveLocal();
-    toast('Every line back to ' + VID_LINE_W + '% of the frame wide');
+    toast('Every line back to Gujarati ' + vidAllW() + '%, English ' + vidAllW(true) + '%');
+  });
+  // the widths of the line last dragged, for every line: they become the
+  // width every line has, and no line keeps widths of its own
+  $('vidWidthAll').addEventListener('click', () => {
+    if (vidRendering || vidRecording) { toast('Stop the export first', true); return; }
+    const l = vidGuide.last;
+    if (!(l >= 0 && l < lineCount)) return;
+    const gw = vidLineW(l), ew = vidLineW(l, true);
+    $('vidGjWidth').value = gw; $('vidEnWidth').value = ew;
+    lineWidth = {}; lineWidthEn = {};
+    syncSliderNumbers($('vidSettingsCol'));
+    vidRefreshWidthNote();
+    vidFrameCheckSoon();
+    saveLocal();
+    toast('Every line: Gujarati ' + gw + '%, English ' + ew + '% of the frame wide');
   });
 
   $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
@@ -9867,7 +10450,12 @@
    'vidShadow', 'vidShadowDark', 'vidShadowX', 'vidShadowY', 'vidShadowColor',
    'vidStroke', 'vidStrokeColor', 'vidTitle',
    'vidTitleFont', 'vidTitleWeight', 'vidTitleSize', 'vidTitleGlow', 'vidTitleColor', 'vidTitleGlowColor',
-   'vidTitlePos', 'vidTitlePosY', 'vidTitlePosX', 'vidTitleWidth', 'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
+   'vidTitlePos', 'vidTitlePosY', 'vidTitlePosX', 'vidTitleWidth', 'vidTitleFade', 'vidTitleGlowSpread',
+   'vidTitleShadow', 'vidTitleShadowDark', 'vidTitleShadowX', 'vidTitleShadowY', 'vidTitleShadowColor',
+   'vidTitleStroke', 'vidTitleStrokeColor', 'vidTitleRotate', 'vidEndFade', 'vidEndFadeLen',
+   'vidLeadIn', 'vidTailOut',
+   'vidGjWidth', 'vidEnWidth', 'vidWmFont', 'vidWmWeight', 'vidWmTextSize', 'vidWmOpacity', 'vidWmColor',
+   'vidWmText', 'vidWmSize', 'vidWmPos', 'vidWmMode',
    'vidLogoPos']
     .forEach(id => $(id).addEventListener('input', () => {
       if (id === 'vidFormat' || id === 'vidQuality') { initVidCanvas(); refreshLogoUI(); }
@@ -9878,6 +10466,7 @@
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       if (id === 'vidTitlePos') vidShowSlider('vidTitlePosY', $('vidTitlePos').value === 'custom');
+      if (id === 'vidGjWidth' || id === 'vidEnWidth') vidRefreshWidthNote();
       vidFrameCheckSoon();
       saveLocal();
     }));
@@ -9965,7 +10554,7 @@
       joins: Object.keys(lineJoin).filter(l => lineJoin[l]).map(Number).sort((a, b) => a - b),
       review: lineReview,
       reviewHeard: paceHeard,
-      widths: lineWidth,
+      widths: lineWidth, widthsEn: lineWidthEn,
       lyricsKind, bookLyrics: bookText, bookEnglish: bookEn,
       video: vidSettings(),
       words: words.map(w => (w.ons
@@ -10021,12 +10610,14 @@
     paceHeard = {};
     if (d.reviewHeard && typeof d.reviewHeard === 'object' && !Array.isArray(d.reviewHeard))
       for (const l in d.reviewHeard) if (typeof d.reviewHeard[l] === 'string') paceHeard[+l] = d.reviewHeard[l];
-    lineWidth = {};
-    if (d.widths && typeof d.widths === 'object' && !Array.isArray(d.widths))
-      for (const l in d.widths) {
-        const w = Math.round(+d.widths[l]);
-        if (w >= VID_LINE_W_MIN && w <= 100) lineWidth[+l] = w;
-      }
+    const readW = m => {
+      const o = {};
+      if (m && typeof m === "object" && !Array.isArray(m))
+        for (const l in m) { const w = Math.round(+m[l]); if (vidOkW(w)) o[+l] = w; }
+      return o;
+    };
+    lineWidth = readW(d.widths);
+    lineWidthEn = readW(d.widthsEn);
     if (Array.isArray(d.joins)) for (const l of d.joins) lineJoin[l] = true;
     // displayGroups, the shape the kirtan-lyrics files use: 1-based line ids
     else if (Array.isArray(d.displayGroups))
@@ -10291,15 +10882,19 @@
       }
     }
     paceHeard = newHeard;
-    const newWidth = {};
-    if (keepStamps) {
-      for (const l in lineWidth) {
-        const li = +l;
-        if (li < pre) newWidth[li] = lineWidth[l];
-        else if (li >= oldLines.length - suf) newWidth[li + shift] = lineWidth[l];
+    const keepW = m => {
+      const o = {};
+      if (keepStamps) {
+        for (const l in m) {
+          const li = +l;
+          if (li < pre) o[li] = m[l];
+          else if (li >= oldLines.length - suf) o[li + shift] = m[l];
+        }
       }
-    }
-    lineWidth = newWidth;
+      return o;
+    };
+    lineWidth = keepW(lineWidth);
+    lineWidthEn = keepW(lineWidthEn);
     vidUnitsDirty();
     if (!keepStamps) {
       lyricsKind = 'book'; bookText = ''; bookEn = '';
@@ -10574,8 +11169,10 @@
   $('themeSel').addEventListener('change', e => setTheme(e.target.value));
   const WORD_SIZE_DEFAULT = 24;
   function setWordSize(px, save) {
-    px = Math.max(16, Math.min(64, Math.round(px) || WORD_SIZE_DEFAULT));
+    px = Math.max(12, Math.min(64, Math.round(px) || WORD_SIZE_DEFAULT));
     document.documentElement.style.setProperty('--word-size', px + 'px');
+    // smaller words bring the space around them down too, so zooming out shows more lines
+    document.documentElement.style.setProperty('--zk', String(Math.min(1, px / WORD_SIZE_DEFAULT)));
     $('sizeSlider').value = px;
     $('sizeVal').textContent = px;
     if (save) saveView();
@@ -10921,7 +11518,7 @@
     ['#versionBtn', 'N'], ['#sungVersionBtn, #enVersionBtn', 'N, then ← → to its tab'],
     ['#menuBtn', 'K'], ['#helpBtn', 'H'], ['#shortcutsBtn', '?'],
     ['#offsetBtn, #offsetChip', 'O'], ['#logoutBtn', '⇧Q'],
-    ['#exportBtn', 'X'], ['#videoBtn', 'V'], ['#saveProject', '⌘S / Ctrl+S'],
+    ['#exportBtn', 'X'], ['#videoBtn, #sideVideoBtn', 'V'], ['#saveProject', '⌘S / Ctrl+S'],
     ['#copyDataBtn', 'C'], ['#pasteDataBtn', '⇧V'],
     ['#clearBtn', '⇧⌫ (Shift+Backspace)'], ['#resetBtn', '⇧N'],
     ['#loadWordsBtn', '⌘↵ / Ctrl+Enter'], ['#lyricsFullBtn', 'F'], ['#lyricsEnFullBtn', '⇧F'],
@@ -10942,7 +11539,7 @@
     ['.reviewline', 'R (the next line worth a listen)'], ['.reviewdone', '⇧R (the line R last played)'],
     ['#previewClose', 'Esc'], ['#previewPlay', 'Space or ↵ Enter'],
     ['#videoClose', 'Esc'], ['#vidTabs .vid-tab', '1 2 3 4'],
-    ['#vidBgRemove, #vidWmRemove', '⌫ (on its tab)'], ['#vidWidthReset', 'W (on the Lines tab)'], ['#vidRecordBtn', '⌘↵ / Ctrl+Enter'],
+    ['#vidBgRemove, #vidWmRemove', '⌫ (on its tab)'], ['#vidWidthReset', 'W (on the Lines tab)'], ['#vidWidthAll', '⇧W (on the Lines tab)'], ['#vidBlockAdd', 'T (on the Extras tab)'], ['#vidRecordBtn', '⌘↵ / Ctrl+Enter'],
     ['#vidSheetCancel', 'Esc'], ['#vidSheetGo', '↵ Enter'], ['#vidCancelBtn', 'S'],
     ['#vidPlayBtn', 'Space or ↵ Enter'], ['#vidFullBtn', 'F'],
     ['#saveClose, #saveCancel', 'Esc'], ['#saveGo', '↵ Enter'],
@@ -11104,7 +11701,7 @@
       if (e.code === 'Escape') { e.preventDefault(); closeVideoModal(); return; }
       if (e.code === 'Enter' && mod) { e.preventDefault(); pressKey($('vidRecordBtn'), true); return; }
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); togglePlay(); }
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); vidTogglePlay(); }
       else if (!plain) return;
       else if (/^Digit[1-4]$/.test(e.code)) {
         e.preventDefault(); document.querySelectorAll('#vidTabs .vid-tab')[+e.code.slice(5) - 1].click();
@@ -11112,7 +11709,8 @@
       else if (e.code === 'Home') { e.preventDefault(); $('vidRestartBtn').click(); }
       else if (e.code === 'KeyF') { e.preventDefault(); $('vidFullBtn').click(); }
       else if (e.code === 'KeyS') { e.preventDefault(); pressKey($('vidCancelBtn'), true); }
-      else if (e.code === 'KeyW') { e.preventDefault(); pressKey($('vidWidthReset'), true); }
+      else if (e.code === 'KeyW') { e.preventDefault(); pressKey($(e.shiftKey ? 'vidWidthAll' : 'vidWidthReset'), true); }
+      else if (e.code === 'KeyT') { e.preventDefault(); pressKey($('vidBlockAdd'), true); }
       else if (e.code === 'Backspace' || e.code === 'Delete') {
         e.preventDefault(); pressKey($('vidBgRemove'), true) || pressKey($('vidWmRemove'), true);
       }

@@ -29,7 +29,9 @@ API (used by stamper.html; same-origin only):
                                       flamingo: whether Music Flamingo can listen
                                       here (sung_flamingo.py), and if not, why
     POST /api/align       → {job}     body: {audioName, audio: dataURL,
-                                             lyrics, separateVocals}
+                                             lyrics, separateVocals, aligner?, model?}
+                                      aligner: "mms" or "whisper" (default: MMS
+                                      when installed); model: the Whisper size
     POST /api/sung        → {job}     body: {audioName, audio: dataURL,
                                              lyrics (as the book prints them),
                                              english?, separateVocals, flamingo?}
@@ -111,6 +113,7 @@ else:
     ROOT = Path(__file__).resolve().parent
 MAX_BODY = 300 * 1024 * 1024  # generous cap for base64 audio uploads
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3"}
+ALLOWED_ALIGNERS = {"auto", "mms", "whisper"}
 
 ARGS = None
 JOBS = {}                     # id -> {status, progress, result, error}
@@ -239,6 +242,7 @@ def worker():
                 separate=separate,
                 progress=progress,
                 vocals=vocals,
+                aligner=payload.get("aligner") or "auto",
             )
             project = r["project"]
             project["audioName"] = payload.get("audioName") or project.get("audioName")
@@ -596,6 +600,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if payload.get("model") and payload["model"] not in ALLOWED_MODELS:
                 self._json(400, {"error": "unknown model"})
+                return
+            if payload.get("aligner") and payload["aligner"] not in ALLOWED_ALIGNERS:
+                self._json(400, {"error": "unknown aligner"})
+                return
+            if payload.get("aligner") == "mms" and not al.mms_available():
+                self._json(400, {"error": "the MMS aligner is not installed on the server "
+                                          "(pip install uroman) — choose a Whisper model"})
                 return
             if path == "/api/sung" and payload.get("flamingo"):
                 fs = flamingo_state()

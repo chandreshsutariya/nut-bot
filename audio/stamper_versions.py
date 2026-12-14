@@ -24,7 +24,46 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "7.1", "date": "10 December 2026", "title": "The title's own settings, and each line's own width",
+    {"v": "7.3", "date": "14 December 2026", "title": "Extra time before and after the song, and text blocks",
+     "notes": [
+         "Video, Extras → Extra time: the video can run longer than the song — up to a minute of silence "
+         "before it starts and after it ends — for a kirtan that starts or ends at once. The title, a text "
+         "block or the background fill it. The preview plays it, its scrub bar and clock cover it, and the "
+         "server's and the browser's exports have it (the sound padded with silence); a real-time recording is "
+         "the song's length only. The file size the export offers counts it.",
+         "Video, Extras → Text blocks (T): text of your own in the video, each block with its own font, weight, "
+         "size, colour, place (across and down) and fade in and out, shown from and to the times given — as "
+         "many times as wanted (Add a time), each time's start and end taken from the preview with Now. Times "
+         "are on the video's clock, the extra time included. Saved with the project.",
+         "The server decodes the song padded with the extra time (stamper_render.py); restart it after "
+         "updating.",
+     ]},
+    {"v": "7.2", "date": "14 December 2026", "title": "Widths for the Gujarati and the English, the title's full look, a fade at the end",
+     "notes": [
+         "Video, Lines → Line width: how wide every line's Gujarati and every line's English may run, each its "
+         "own slider (20–100%, 90 as before). On the preview the Gujarati and the English of a line each have "
+         "their own handles (white and blue) for widths of that line alone; a line of a group is sized on its "
+         "own. \"Line N's widths for every line\" (⇧W) makes the line last dragged the width of all; \"Every "
+         "line to the widths above\" (W) clears every line's own.",
+         "The title (Extras → Title text) has every text setting the lyrics have: besides font, weight, size, "
+         "colours, glow, place and width, now glow spread, shadow (size, darkness, offset, colour), outline "
+         "(thickness, colour) and rotation. Projects saved before take them from the lyrics' settings.",
+         "The title no longer fades out by default: it is there until the singing starts, then gone. \"Fade the "
+         "title out\" brings back the half-second fade.",
+         "Extras → Ending: no fade, the words fade out, or everything fades to black, over the video's last "
+         "seconds (0.5–10, 2 unless changed) — in the preview and every export.",
+         "The watermark's text has its own font, weight, size, colour and strength (Extras → Watermark & logo); "
+         "projects saved before keep the look they had.",
+         "Export video… is in the left panel too (Video), not only in the ⋮ menu; V as before.",
+         "Auto stamp asks which model: the MMS aligner (as before, recommended) or Whisper large-v3, medium, "
+         "small, base or tiny. The server takes \"aligner\" with /api/align; restart it after updating.",
+         "Making the words smaller (the A slider beside the lyrics) now shows more lines: the space around "
+         "each line and its buttons shrink with the words, and the words go down to 12 px.",
+         "The highlight moves softly from word to word: it fades in and out with the song (about 0.2 s, less on "
+         "short syllables) instead of jumping — on the stamping page, in the full preview and in the video, "
+         "every export the same.",
+     ]},
+    {"v": "7.1", "commit": "d11813d", "date": "10 December 2026", "title": "The title's own settings, and each line's own width",
      "notes": [
          "The video's title has settings of its own (Extras → Title text): font, weight, size, colour, glow "
          "colour, glow, position (centre, top, bottom or custom), sideways and width. Before, it took all of "

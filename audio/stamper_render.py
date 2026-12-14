@@ -693,9 +693,25 @@ def _prepare(job):
     rate = rate if rate in AAC_RATES else 48000
     job.channels = 1 if int(st.get("channels") or 2) == 1 else 2
     job.wav = job.dir / "song.wav"
+    # the extra time before and after the song (Extras → Extra time), in
+    # silence: the sound is padded here, so the frame count follows it
+    video = job.project.get("video") or {}
+
+    def secs(key):
+        try:
+            return min(600.0, max(0.0, float(video.get(key) or 0)))
+        except (TypeError, ValueError):
+            return 0.0
+    lead, tail = secs("leadIn"), secs("tailOut")
+    pad = []
+    if lead > 0:
+        pad.append(f"adelay=delays={round(lead * 1000)}:all=1")
+    if tail > 0:
+        pad.append(f"apad=pad_dur={tail:.3f}")
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", str(job.audio),
-                        "-map", "0:a:0", "-vn", "-ac", str(job.channels), "-ar", str(rate),
-                        "-c:a", "pcm_f32le", str(job.wav)], capture_output=True, text=True, timeout=600)
+                        "-map", "0:a:0", "-vn", "-ac", str(job.channels), "-ar", str(rate)]
+                       + (["-af", ",".join(pad)] if pad else [])
+                       + ["-c:a", "pcm_f32le", str(job.wav)], capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         raise ValueError("the song could not be decoded: " + (r.stderr.strip().splitlines() or ["?"])[-1])
     samples = _wav_samples(job.wav)
