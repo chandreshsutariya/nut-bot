@@ -24,6 +24,19 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "7.4", "date": "15 December 2026", "title": "Choose where a video is made, and the highlighted words' glow and shadow",
+     "notes": [
+         "Export video now asks where it is made, with the bitrate: on the server, in this browser frame by "
+         "frame, or recorded in real time — only what the page can do is offered. The Format tab's export list "
+         "has \"in this browser\" too, so a server that could make the video need not.",
+         "Text → Highlighted words — glow & shadow: the glow's strength on the words being sung; Glow behind the "
+         "shadow, so the shadow keeps its own colour instead of being tinted by the glow; and a shadow of their "
+         "own (size, darkness, colour) for the highlighted words alone. Projects made before look as they did.",
+         "The last word of the song (and the last English word) stayed lit only 0.4 s with the soft highlight; "
+         "it is lit until the song ends again, in the preview and in every export.",
+         "The background video played during the extra time in the exports but stood still on its first frame "
+         "in the preview; the preview now runs it on the video's clock too.",
+     ]},
     {"v": "7.3", "date": "14 December 2026", "title": "Extra time before and after the song, and text blocks",
      "notes": [
          "Video, Extras → Extra time: the video can run longer than the song — up to a minute of silence "

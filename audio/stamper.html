@@ -1952,6 +1952,7 @@
         </select>
         <select id="vidEngine" style="width:100%;margin-top:6px;">
           <option value="auto" selected>Export: frame by frame — best quality</option>
+          <option value="browser">Export: in this browser, frame by frame</option>
           <option value="realtime">Export: record in real time</option>
         </select>
         <div class="hint" id="vidQualityNote"></div>
@@ -2080,6 +2081,30 @@
             <div><label class="hint">Outline colour</label><input type="color" id="vidStrokeColor" value="#000000"></div>
           </div>
           <div class="hint">An outline keeps the words readable over busy backgrounds; the shadow lifts them off it.</div>
+        </details>
+
+        <details id="vidHlBox">
+          <summary class="disclose">Highlighted words — glow &amp; shadow</summary>
+          <div class="hint">The words being sung, Gujarati and English. The glow's size, spread and colour are under Text above.</div>
+          <label class="hint">Glow strength (%)</label>
+          <input type="range" id="vidHlGlowStrength" min="0" max="100" value="70">
+          <label class="toggle">
+            <span>Glow behind the shadow<small>The glow is drawn first, so the shadow sits on it in its own colour. Off: the glow lies over the shadow and tints it.</small></span>
+            <input type="checkbox" id="vidHlGlowUnder" role="switch">
+          </label>
+          <label class="toggle">
+            <span>A shadow of their own<small>Off: the same shadow as every other word.</small></span>
+            <input type="checkbox" id="vidHlShadowOwn" role="switch">
+          </label>
+          <div id="vidHlShadowRow" style="display:none;">
+            <label class="hint">Shadow size (blur)</label>
+            <input type="range" id="vidHlShadow" min="0" max="60" value="8">
+            <label class="hint">Shadow darkness (%)</label>
+            <input type="range" id="vidHlShadowDark" min="0" max="100" value="60">
+            <div class="vid-colors" style="margin-top:6px;">
+              <div><label class="hint">Shadow colour</label><input type="color" id="vidHlShadowColor" value="#000000"></div>
+            </div>
+          </div>
         </details>
         </div>
 
@@ -2298,7 +2323,13 @@
         <div id="vidFooter">
           <button id="vidRecordBtn" class="primary" style="width:100%;padding:11px;"><svg class="i"><use href="#i-video"/></svg>Export video — made in this browser</button>
           <div id="vidSheet" style="display:none;">
-            <h2>Bitrate</h2>
+            <h2>Made where</h2>
+            <div id="vidWhereList" role="radiogroup" aria-label="Where the video is made">
+              <label class="rate-opt" data-where="server"><input type="radio" name="vidWhere" value="server"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">On the server<small>Comes out the same from any device, and keeps going in another tab</small></span></label>
+              <label class="rate-opt" data-where="browser"><input type="radio" name="vidWhere" value="browser"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">In this browser<small>Every frame drawn here, nothing dropped — this computer does the work</small></span></label>
+              <label class="rate-opt" data-where="realtime"><input type="radio" name="vidWhere" value="realtime"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">Record in real time<small>Plays the song once and records the preview — keep this tab in front; no extra time</small></span></label>
+            </div>
+            <h2 style="margin-top:12px;">Bitrate</h2>
             <div id="vidRateList" role="radiogroup" aria-label="Bitrate">
               <label class="rate-opt"><input type="radio" name="vidRate" value="auto"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name"><span data-name="auto">Best quality</span><small data-mbps="auto">Every frame visually lossless — the size follows the picture</small></span></label>
               <label class="rate-opt"><input type="radio" name="vidRate" value="high"><svg class="i rate-tick"><use href="#i-check"/></svg><span class="rate-name">High<small data-mbps="high"></small></span><span class="rate-size" data-size="high"></span></label>
@@ -2625,7 +2656,7 @@
         track fills. The other two styles colour one word at a time instead.</p>
       <p>The settings sit in four tabs. <b>Video</b> — stamping mode, shape, resolution, frame rate, background. <b>Text</b> — a font for the Gujarati line and a separate one for the English line, each with its own size, weight, colours and glow, plus shadow and outline, and any font file you upload. <b>Lines</b> — how the lyrics move, and how the words being sung are highlighted. <b>Extras</b> — title card, watermark and logo.</p>
       <p>Export normally renders <b>frame by frame</b>, which is exact at any resolution and usually finishes faster than the song plays. It also keeps running if you switch tabs or minimise the window, and the finished file downloads by itself. A background video is the exception: it has to be captured as it plays, in real time — leave that tab in front, because browsers stop drawing hidden tabs and the recording would freeze. Whatever comes out, the panel reports the actual container, codecs, size and frame rate of the finished file.</p>
-      <p>Pressing <b>Export video</b> first asks for the <b>bitrate</b>. <b>Best quality</b> keeps every frame visually
+      <p>Pressing <b>Export video</b> first asks <b>where it is made</b> — on the server, in this browser frame by frame, or recorded in real time (only what this page can do is offered) — and for the <b>bitrate</b>. <b>Best quality</b> keeps every frame visually
         lossless and lets the size follow the picture. <b>High</b>, <b>Standard</b> (about what YouTube asks for),
         <b>Small</b> (quick to send from a phone) or your own number fix the bits a second instead, and each says
         how big the file can get for this song.</p>
@@ -2636,6 +2667,7 @@
       <p><b>Line widths</b>: <b>Lines → Line width</b> sets how wide every line's Gujarati and every line's English may run (20–100% of the frame) before wrapping. A line can have widths of its own: point at it on the preview (or touch it) and handles show at either side of its Gujarati (white) and of its English (blue) — drag one, with the mouse or a finger. Double-click a handle to put that line back to the width every line has; <b>Line N's widths for every line</b> (<kbd>⇧W</kbd>) makes the line last dragged the width of all, and <b>Every line to the widths above</b> (<kbd>W</kbd>) clears every line's own. While a video is being made, the text cannot be dragged or resized.</p>
       <p>The <b>title</b> has settings of its own, under <b>Extras → Title text</b> — the text settings the lyrics have: font, weight, size, colour, glow, glow spread, shadow, outline, position, rotation and width — and stays on screen until the singing starts, then is gone; turn on <b>Fade the title out</b> for a half-second fade. <b>Extras → Ending</b> fades the words, or the whole picture to black, over the last seconds of the video. The watermark's text has its own font, weight, size, colour and strength.</p>
       <p><b>Extras → Extra time</b> makes the video longer than the song — silence before it starts and after it ends, up to a minute each — for the title, a text block or the background alone. The preview plays it and its scrub bar covers it; every export but a real-time recording has it.</p>
+      <p><b>Text → Highlighted words — glow &amp; shadow</b>: how strong the glow on the words being sung is; <b>Glow behind the shadow</b>, so the shadow keeps its own colour instead of taking the glow's; and <b>a shadow of their own</b> — size, darkness and colour — for the highlighted words alone. The background video runs through the extra time too, in the preview as in the export.</p>
       <p><b>Extras → Text blocks</b> (<kbd>T</kbd> adds one): text of your own, with its own font, weight, size, colour and place, shown from and to the times you give it — <b>Add a time</b> shows it again later, as many times as you like, and <b>Now</b> takes the time from where the preview is. The times are the video's clock: 0 is its very start, before any extra time.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
@@ -3194,7 +3226,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '7.3';
+  const APP_VERSION = '7.4';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -6820,6 +6852,23 @@
 
   function refreshGlowColorRow() {
     $('vidGlowColorRow').style.display = $('vidGlowSame').checked ? 'none' : '';
+    $('vidHlShadowRow').style.display = $('vidHlShadowOwn').checked ? '' : 'none';
+  }
+
+  // Highlighted words (Text → Highlighted words): how strong their glow is,
+  // and the text style they are painted with — their own shadow if asked
+  // for, blended in as far as the word is lit, and the glow behind it
+  function vidHlGlowA() { return Math.max(0, Math.min(100, +$('vidHlGlowStrength').value)) / 100; }
+  function vidHlStyle(ts, lit) {
+    const st = { ...ts, glowUnder: $('vidHlGlowUnder').checked };
+    if ($('vidHlShadowOwn').checked) {
+      const k = Math.max(0, Math.min(1, lit));
+      st.col = vidMixColor(ts.col, $('vidHlShadowColor').value, k);
+      st.dark = ts.dark + ((+$('vidHlShadowDark').value || 0) / 100 - ts.dark) * k;
+      const blur = (+$('vidHlShadow').value || 0) * ts.glowRef / 40;     // glowRef is 40 at the frame's scale
+      st.blur = ts.blur + (blur - ts.blur) * k;
+    }
+    return st;
   }
 
   function vidClearShadow(ctx) {
@@ -6849,6 +6898,25 @@
     ctx.rotate(VID_TEXT_TURN);
     ctx.translate(-mid, -y);
     const shadowOn = ts.dark > 0 && (ts.blur > 0 || ts.dx !== 0 || ts.dy !== 0);
+    // the glow behind everything (Highlighted words → Glow behind the shadow):
+    // laid down first, alone, so the shadow and the letters go on over it
+    // in their own colours
+    const glowUnder = !!(ts.glowUnder && glowBlur > 0 && glowCol);
+    if (glowUnder) {
+      if (ts.spread > 0) {
+        const dil = glowBlur * ts.spread;
+        vidShadowOnly(ctx, glowCol, glowBlur * (1 - 0.7 * ts.spread), () => {
+          ctx.lineWidth = dil * 2;
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = fill;
+          ctx.fillStyle = fill;
+          ctx.strokeText(text, x, y);
+          ctx.fillText(text, x, y);
+        });
+      }
+      vidGlowMore(ctx, glowBlur, ts, glowCol, () => { ctx.fillStyle = fill; ctx.fillText(text, x, y); });
+      vidShadowOnly(ctx, glowCol, glowBlur, () => { ctx.fillStyle = fill; ctx.fillText(text, x, y); });
+    }
     const setShadow = () => {
       ctx.shadowColor = hexA(ts.col, ts.dark * alpha);
       ctx.shadowBlur = ts.blur;
@@ -6868,7 +6936,7 @@
       setShadow();
     }
     ctx.fillStyle = fill;
-    if (glowBlur > 0 && glowCol) {
+    if (glowBlur > 0 && glowCol && !glowUnder) {
       ctx.fillText(text, x, y);        // shadow pass
       vidClearShadow(ctx);
       if (ts.spread > 0) {
@@ -6982,6 +7050,9 @@
         const le = lineEndTime(words[i].line);
         let e = nextStart;
         if (le !== null && (e === null || le < e)) e = le;
+        // nothing after it (the song's last word): lit until the song ends, as
+        // the word being sung always was — not 0.4 s and gone
+        if (e === null && vidSongEnd() > words[i].start) e = vidSongEnd();
         if (e === null || e <= words[i].start) e = words[i].start + 0.4;
         gj[i] = { s: words[i].start, e };
         nextStart = words[i].start;
@@ -6994,6 +7065,7 @@
       let e = (k + 1 < stamped.length) ? stamped[k + 1].start : null;
       const le = lineEndTime(w.line);
       if (le !== null && (e === null || le < e)) e = le;
+      if (e === null && vidSongEnd() > w.start) e = vidSongEnd();     // the last English word too
       if (e === null || e <= w.start) e = w.start + 0.4;
       en.set(w, { s: w.start, e });
     }
@@ -7015,7 +7087,7 @@
     if (e === null) {
       const last = words.filter(w => w.line === l && w.start !== null).at(-1);
       e = Math.max(s + 0.4, last ? last.start + 0.4 : s + 0.4);
-      if (Number.isFinite(player.duration) && player.duration > s) e = player.duration;
+      if (vidSongEnd() > s) e = vidSongEnd();
     }
     return { s, e: Math.max(s + 0.001, e) };
   }
@@ -7064,10 +7136,10 @@
     grad.addColorStop(1, hexA(actCol, 0));
     // the outline was already laid down by the base pass, so this pass puts
     // the fill on alone — a second outline would have a hard edge of its own
-    const noStroke = { ...ts, strokeW: 0 };
+    const noStroke = { ...vidHlStyle(ts, strength), strokeW: 0 };
     x = x0;
     for (const tk of row) {
-      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(vidGlowCol(actCol), 0.7 * alpha * strength), glow);
+      vidPaint(ctx, tk.text, x, cy, grad, alpha, noStroke, hexA(vidGlowCol(actCol), vidHlGlowA() * alpha * strength), glow);
       x += ctx.measureText(tk.text + ' ').width;
     }
     ctx.restore();
@@ -7219,28 +7291,29 @@
             const wW = ctx.measureText(tk.text).width;
             const lit = lineLit ? lineStrength : (isCurrent ? vidHighlight(vidWordSpan(tk.i), t) : 0);
             if (lit && boxStyle) {
+              const boxA = vidHlGlowA() * 0.6 / 0.7;     // the box's glow, at the same strength
               const bx = x - fontPx * 0.22, by = cy - fontPx * 0.62, bw = wW + fontPx * 0.44, bh = fontPx * 1.24,
                     br = fontPx * 0.16;
               if (glow > 0 && ts.spread > 0) {
                 const dil = glow * ts.spread;
-                vidShadowOnly(ctx, hexA(vidGlowCol(aCol), 0.6 * alpha * lit), glow * (1 - 0.7 * ts.spread), () => {
+                vidShadowOnly(ctx, hexA(vidGlowCol(aCol), boxA * alpha * lit), glow * (1 - 0.7 * ts.spread), () => {
                   ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
                   vidRoundRect(ctx, bx - dil, by - dil, bw + 2 * dil, bh + 2 * dil, br + dil);
                 });
               }
-              vidGlowMore(ctx, glow, ts, hexA(vidGlowCol(aCol), 0.6 * alpha * lit), () => {
+              vidGlowMore(ctx, glow, ts, hexA(vidGlowCol(aCol), boxA * alpha * lit), () => {
                 ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
                 vidRoundRect(ctx, bx, by, bw, bh, br);
               });
               ctx.save();
               ctx.fillStyle = hexA(aCol, 0.9 * alpha * lit);
-              ctx.shadowColor = hexA(vidGlowCol(aCol), 0.6 * alpha * lit);
+              ctx.shadowColor = hexA(vidGlowCol(aCol), boxA * alpha * lit);
               ctx.shadowBlur = glow;
               vidRoundRect(ctx, bx, by, bw, bh, br);
               ctx.restore();
-              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, '#ffffff', lit), alpha), alpha, ts, null, 0);
+              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, '#ffffff', lit), alpha), alpha, vidHlStyle(ts, lit), null, 0);
             } else if (lit) {
-              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, aCol, lit), alpha), alpha, ts, hexA(vidGlowCol(aCol), 0.7 * alpha * lit), glow);
+              vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(bCol, aCol, lit), alpha), alpha, vidHlStyle(ts, lit), hexA(vidGlowCol(aCol), vidHlGlowA() * alpha * lit), glow);
             } else {
               vidPaint(ctx, tk.text, x, cy, hexA(bCol, alpha), alpha, ts, null, 0);
             }
@@ -7282,7 +7355,7 @@
             for (const tk of row) {
               const enLit = lineLit ? lineStrength : (isCurrent ? vidHighlight(vidEnSpan(tk.e), t) : 0);
               if (enLit)
-                vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(enBCol, enACol, enLit), alpha * (0.9 + 0.1 * enLit)), alpha, ts, hexA(vidGlowCol(enACol), 0.7 * alpha * enLit), enGlow);
+                vidPaint(ctx, tk.text, x, cy, hexA(vidMixColor(enBCol, enACol, enLit), alpha * (0.9 + 0.1 * enLit)), alpha, vidHlStyle(ts, enLit), hexA(vidGlowCol(enACol), vidHlGlowA() * alpha * enLit), enGlow);
               else
                 vidPaint(ctx, tk.text, x, cy, hexA(enBCol, 0.9 * alpha), alpha, ts, null, 0);
               x += ctx.measureText(tk.text + ' ').width;
@@ -7946,10 +8019,16 @@
            typeof AudioEncoder === 'function' && typeof AudioData === 'function';
   }
 
-  function vidOfflineChoice() {
-    if ($('vidEngine').value === 'realtime') return false;
-    return vidCanUseOffline();
+  // Where the video is made: on the server (when it can), in this browser
+  // frame by frame, or recorded in real time. "auto" is the best this page
+  // has; "browser" keeps it here even when the server could make it.
+  function vidWhere() {
+    const e = $('vidEngine').value;
+    if (e === 'realtime') return 'realtime';
+    if (e !== 'browser' && vidServerRender) return 'server';
+    return vidCanUseOffline() ? 'browser' : 'realtime';
   }
+  function vidOfflineChoice() { return vidWhere() === 'browser'; }
 
   // ---- the sound ----
   // The song is encoded at the rate it was recorded at rather than resampled
@@ -8349,6 +8428,7 @@
     // the extra time before the song: frame i is at i/fps on the video's clock
     const off = offsetVal() + vidLeadIn(), gop = fps * 2;
     vidEndAt = total / fps - off;
+    vidSpanCache = null;                       // the last word's end follows the export's
     const q = setup.kind === 'hevc' ? 'hevc' : 'avc';
     try {
       for (let i = 0; i < total; i++) {
@@ -8708,6 +8788,7 @@
       vidResetState();
       const off = offsetVal() + vidLeadIn();       // and the extra time before the song
       vidEndAt = total / fps - off;
+      vidSpanCache = null;                     // the last word's end follows the export's
       let k = 0;
       for (let i = 0; i < total; i++) {
         const t = i / fps - off;
@@ -8792,10 +8873,13 @@
   function vidSyncBgPreview() {
     const v = vidBgMedia;
     if (vidBgKind !== 'video' || !v || !(v.duration > 0) || vidRendering || vidRecording) return;
-    const want = (player.currentTime || 0) % v.duration;
+    // on the video's clock, as the export has it: from the very start, the
+    // extra time before and after the song included — not frozen there
+    const want = (vidVideoNow() || 0) % v.duration;
+    const going = vidVClock !== null ? vidVPlaying : !player.paused;
     const off = Math.abs(v.currentTime - want);
     const apart = Math.min(off, v.duration - off);          // across the loop point too
-    if (!player.paused) {
+    if (going) {
       if (v.playbackRate !== player.playbackRate) v.playbackRate = player.playbackRate;
       if (v.paused) { try { v.currentTime = want; } catch (e) {} v.play().catch(() => {}); }
       else if (apart > 0.25 && !v.seeking) v.currentTime = want;
@@ -8812,6 +8896,12 @@
   function vidLeadIn() { return Math.max(0, +$('vidLeadIn').value || 0); }
   function vidTailOut() { return Math.max(0, +$('vidTailOut').value || 0); }
   function vidSongDur() { return isFinite(player.duration) && player.duration > 0 ? player.duration : 0; }
+  // where the song ends: its length here; on the server, where nothing is
+  // playing, where the export ends (the extra time after it included)
+  function vidSongEnd() {
+    const d = vidSongDur();
+    return d || (isFinite(vidEndAt) ? Math.max(0, vidEndAt + offsetVal()) : 0);
+  }
   function vidVideoLen() { return vidLeadIn() + vidSongDur() + vidTailOut(); }
   let vidVClock = null;          // the preview's place in the extra time; null = where the song is
   let vidVPlaying = false;       // ...and whether it is running
@@ -9213,7 +9303,10 @@
   // resolution / frame rate / codec explained in one line, plus the warnings
   // that matter before someone waits out a whole song
   function refreshQualityUI() {
-    const onServer = !!vidServerRender && $('vidEngine').value !== 'realtime';
+    const onServer = vidWhere() === 'server';
+    // "in this browser" is a choice of its own only where the server could make it
+    const br = $('vidEngine').querySelector('option[value="browser"]');
+    if (br) br.hidden = !vidServerRender || !vidCanUseOffline();
     // the first export choice names what it will really do here
     const auto = $('vidEngine').querySelector('option[value="auto"]');
     if (auto) auto.textContent = vidServerRender ? 'Export: on the server — best quality'
@@ -9292,7 +9385,7 @@
     const P = vidRatePresets(), sheet = $('vidSheet');
     // recorded live, there is no constant quality to hold: the recorder is
     // given a bitrate either way
-    const live = !(vidServerRender && $('vidEngine').value !== 'realtime') && !vidOfflineChoice();
+    const live = vidWhere() === 'realtime';
     sheet.querySelector('[data-name="auto"]').textContent = live ? 'Automatic' : 'Best quality';
     sheet.querySelector('[data-mbps="auto"]').textContent = live
       ? 'About ' + Math.round(vidLiveRate() / 1e6) + ' Mbps, from the size of the picture'
@@ -9307,8 +9400,22 @@
     sheet.querySelector('[data-size="custom"]').textContent = vidRateSize(vidRateCustomNow());
     sheet.querySelectorAll('input[name="vidRate"]').forEach(r => { r.checked = r.value === vidRate; });
   }
+  // the sheet's "Made where": only what this page can do is offered, and the
+  // choice is the Format tab's export list, kept in step both ways
+  function vidRefreshWhere() {
+    const can = { server: !!vidServerRender, browser: vidCanUseOffline(), realtime: true };
+    const now = vidWhere();
+    $('vidWhereList').querySelectorAll('.rate-opt').forEach(l => {
+      l.style.display = can[l.dataset.where] ? '' : 'none';
+    });
+    // one way only: nothing to choose
+    $('vidWhereList').previousElementSibling.style.display =
+      $('vidWhereList').style.display = (can.server || can.browser) ? '' : 'none';
+    $('vidWhereList').querySelectorAll('input[name="vidWhere"]').forEach(r => { r.checked = r.value === now; });
+  }
   function vidOpenSheet() {
     $('vidRateCustom').value = vidRateCustomMbps;
+    vidRefreshWhere();
     vidRefreshRates();
     $('vidRecordBtn').style.display = 'none';
     $('vidSheet').style.display = '';
@@ -9895,6 +10002,9 @@
       enSameColor: $('vidEnSameColor').checked, enActive: $('vidEnActiveColor').value,
       enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
       glow: +$('vidGlow').value, glowSpread: +$('vidGlowSpread').value, glowSame: $('vidGlowSame').checked,
+      hlGlow: +$('vidHlGlowStrength').value, hlGlowUnder: $('vidHlGlowUnder').checked,
+      hlShadowOwn: $('vidHlShadowOwn').checked, hlShadow: +$('vidHlShadow').value,
+      hlShadowDark: +$('vidHlShadowDark').value, hlShadowColor: $('vidHlShadowColor').value,
       glowColor: $('vidGlowColor').value, style: $('vidStyle').value,
       pos: $('vidPos').value, posY: +$('vidPosY').value, size: +$('vidTextSize').value,
       posX: +$('vidPosX').value, rotate: +$('vidRotate').value,
@@ -9966,6 +10076,13 @@
     if (v.glow != null) $('vidGlow').value = v.glow;
     if (v.glowSpread != null) $('vidGlowSpread').value = v.glowSpread;
     if (v.glowSame != null) $('vidGlowSame').checked = !!v.glowSame;
+    // highlighted words: before v7.4 the glow was 70% strong and over the shadow
+    $('vidHlGlowStrength').value = v.hlGlow != null ? v.hlGlow : 70;
+    $('vidHlGlowUnder').checked = !!v.hlGlowUnder;
+    $('vidHlShadowOwn').checked = !!v.hlShadowOwn;
+    $('vidHlShadow').value = v.hlShadow != null ? v.hlShadow : 8;
+    $('vidHlShadowDark').value = v.hlShadowDark != null ? v.hlShadowDark : 60;
+    if (/^#[0-9a-f]{6}$/i.test(v.hlShadowColor || '')) $('vidHlShadowColor').value = v.hlShadowColor;
     if (v.glowColor) $('vidGlowColor').value = v.glowColor;
     refreshGlowColorRow();
     if (v.style) $('vidStyle').value = v.style;
@@ -10178,6 +10295,8 @@
     if (vidRecording || !$('videoModal').classList.contains('show') || vidTailOut() <= 0) return;
     vidVClock = vidLeadIn() + vidSongDur(); vidVPlaying = true;
   });
+  // the song's length is known: the last word's highlight runs to it
+  player.addEventListener('durationchange', () => { vidSpanCache = null; });
   // the song played or moved by hand: the preview follows it again
   player.addEventListener('play', () => { if (vidVClock !== null) { vidVClock = null; vidVPlaying = false; } });
   wireVidBlocks();
@@ -10367,9 +10486,19 @@
   $('vidSheetGo').addEventListener('click', () => {
     if ($('vidSheet').style.display === 'none' || vidRendering || vidRecording) return;
     vidCloseSheet();
-    if (vidServerRender && $('vidEngine').value !== 'realtime') vidServerRender();
-    else if (vidOfflineChoice()) startOfflineRender(); else startVidRecord();
+    const where = vidWhere();
+    if (where === 'server') vidServerRender();
+    else if (where === 'browser') startOfflineRender(); else startVidRecord();
   });
+  $('vidWhereList').querySelectorAll('input[name="vidWhere"]').forEach(r => r.addEventListener('change', () => {
+    if (!r.checked) return;
+    // "auto" is the server here; in this browser and real time are asked for by name
+    $('vidEngine').value = r.value === 'server' ? 'auto' : r.value;
+    refreshQualityUI();
+    vidRefreshRates();                         // what "Best quality" means follows it
+    vidFrameCheckNow();
+    saveLocal();
+  }));
   $('vidSheet').querySelectorAll('input[name="vidRate"]').forEach(r => r.addEventListener('change', () => {
     if (!r.checked) return;
     vidRate = r.value;
@@ -10444,6 +10573,7 @@
    'vidOtherFont', 'vidOtherWeight', 'vidOtherSize', 'vidOtherGlow',
    'vidOtherPosX', 'vidOtherRotate',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidGlowSpread', 'vidGlowSame',
+   'vidHlGlowStrength', 'vidHlGlowUnder', 'vidHlShadowOwn', 'vidHlShadow', 'vidHlShadowDark', 'vidHlShadowColor',
    'vidGlowColor', 'vidStyle',
    'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
    'vidTransMs', 'vidMotion', 'vidVisible', 'vidLineGap',
@@ -10462,7 +10592,7 @@
       if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidFps' || id === 'vidCodec' ||
           id === 'vidEngine') refreshQualityUI();
       if (id === 'vidWmMode') refreshLogoUI();
-      if (id === 'vidGlowSame') refreshGlowColorRow();
+      if (id === 'vidGlowSame' || id === 'vidHlShadowOwn') refreshGlowColorRow();
       if (id === 'vidMotion') refreshMotionUI();
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       if (id === 'vidTitlePos') vidShowSlider('vidTitlePosY', $('vidTitlePos').value === 'custom');
