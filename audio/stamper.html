@@ -247,6 +247,9 @@
     position: relative; padding: 2px 2px 2px 4px;
   }
   #menuBtn { background: var(--fill); }
+  /* Export video, one click from anywhere (v7.5) */
+  #topVideoBtn { margin-left: auto; margin-right: 6px; background: var(--fill); }
+  #topVideoBtn:hover { background: var(--fill-hover); }
   #menuBtn:hover, #topRow:has(#menuPanel.open) #menuBtn { background: var(--fill-hover); }
   /* a popover, the way a Mac menu is: translucent over a blur, rows that
      light up in blue under the pointer */
@@ -993,6 +996,13 @@
   }
   .bigcol > label.hint > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .bigcol > label.hint > b { flex: none; }
+  /* the full-screen editor for the video's own text: a text block, the title */
+  #textFullArea {
+    flex: 1; min-height: 0; resize: none; font-family: var(--font-gu);
+    font-size: 22px; line-height: 1.8; padding: 16px;
+  }
+  .field-full { display: flex; gap: 6px; align-items: center; }
+  .field-full > input, .field-full > textarea { flex: 1; min-width: 0; }
   #lyricsBig, #lyricsEnBig, #bookBig {
     flex: 1; min-height: 0; resize: none;
     font-size: 19px; line-height: 1.9; padding: 14px;
@@ -1275,6 +1285,9 @@
     padding: 10px 0; font-size: var(--t-body); font-weight: 600; color: var(--text);
   }
   #vidSettingsCol details[open] > summary { margin-bottom: 2px; }
+  /* every group of the video settings opens and closes (v7.5), the closer together */
+  #vidSettingsCol details.vid-sec { margin-top: 8px; }
+  #vidPanes .vid-pane > details.vid-sec:first-child { margin-top: 2px; }
   .vid-colors { display: flex; gap: 8px; }
   /* a text block of the video: its text, its times, its look */
   .vid-block { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; margin-top: 8px; }
@@ -1282,7 +1295,7 @@
   .vid-block-head b { flex: 1; font-size: var(--t-small); }
   .vid-block textarea { width: 100%; min-height: 54px; }
   .vid-block-time { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--t-small); }
-  .vid-block-time input[type="number"] { width: 70px; min-width: 0; }
+  .vid-block-time input[type="text"] { width: 70px; min-width: 0; font-variant-numeric: tabular-nums; }
   .vid-block-time button { padding: 3px 8px; font-size: var(--t-small); }
   .vid-colors > div { flex: 1; min-width: 0; }
   .vid-colors label.hint { margin-top: 0 !important; }
@@ -1293,6 +1306,7 @@
     width: 58px; flex: none; padding: 3px 4px; font-size: var(--t-small); text-align: center;
     font-variant-numeric: tabular-nums;
   }
+  .slider-row .slider-unit { flex: none; margin-left: -6px; font-size: var(--t-small); color: var(--text-dim, inherit); opacity: .75; }
   #vidProgressRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   #vidProgressBar {
     flex: 1; height: 6px; background: var(--fill-hover);
@@ -1694,6 +1708,7 @@
       <h1><span class="app-icon" aria-hidden="true"><svg class="i"><use href="#i-app"/></svg></span>Word Stamper</h1>
       <button id="versionBtn"></button>
     </div>
+    <button id="topVideoBtn" class="icon-btn" title="Export video" aria-label="Export video"><svg class="i"><use href="#i-video"/></svg></button>
     <button id="menuBtn" class="icon-btn" title="Export &amp; settings" aria-label="Export and settings"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="menuPanel">
       <label class="filelabel" for="loadProjectFile"><svg class="i"><use href="#i-open"/></svg>Load project / SRT</label>
@@ -1702,6 +1717,9 @@
       <button id="helpBtn"><svg class="i"><use href="#i-help"/></svg>Help — how to use</button>
       <button id="shortcutsBtn"><svg class="i"><use href="#i-keyboard"/></svg>Keyboard shortcuts <span class="key">?</span></button>
       <button id="offsetBtn" title="If every word lights up a little early or late"><svg class="i"><use href="#i-clock"/></svg>Timing offset…</button>
+      <!-- #server -->
+      <button id="downloadHtmlBtn" title="Download the Word Stamper as one HTML file, to work offline — this version, without auto stamping"><svg class="i"><use href="#i-download"/></svg>Download the offline app (HTML)</button>
+      <!-- #server-end -->
       <button id="logoutBtn" style="display:none;"><svg class="i"><use href="#i-logout"/></svg>Logout</button>
       <div class="menu-sep"></div>
       <h2>Project</h2>
@@ -1956,6 +1974,10 @@
           <option value="realtime">Export: record in real time</option>
         </select>
         <div class="hint" id="vidQualityNote"></div>
+        <h2>Timing offset</h2>
+        <label class="hint">Offset (ms) — a positive number delays the highlighting</label>
+        <input type="range" id="vidOffset" min="-10000" max="10000" step="10" value="0">
+        <div class="hint">The project's one timing offset — the same as ⋮ → Timing offset… and the chip by the clock: change it here and it changes there. The preview and every export of the video follow it.</div>
         <h2>Background</h2>
         <select id="vidBg" style="width:100%;margin-bottom:6px;">
           <option value="black" selected>Black</option>
@@ -1986,6 +2008,8 @@
         </div>
         <label class="hint" style="margin-top:6px;">Text size</label>
         <input type="range" id="vidTextSize" min="40" max="220" value="100">
+        <label class="hint">Opacity (%)</label>
+        <input type="range" id="vidTextOpacity" min="0" max="100" value="100">
         <label class="hint">Glow</label>
         <input type="range" id="vidGlow" min="0" max="100" value="14">
         <label class="hint">Glow spread</label>
@@ -2010,7 +2034,7 @@
           <option value="custom">Custom…</option>
         </select>
         <input type="range" id="vidPosY" min="5" max="95" value="50">
-        <label class="hint">Move sideways</label>
+        <label class="hint">Across — its centre, from the left edge</label>
         <input type="range" id="vidPosX" min="-50" max="50" value="0">
         <label class="hint">Rotate (degrees)</label>
         <input type="range" id="vidRotate" min="-180" max="180" value="0">
@@ -2030,11 +2054,13 @@
           <div id="vidEnOwn">
           <label class="hint" style="margin-top:8px;">Font</label>
           <select id="vidEnFont" style="width:100%;"></select>
-          <label class="hint" style="margin-top:6px;">Size (% of the Gujarati line)</label>
+          <label class="hint" style="margin-top:6px;">Size — follows the Gujarati size</label>
           <input type="range" id="vidEnSize" min="20" max="150" value="55">
+          <label class="hint">Opacity (%)</label>
+          <input type="range" id="vidEnOpacity" min="0" max="100" value="100">
           <label class="hint">Gap under the Gujarati line</label>
           <input type="range" id="vidEnGap" min="0" max="120" value="25">
-          <label class="hint">Move sideways</label>
+          <label class="hint">Across — its centre, from the left edge</label>
           <input type="range" id="vidEnPosX" min="-50" max="50" value="0">
           <label class="hint">Rotate (degrees)</label>
           <input type="range" id="vidEnRotate" min="-180" max="180" value="0">
@@ -2139,9 +2165,9 @@
         <div class="hint">How far apart the lines sit on the page. The gap between a
           Gujarati line and its own English line is set separately, under Text.</div>
         <h2>Line width</h2>
-        <label class="hint">Gujarati — every line (% of the frame)</label>
+        <label class="hint">Gujarati — every line, how wide</label>
         <input type="range" id="vidGjWidth" min="20" max="100" value="90">
-        <label class="hint">English — every line (% of the frame)</label>
+        <label class="hint">English — every line, how wide</label>
         <input type="range" id="vidEnWidth" min="20" max="100" value="90">
         <div class="hint">A line wider than its width wraps onto the next. Each line can also have widths
           of its own: on the preview, drag the <b>handle at either side</b> of its Gujarati or of its English,
@@ -2169,11 +2195,13 @@
             <option value="600">Weight: semi-bold</option>
             <option value="700" selected>Weight: bold</option>
           </select>
-          <label class="hint">Size (% of the sung line)</label>
+          <label class="hint">Size — follows the sung line's size</label>
           <input type="range" id="vidOtherSize" min="30" max="150" value="100">
+          <label class="hint">Opacity (%)</label>
+          <input type="range" id="vidOtherOpacity" min="0" max="100" value="100">
           <label class="hint">Glow</label>
           <input type="range" id="vidOtherGlow" min="0" max="100" value="0">
-          <label class="hint">Move sideways</label>
+          <label class="hint">Across — its centre, from the left edge</label>
           <input type="range" id="vidOtherPosX" min="-50" max="50" value="0">
           <label class="hint">Rotate (degrees)</label>
           <input type="range" id="vidOtherRotate" min="-180" max="180" value="0">
@@ -2183,7 +2211,11 @@
 
         <div class="vid-pane" id="vidPaneExtras">
         <h2>Title</h2>
-        <input type="text" id="vidTitle" placeholder="Shown until the singing starts" style="width:100%;">
+        <div class="field-full">
+          <input type="text" id="vidTitle" placeholder="Shown until the singing starts" style="width:100%;">
+          <button id="vidTitleFull" class="icon-btn" title="Write the title full screen" aria-label="Write the title full screen"><svg class="i"><use href="#i-full"/></svg></button>
+        </div>
+        <button id="vidTitlePlace" title="Place the title on the full-screen preview — drag it there" style="width:100%;margin-top:6px;"><svg class="i"><use href="#i-full"/></svg>Place on the full-screen preview</button>
         <div class="hint">Held on screen from the start of the video until the first stamp.</div>
         <label class="toggle">
           <span>Fade the title out<small>Off: it is gone the moment the singing starts. On: it fades out over
@@ -2202,6 +2234,8 @@
           </select>
           <label class="hint" style="margin-top:6px;">Text size</label>
           <input type="range" id="vidTitleSize" min="40" max="260" value="110">
+        <label class="hint">Opacity (%)</label>
+        <input type="range" id="vidTitleOpacity" min="0" max="100" value="100">
           <label class="hint">Glow</label>
           <input type="range" id="vidTitleGlow" min="0" max="100" value="14">
           <label class="hint">Glow spread</label>
@@ -2231,20 +2265,20 @@
             <option value="custom">Custom…</option>
           </select>
           <input type="range" id="vidTitlePosY" min="5" max="95" value="50">
-          <label class="hint">Move sideways</label>
+          <label class="hint">Across — its centre, from the left edge</label>
           <input type="range" id="vidTitlePosX" min="-50" max="50" value="0">
           <label class="hint">Rotate (degrees)</label>
           <input type="range" id="vidTitleRotate" min="-180" max="180" value="0">
-          <label class="hint">Width (% of the frame)</label>
+          <label class="hint">Width</label>
           <input type="range" id="vidTitleWidth" min="20" max="100" value="90">
           <div class="hint">A title wider than this wraps onto the next line.</div>
         </details>
 
         <h2>Extra time</h2>
-        <label class="hint">Before the song starts (seconds)</label>
-        <input type="range" id="vidLeadIn" min="0" max="60" step="0.5" value="0">
-        <label class="hint">After the song ends (seconds)</label>
-        <input type="range" id="vidTailOut" min="0" max="60" step="0.5" value="0">
+        <label class="hint">Before the song starts (minutes:seconds)</label>
+        <input type="range" id="vidLeadIn" min="0" max="600" step="0.5" value="0" data-fmt="time">
+        <label class="hint">After the song ends (minutes:seconds)</label>
+        <input type="range" id="vidTailOut" min="0" max="600" step="0.5" value="0" data-fmt="time">
         <div class="hint">The video runs this much longer than the song, in silence — room for the title, a
           text block or the background before the kirtan starts and after it ends. The preview plays it too.
           A video recorded in real time is the song's length only.</div>
@@ -2276,7 +2310,7 @@
             <option value="600" selected>Weight: semi-bold</option>
             <option value="700">Weight: bold</option>
           </select>
-          <label class="hint" style="margin-top:6px;">Text size (%)</label>
+          <label class="hint" style="margin-top:6px;">Text size</label>
           <input type="range" id="vidWmTextSize" min="40" max="400" value="100">
           <label class="hint">Text opacity (%)</label>
           <input type="range" id="vidWmOpacity" min="5" max="100" value="50">
@@ -2312,7 +2346,7 @@
               <option value="tc">Top centre</option>
               <option value="tl">Top left</option>
             </select>
-            <label class="hint">Logo size (% of width)</label>
+            <label class="hint">Logo width</label>
             <input type="range" id="vidWmSize" min="5" max="40" value="15">
           </div>
           <div class="hint" id="vidLogoNote"></div>
@@ -2367,6 +2401,21 @@
   </div>
 </div>
 
+<div class="overlay" id="textFullModal">
+  <div class="modal big">
+    <div class="modal-head">
+      <b id="textFullTitle">Text</b>
+      <button id="textFullClose" class="x-btn" title="Close the full-screen editor" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <textarea id="textFullArea"></textarea>
+    <div class="hint" id="textFullNote" style="margin-top:8px;"></div>
+    <div class="btn-row" style="margin-top:10px;">
+      <button id="textFullPlace" title="Close this and place the text on the full-screen preview"><svg class="i"><use href="#i-full"/></svg>Place it on the full-screen preview</button>
+      <button id="textFullDone" class="primary" title="Close the full-screen editor">Done</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="saveModal">
   <div class="modal">
     <div class="modal-head">
@@ -2379,6 +2428,7 @@
     <div class="hint" id="saveSize" style="margin-top:10px;"></div>
     <div class="btn-row" style="margin-top:12px;">
       <button id="saveCancel">Cancel</button>
+      <button id="saveAsGo" title="Save the project somewhere else — choosing where" style="display:none;">Save as…</button>
       <button id="saveGo" class="primary">Save file</button>
     </div>
   </div>
@@ -2583,6 +2633,9 @@
       <tr><td><kbd>⌘S</kbd> / <kbd>Ctrl+S</kbd></td><td>Save project</td></tr>
       <tr><td><kbd>C</kbd> / <kbd>⇧V</kbd></td><td>Copy data / Paste &amp; load</td></tr>
       <tr><td><kbd>O</kbd></td><td>Timing offset</td></tr>
+      <!-- #server -->
+      <tr><td><kbd>U</kbd></td><td>Download the offline app (HTML)</td></tr>
+      <!-- #server-end -->
       <tr><td><kbd>H</kbd></td><td>Help — how to use</td></tr>
       <tr><td><kbd>N</kbd></td><td>What's new (<kbd>←</kbd> <kbd>→</kbd> between its tabs)</td></tr>
       <tr><td><kbd>⇧N</kbd></td><td>Reset project — start anew (asks first)</td></tr>
@@ -2611,6 +2664,7 @@
       <tr><td><kbd>Esc</kbd></td><td>Leave full screen, or close the panel</td></tr>
       <tr class="sc-group"><td colspan="2">Save project</td></tr>
       <tr><td><kbd>↵ Enter</kbd></td><td>Save with the ticked items</td></tr>
+      <tr><td><kbd>⇧↵</kbd></td><td>Save as… — somewhere else (a project opened from a file)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
       <tr class="sc-group"><td colspan="2">Other popups</td></tr>
       <tr><td><kbd>↵ Enter</kbd> / <kbd>Esc</kbd></td><td>Go / cancel — Export, Timing offset</td></tr>
@@ -2666,12 +2720,16 @@
       <p><b>Drag the lyrics</b> straight on the preview to place them — it writes the same Position on screen settings the sliders do, and picks the text up from exactly where it is. A line too wide for the frame wraps onto the next, and a single word too wide for the frame is broken rather than running off the edge.</p>
       <p><b>Line widths</b>: <b>Lines → Line width</b> sets how wide every line's Gujarati and every line's English may run (20–100% of the frame) before wrapping. A line can have widths of its own: point at it on the preview (or touch it) and handles show at either side of its Gujarati (white) and of its English (blue) — drag one, with the mouse or a finger. Double-click a handle to put that line back to the width every line has; <b>Line N's widths for every line</b> (<kbd>⇧W</kbd>) makes the line last dragged the width of all, and <b>Every line to the widths above</b> (<kbd>W</kbd>) clears every line's own. While a video is being made, the text cannot be dragged or resized.</p>
       <p>The <b>title</b> has settings of its own, under <b>Extras → Title text</b> — the text settings the lyrics have: font, weight, size, colour, glow, glow spread, shadow, outline, position, rotation and width — and stays on screen until the singing starts, then is gone; turn on <b>Fade the title out</b> for a half-second fade. <b>Extras → Ending</b> fades the words, or the whole picture to black, over the last seconds of the video. The watermark's text has its own font, weight, size, colour and strength.</p>
-      <p><b>Extras → Extra time</b> makes the video longer than the song — silence before it starts and after it ends, up to a minute each — for the title, a text block or the background alone. The preview plays it and its scrub bar covers it; every export but a real-time recording has it.</p>
+      <p><b>Extras → Extra time</b> makes the video longer than the song — silence before it starts and after it ends, up to ten minutes each — for the title, a text block or the background alone. The preview plays it and its scrub bar covers it; every export but a real-time recording has it.</p>
+      <p>The <b>Timing offset</b> is in the video panel too (Video tab) — the same one offset as ⋮ → Timing offset…, so changing either changes both. The video always follows it: the preview, and every export.</p>
+      <p><b>Sizes and places are in pixels</b> of the exported video — text sizes, glows, shadows, outlines, widths, gaps, and where each text's centre is (across from the left edge, down from the top). Change the resolution and the look stays the same; the pixel numbers follow it. Every group of settings opens and closes on its heading; what you leave open is remembered.</p>
+      <p><b>Dragging on the preview</b> moves whatever is under the pointer: the title or a text block on its own, and the lyrics only when neither is there. While you hover or drag, a label beside the pointer says where it is, in pixels. <b>Place on the full-screen preview</b> (by the title, and on each text block) opens the preview full screen at a moment it shows, to drag it there; the ⤢ button beside a text writes it in a full-screen box.</p>
+      <p>Every text has an <b>Opacity (%)</b>: the Gujarati, the English, the surrounding lines (with their own look), the title, each text block and the watermark. Extra time and text block times are typed as <b>minutes:seconds</b> (1:30), or seconds alone (90).</p>
       <p><b>Text → Highlighted words — glow &amp; shadow</b>: how strong the glow on the words being sung is; <b>Glow behind the shadow</b>, so the shadow keeps its own colour instead of taking the glow's; and <b>a shadow of their own</b> — size, darkness and colour — for the highlighted words alone. The background video runs through the extra time too, in the preview as in the export.</p>
       <p><b>Extras → Text blocks</b> (<kbd>T</kbd> adds one): text of your own, with its own font, weight, size, colour and place, shown from and to the times you give it — <b>Add a time</b> shows it again later, as many times as you like, and <b>Now</b> takes the time from where the preview is. The times are the video's clock: 0 is its very start, before any extra time.</p>
       <p>Under <b>Text</b>, both the Gujarati and the English line can be moved sideways and <b>rotated through a full circle</b>, independently of each other — for a gentle tilt, or text running up the side of the frame.</p>
       <p>Spacing comes in two parts: <b>Lines → Space between lines</b> sets how far apart the lines sit on the page, and <b>Text → English line → Gap under the Gujarati line</b> sets how closely each English line hugs the Gujarati line it belongs to.</p>
-      <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect.</p>
+      <p><b>Saving a project</b> asks which pieces to pack inside the file — the audio, any uploaded fonts, the logo and the background. Everything you tick is restored automatically when the project is opened on another computer, and anything you leave out is noted so the person opening it knows what to expect. In Chrome and Edge a project opened with <b>Load project</b> is saved back to that same file (<b>Save as…</b> puts it somewhere else), and one saved for the first time asks where; other browsers download it. The <b>video button</b> at the top of the side panel opens Export video from anywhere. On the hosted app, ⋮ → <b>Download the offline app (HTML)</b> (<kbd>U</kbd>) gives one file to hand to anyone who wants to work offline: this very version, without the AI features, making its videos in the browser.</p>
       <h3>Stamping modes</h3>
       <p><b>Word by word</b> stamps every word. <b>Line by line</b> stamps one time per line and jumps to the next line. <b>Line start + end</b>: the first <kbd>Space</kbd> marks the line's start, the second marks its end, then the cursor moves on.</p>
       <p><b>Re-stamp mode</b> (the switch under Stamping): the karaoke highlight stops following playback — only <kbd>Space</kbd> moves the cursor. Use it to overwrite AI stamps while the song plays.</p>
@@ -2814,18 +2872,21 @@
   // Gujarati's and its English's; unset = every line's width (Lines → Line
   // width, 90 unless changed). Dragged on the preview; a line wider than it wraps.
   let lineWidth = {}, lineWidthEn = {};
+  let projectHandle = null;          // the project file opened or last saved to (Save writes back to it)
   const VID_LINE_W = 90, VID_LINE_W_MIN = 20;
   const vidOkW = w => w >= VID_LINE_W_MIN && w <= 100;
   // every line's width, Gujarati or English
   const vidAllW = en => {
     const el = document.getElementById(en ? 'vidEnWidth' : 'vidGjWidth');
-    const w = el ? Math.round(+el.value) : VID_LINE_W;
+    const w = el ? +el.value : VID_LINE_W;     // typed in pixels, so not held to whole %
     return vidOkW(w) ? w : VID_LINE_W;
   };
   const vidLineW = (l, en) => {
     const w = +(en ? lineWidthEn : lineWidth)[l];
     return vidOkW(w) ? w : vidAllW(en);
   };
+  // a width as the pixels it comes to in the exported frame
+  const vidWPx = w => Math.round(vidExportSize().w * w / 100) + ' px';
   // Which lyrics the box holds: the book's ('book') or as sung ('sung'). With
   // the server, the book's are first made into the lyrics as sung; the book's
   // text is kept (bookText, bookEn) to go back to, and to read the lyrics as
@@ -3052,6 +3113,12 @@
   // it is not 0, as a chip beside the clock — easy to forget otherwise.
   function refreshOffsetChip() {
     const ms = Math.round(offsetVal() * 1000), chip = $('offsetChip');
+    // the video panel's offset is this one, shown there too
+    const vo = $('vidOffset');
+    if (vo && !(vo._num && document.activeElement === vo._num)) {      // not while it is being typed in
+      vo.value = ms;
+      if (vo._num) vo._num.value = ms;
+    }
     chip.hidden = !ms;
     chip.textContent = (ms > 0 ? '+' : '') + ms + ' ms';
     chip.title = 'Timing offset: the highlighting is ' + (ms > 0 ? 'delayed' : 'brought forward') + ' by ' +
@@ -3226,7 +3293,7 @@
   // and nobody else (/api/versions), and for an admin alone a version opens
   // them. The page holds no log. Keep APP_VERSION the newest version in
   // stamper_versions.py; version.test.js checks that they agree.
-  const APP_VERSION = '7.4';
+  const APP_VERSION = '7.6';
   $('versionBtn').textContent = 'v' + APP_VERSION;
   $('versionBtn').title = 'Word Stamper v' + APP_VERSION;
   // what the server said of this visitor (/api/health): undefined while it is
@@ -6467,6 +6534,7 @@
   }
 
   function importSrt(text) {
+    projectHandle = null;
     const cues = parseSrtTimes(text);
     if (!cues.length) { toast('No cues found in that SRT', true); return; }
     if (!words.length) {
@@ -6669,6 +6737,11 @@
   let vidFocusUnit = -1;         // the unit the last frame read from
   let vidGuideBoxes = [];        // the lines the last frame drew, their width and centre — for the width handles
   let vidGuideCanvas = null;     // ...on which canvas
+  // where the preview's last frame drew the title and each text block, so
+  // they can be picked up and moved on their own: { l, t, r, b } or null
+  let vidTitleHit = null, vidBlockBoxes = [];
+  // what is being dragged on the preview, and where it is in the export's pixels
+  let vidDragTag = null;
   // where the video ends, on the clock the frames are drawn by (the song's,
   // less the offset) — for fading out at the end
   let vidEndAt = Infinity;
@@ -6688,6 +6761,71 @@
   let vidRecFrames = 0, vidRecStart = 0, vidRecSeconds = 0;   // achieved frame rate
 
   // give every slider a number box you can read and type into
+  // ---- what a slider's number box shows ----
+  // Sizes and places in the video are shown and typed in pixels of the
+  // exported frame (v7.5); the setting saved stays what it was, so a project
+  // looks the same at any size and the pixels follow the resolution. Times of
+  // a minute or more are m:ss.
+  function fmtMS(s) {
+    s = Math.max(0, Math.round((+s || 0) * 10) / 10);
+    const m = Math.floor(s / 60), r = Math.round((s - m * 60) * 10) / 10;
+    return m + ':' + (r < 10 ? '0' : '') + (Number.isInteger(r) ? String(r) : r.toFixed(1));
+  }
+  // "1:30", "90", "1:02:03" or "75.5" → seconds; NaN when it is none of those
+  function parseMS(str) {
+    const p = String(str == null ? '' : str).trim().split(':');
+    if (p.length > 3) return NaN;
+    let s = 0;
+    for (const x of p) {
+      if (!/^(\d+\.?\d*|\.\d+)$/.test(x.trim())) return NaN;
+      s = s * 60 + parseFloat(x);
+    }
+    return s;
+  }
+  // pixels per unit of a slider, and where 0 is: { k, a } — null when it is no size
+  function sliderPx(r) {
+    const kind = r.dataset.px || {
+      vidTextSize: 'sc', vidTitleSize: 'sc', vidGlow: 'sc', vidEnGlow: 'sc', vidOtherGlow: 'sc',
+      vidTitleGlow: 'sc', vidShadow: 'sc', vidShadowX: 'sc', vidShadowY: 'sc', vidStroke: 'sc',
+      vidHlShadow: 'sc', vidTitleShadow: 'sc', vidTitleShadowX: 'sc', vidTitleShadowY: 'sc',
+      vidTitleStroke: 'sc',
+      vidEnSize: 'text', vidOtherSize: 'text', vidEnGap: 'text', vidLineGap: 'text',
+      vidGjWidth: 'w', vidEnWidth: 'w', vidTitleWidth: 'w', vidWmSize: 'w',
+      vidWmTextSize: 'wm',
+      vidPosX: 'x', vidEnPosX: 'x', vidOtherPosX: 'x', vidTitlePosX: 'x',
+      vidPosY: 'y', vidTitlePosY: 'y'
+    }[r.id];
+    if (!kind) return null;
+    const s = vidExportSize(), w = s.w, h = s.h, sc = Math.min(w / 1080, h / 1350);
+    switch (kind) {
+      case 'sc': return { k: sc, a: 0 };
+      case 'text': return { k: sc * (+$('vidTextSize').value || 100) / 100, a: 0 };
+      case 'w': return { k: w / 100, a: 0 };
+      case 'wm': return { k: Math.max(16, h * 0.022) / 100, a: 0 };
+      case 'x': return { k: w / 100, a: w / 2 };
+      case 'y': return { k: h / 100, a: 0 };
+    }
+    return null;
+  }
+  function sliderShow(r) {
+    if (r.dataset.fmt === 'time') return fmtMS(r.value);
+    const m = sliderPx(r);
+    return m ? String(Math.round(m.a + (+r.value) * m.k)) : r.value;
+  }
+  // what was typed, as the slider's own value (NaN while it is not a number yet)
+  function sliderRead(r, text) {
+    if (r.dataset.fmt === 'time') return parseMS(text);
+    const v = parseFloat(text);
+    const m = sliderPx(r);
+    return m && isFinite(v) ? (v - m.a) / m.k : v;
+  }
+  function sliderBounds(r, n) {
+    const m = r.dataset.fmt === 'time' ? null : sliderPx(r);
+    if (!m) return;
+    n.min = Math.round(m.a + (+r.min) * m.k);
+    n.max = Math.round(m.a + (+r.max) * m.k);
+    n.step = 1;
+  }
   function attachSliderNumbers(root) {
     root.querySelectorAll('input[type="range"]').forEach(r => {
       if (r.parentElement.classList.contains('slider-row')) return;
@@ -6696,27 +6834,42 @@
       r.parentNode.insertBefore(row, r);
       row.appendChild(r);
       const n = document.createElement('input');
-      n.type = 'number';
+      const time = r.dataset.fmt === 'time';
+      n.type = time ? 'text' : 'number';
       n.className = 'slider-num';
-      n.min = r.min; n.max = r.max; n.step = r.step || 1;
-      n.value = r.value;
-      row.appendChild(n);
+      if (time) { n.inputMode = 'decimal'; n.placeholder = 'm:ss'; n.title = 'Minutes:seconds — 1:30, or 90'; }
+      else { n.min = r.min; n.max = r.max; n.step = r.step || 1; }
+      const px = !time && sliderPx(r);
+      if (px) {
+        // typed in pixels, so the slider is not held to whole units of its own
+        r.step = 'any';
+        sliderBounds(r, n);
+        const u = document.createElement('span');
+        u.className = 'slider-unit';
+        u.textContent = 'px';
+        row.appendChild(n);
+        row.appendChild(u);
+      } else row.appendChild(n);
+      n.value = sliderShow(r);
       r._num = n;
-      r.addEventListener('input', () => { n.value = r.value; });
+      r.addEventListener('input', () => { if (document.activeElement !== n) n.value = sliderShow(r); });
       n.addEventListener('input', () => {
-        const v = parseFloat(n.value);
+        const v = sliderRead(r, n.value);
         if (isNaN(v)) return;                       // mid-typing: leave it alone
         r.value = Math.max(+r.min, Math.min(+r.max, v));
         r.dispatchEvent(new Event('input', { bubbles: true }));
       });
-      n.addEventListener('change', () => { n.value = r.value; });   // clamp on blur
+      n.addEventListener('change', () => { n.value = sliderShow(r); });   // clamp on blur
     });
   }
 
-  // push slider values into their number boxes (after loading a project)
+  // push slider values into their number boxes (after loading a project, or
+  // when the pixels a size comes to change with the resolution or text size)
   function syncSliderNumbers(root) {
     root.querySelectorAll('input[type="range"]').forEach(r => {
-      if (r._num) r._num.value = r.value;
+      if (!r._num || document.activeElement === r._num) return;
+      sliderBounds(r, r._num);
+      r._num.value = sliderShow(r);
     });
   }
 
@@ -6848,6 +7001,52 @@
     ctx.translate(-FAR, 0);
     draw();
     ctx.restore();
+  }
+
+  // The video settings, compact: each heading of a tab, with what follows it,
+  // becomes a group that opens and closes — as the groups already were that
+  // open (English line, Shadow & outline, …), which stand as groups of their
+  // own. What is open is remembered; at first, only the main ones are.
+  function vidMakeSections() {
+    const KEY = 'stamperVidOpen';
+    let open = null;
+    try { open = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    const first = new Set(['Format', 'Timing offset', 'Gujarati line', 'How the lyrics move', 'Title']);
+    const keep = () => {
+      const o = {};
+      document.querySelectorAll('#vidPanes details.vid-sec').forEach(d => { o[d.dataset.sec] = d.open; });
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+    };
+    document.querySelectorAll('#vidPanes .vid-pane').forEach(pane => {
+      let sec = null;
+      [...pane.children].forEach(el => {
+        if (el.tagName === 'H2') {
+          sec = document.createElement('details');
+          sec.className = 'vid-sec';
+          const sum = document.createElement('summary');
+          sum.className = 'disclose';
+          sum.textContent = el.textContent;
+          sec.appendChild(sum);
+          pane.insertBefore(sec, el);
+          el.remove();
+        } else if (el.tagName === 'DETAILS') {
+          el.classList.add('vid-sec');
+          sec = null;
+        } else if (sec) sec.appendChild(el);
+      });
+    });
+    document.querySelectorAll('#vidPanes details.vid-sec').forEach(d => {
+      const name = d.querySelector('summary').textContent.trim();
+      d.dataset.sec = name;
+      d.open = open && name in open ? !!open[name] : first.has(name);
+      d.addEventListener('toggle', keep);
+    });
+  }
+
+  // a text's opacity, 0–1, from its Opacity (%) slider
+  function vidOpacity(id) {
+    const el = $(id);
+    return el ? Math.max(0, Math.min(100, +el.value)) / 100 : 1;
   }
 
   function refreshGlowColorRow() {
@@ -7230,6 +7429,10 @@
     const { segs, total, fontPx, enPx, rowH, enRowH, gap, innerGap, gjFace, enFace, aCol, bCol,
             enACol, enBCol, glow, enGlow, boxStyle, lineLit, ts, otherOwn, enMatch } = lay;
     ctx.save();
+    // each text's own opacity (Text → Opacity), over everything it draws
+    const ga0 = ctx.globalAlpha;
+    const gjOp = vidOpacity(otherOwn ? 'vidOtherOpacity' : 'vidTextOpacity');
+    const enOp = enMatch ? gjOp : vidOpacity('vidEnOpacity');
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const pos = $('vidPos').value;
@@ -7270,6 +7473,7 @@
       if (si) top += innerGap;
 
       const gjTop = top;
+      ctx.globalAlpha = ga0 * gjOp;
       const moved = nudge(
         otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value,
         otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value,
@@ -7328,6 +7532,7 @@
       if (sg.enRows.length) {
         top += gap;
         const enTop = top;
+        ctx.globalAlpha = ga0 * enOp;
         const enMoved = nudge(
           enMatch ? (otherOwn ? +$('vidOtherRotate').value : +$('vidRotate').value) : +$('vidEnRotate').value,
           enMatch ? (otherOwn ? +$('vidOtherPosX').value  : +$('vidPosX').value)  : +$('vidEnPosX').value,
@@ -7367,6 +7572,7 @@
         parts.push({ line: sg.l, en: true, top: enTop, bottom: top, cx: enX });
       }
     }
+    ctx.globalAlpha = ga0;
     ctx.restore();
     return { top: top0, bottom: top, fontPx, base: topBase, height: total, parts };
   }
@@ -7412,6 +7618,7 @@
   // the title card, with its own font, size, colours, glow, place and width
   // (Extras → Title text) — or with `ink` only where its ink would land
   function drawVidTitle(c, ctx, title, alpha, dy, ink) {
+    alpha *= vidOpacity('vidTitleOpacity');
     const fontPx = Math.round(vidScale(c) * (+$('vidTitleSize').value || 110));
     const glow = Math.round(vidScale(c) * (+$('vidTitleGlow').value || 0));
     ctx.save();
@@ -7440,6 +7647,11 @@
       ctx.translate(mx, my); ctx.rotate(rot); ctx.translate(-mx, -my);
     }
     const aCol = $('vidTitleColor').value, gCol = $('vidTitleGlowColor').value;
+    if (c === vidCanvas && !ink) {
+      const wide = rows.reduce((m, row) => Math.max(m, row.reduce((s, tk) => s + ctx.measureText(tk.text + ' ').width, 0) - spaceW), 0);
+      const mx = c.width / 2 + shiftX;
+      vidTitleHit = { l: mx - wide / 2, r: mx + wide / 2, t: top, b: top + total };
+    }
     for (const row of rows) {
       const rw = row.reduce((acc, tk) => acc + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
       let x = (c.width - rw) / 2 + shiftX;
@@ -7498,6 +7710,8 @@
   }
 
   function drawVidFrame(c, ctx, st, roll, bright, t) {
+    // where the title and text blocks land is read off this frame, from the start
+    if (c === vidCanvas) { vidTitleHit = null; vidBlockBoxes = []; }
     let bgDone = false;
     if (vidBgUnder) { ctx.clearRect(0, 0, c.width, c.height); bgDone = true; }
     else if (vidBgMedia) { try { bgDone = drawVidCover(ctx, vidBgMedia, c.width, c.height); } catch (e) {} }
@@ -8890,6 +9104,71 @@
   }
 
   // runs only while the modal is open (or recording) — not on every app frame
+  // ---- the video's own text, full screen: written, and placed ----
+  // A text block's text or the title, written in a full-screen box (every
+  // keystroke goes straight back to it); and the preview full screen at a
+  // moment the text shows, to drag it into place there.
+  let textFullSrc = null, textFullThen = null;
+  function openTextFull(src, title, note, place) {
+    textFullSrc = src;
+    textFullThen = place || null;
+    $('textFullTitle').textContent = title;
+    $('textFullNote').textContent = note || '';
+    $('textFullArea').value = src.value;
+    $('textFullPlace').style.display = place ? '' : 'none';
+    $('textFullModal').classList.add('show');
+    setTimeout(() => $('textFullArea').focus(), 0);
+  }
+  function closeTextFull() {
+    if (!$('textFullModal').classList.contains('show')) return;
+    $('textFullModal').classList.remove('show');
+    const s = textFullSrc;
+    textFullSrc = null;
+    if (s && s.isConnected) s.focus({ preventScroll: true });
+  }
+  // a moment a text block shows: the middle of its first time
+  function vidBlockShowAt(b) {
+    const [a, z] = (b.times && b.times[0]) || [0, 0];
+    return z > a ? (a + z) / 2 : a;
+  }
+  // the preview full screen at video time v, to drag the text there
+  function vidPlaceFull(v) {
+    if (vidRendering || vidRecording) { toast('Stop the export first', true); return; }
+    player.pause();
+    vidSeekVideo(v);
+    if (!vidFullscreenOn()) toggleVidFullscreen();
+    toast('Drag the text where it should be — its place shows in pixels. Esc comes back.');
+  }
+  function wireTextFull() {
+  $('textFullArea').addEventListener('input', () => {
+    const s = textFullSrc;
+    if (!s) return;
+    // the title is one line: a new line there is a space
+    s.value = s.tagName === 'INPUT' ? $('textFullArea').value.replace(/\s*\n\s*/g, ' ') : $('textFullArea').value;
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // keys typed here are the editor's: none reach the video panel behind it
+  $('textFullModal').addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); closeTextFull(); }
+  });
+  $('textFullClose').addEventListener('click', closeTextFull);
+  $('textFullDone').addEventListener('click', closeTextFull);
+  $('textFullPlace').addEventListener('click', () => {
+    const then = textFullThen;
+    closeTextFull();
+    if (then) then();
+  });
+  $('vidTitleFull').addEventListener('click', () => {
+    openTextFull($('vidTitle'), 'Title', 'Held on screen from the start of the video until the first stamp. One line — it wraps to the width you give it.',
+                 () => vidPlaceFull(0));
+  });
+  $('vidTitlePlace').addEventListener('click', () => {
+    if (!$('vidTitle').value.trim()) { toast('Write a title first', true); return; }
+    vidPlaceFull(0);
+  });
+  }
+
   // ---- the video's clock: the song, with extra time before and after it ----
   // Extras → Extra time. The video runs from 0 to lead + song + tail; the song
   // plays from `lead`. Outside the song the preview keeps a clock of its own.
@@ -8964,6 +9243,7 @@
       size: num(b.size, 20, 400, 80),
       color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffffff',
       x: num(b.x, -50, 50, 0), y: num(b.y, 0, 100, 50),
+      opacity: num(b.opacity, 0, 100, 100),
       fade: b.fade !== false,
       times: times.length ? times : [[0, 5]]
     };
@@ -8981,9 +9261,9 @@
   function drawVidBlocks(c, ctx, v, strength) {
     if (!vidBlocks.length) return;
     const sc = vidScale(c), ts = vidTextStyle(c);
-    for (const b of vidBlocks) {
-      const a = vidBlockAlpha(b, v) * strength;
-      if (a <= 0.004 || !b.text.trim()) continue;
+    vidBlocks.forEach((b, bi) => {
+      const a = vidBlockAlpha(b, v) * strength * (b.opacity != null ? b.opacity / 100 : 1);
+      if (a <= 0.004 || !b.text.trim()) return;
       const px = Math.max(6, Math.round(sc * b.size));
       ctx.save();
       ctx.textBaseline = 'middle';
@@ -8999,6 +9279,10 @@
       const cx = c.width / 2 + c.width * b.x / 100;
       let top = c.height * b.y / 100 - total / 2;
       const spaceW = ctx.measureText(' ').width;
+      if (c === vidCanvas) {
+        const wide = rows.reduce((m, row) => Math.max(m, row.reduce((s, tk) => s + ctx.measureText(tk.text + ' ').width, 0) - spaceW), 0);
+        vidBlockBoxes[bi] = { l: cx - wide / 2, r: cx + wide / 2, t: top, b: top + total };
+      }
       for (const row of rows) {
         const rw = row.reduce((s, tk) => s + ctx.measureText(tk.text + ' ').width, 0) - spaceW;
         let x = cx - rw / 2;
@@ -9009,7 +9293,7 @@
         top += rowH;
       }
       ctx.restore();
-    }
+    });
   }
   // a font list, as the other font lists have it
   function vidFontOptionsInto(sel, value) {
@@ -9023,7 +9307,7 @@
     vidCustomFonts.forEach(f => add(f.id, '\u2b06 ' + f.name));
     sel.value = [...sel.options].some(o => o.value === value) ? value : 'auto';
   }
-  const vidSecs = s => String(Math.round(s * 10) / 10);
+  const vidSecs = s => fmtMS(s);                // m:ss, as the extra time is
   function vidBlocksChanged() { saveLocal(); vidFrameCheckSoon(); }
   function renderVidBlocks() {
     const box = $('vidBlocks');
@@ -9034,21 +9318,25 @@
       el.dataset.bi = bi;
       el.innerHTML =
         '<div class="vid-block-head"><b>Text block ' + (bi + 1) + '</b>' +
+        '<button class="icon-btn" data-act="full" title="Write this text block full screen" aria-label="Write this text block full screen">' + ic('full') + '</button>' +
         '<button class="icon-btn" data-act="del" title="Remove this text block" aria-label="Remove this text block">' + ic('trash') + '</button></div>' +
         '<textarea data-k="text" placeholder="The text — Enter starts a new line"></textarea>' +
         '<div class="vid-block-times"></div>' +
         '<button data-act="addtime" title="Show this text block at another time too" style="width:100%;margin-top:6px;">' + ic('plus') + 'Add a time</button>' +
+        '<button data-act="place" title="Place this text block on the full-screen preview — drag it there" style="width:100%;margin-top:6px;">' + ic('full') + 'Place on the full-screen preview</button>' +
         '<label class="hint" style="margin-top:8px;">Font</label>' +
         '<select data-k="font" style="width:100%;" aria-label="Font"></select>' +
         '<select data-k="weight" style="width:100%;margin-top:6px;" aria-label="Weight">' +
         '<option value="400">Weight: regular</option><option value="600">Weight: semi-bold</option>' +
         '<option value="700">Weight: bold</option></select>' +
         '<label class="hint" style="margin-top:6px;">Text size</label>' +
-        '<input type="range" data-k="size" min="20" max="400" step="1">' +
-        '<label class="hint">Across (−50 left … 50 right)</label>' +
-        '<input type="range" data-k="x" min="-50" max="50" step="1">' +
-        '<label class="hint">Down (% of the frame)</label>' +
-        '<input type="range" data-k="y" min="0" max="100" step="1">' +
+        '<input type="range" data-k="size" data-px="sc" min="20" max="400" step="1">' +
+        '<label class="hint">Across — its centre, from the left edge</label>' +
+        '<input type="range" data-k="x" data-px="x" min="-50" max="50" step="1">' +
+        '<label class="hint">Down — its centre, from the top edge</label>' +
+        '<input type="range" data-k="y" data-px="y" min="0" max="100" step="1">' +
+        '<label class="hint">Opacity (%)</label>' +
+        '<input type="range" data-k="opacity" min="0" max="100" step="1">' +
         '<div class="vid-colors" style="margin-top:6px;"><div><label class="hint">Colour</label>' +
         '<input type="color" data-k="color"></div></div>' +
         '<label class="toggle"><span>Fade in and out<small>Over 0.3 s, as it comes and goes.</small></span>' +
@@ -9059,6 +9347,7 @@
       el.querySelector('[data-k="size"]').value = b.size;
       el.querySelector('[data-k="x"]').value = b.x;
       el.querySelector('[data-k="y"]').value = b.y;
+      el.querySelector('[data-k="opacity"]').value = b.opacity;
       el.querySelector('[data-k="color"]').value = b.color;
       el.querySelector('[data-k="fade"]').checked = b.fade;
       const times = el.querySelector('.vid-block-times');
@@ -9067,9 +9356,9 @@
         row.className = 'vid-block-time';
         row.dataset.ti = ti;
         row.innerHTML =
-          '<span>From</span><input type="number" min="0" step="0.1" data-t="0" aria-label="Show from, in seconds of the video">' +
+          '<span>From</span><input type="text" inputmode="decimal" placeholder="m:ss" data-t="0" title="Minutes:seconds of the video — 1:30, or 90" aria-label="Show from, minutes:seconds of the video">' +
           '<button data-now="0" title="Show this time from where the preview is now">Now</button>' +
-          '<span>to</span><input type="number" min="0" step="0.1" data-t="1" aria-label="Show until, in seconds of the video">' +
+          '<span>to</span><input type="text" inputmode="decimal" placeholder="m:ss" data-t="1" title="Minutes:seconds of the video — 1:30, or 90" aria-label="Show until, minutes:seconds of the video">' +
           '<button data-now="1" title="Show this time until where the preview is now">Now</button>' +
           (b.times.length > 1 ? '<button class="icon-btn" data-deltime title="Remove this time" aria-label="Remove this time">' + ic('x') + '</button>' : '');
         row.querySelector('[data-t="0"]').value = vidSecs(tm[0]);
@@ -9093,23 +9382,37 @@
       const k = el.dataset.k;
       if (k === 'text' || k === 'font' || k === 'weight' || k === 'color') b[k] = el.value;
       else if (k === 'fade') b.fade = el.checked;
-      else if (k === 'size' || k === 'x' || k === 'y') b[k] = +el.value;
+      else if (k === 'size' || k === 'x' || k === 'y' || k === 'opacity') b[k] = +el.value;
       else if (el.dataset.t !== undefined) {
-        const v = parseFloat(el.value);
+        const v = parseMS(el.value);
         if (!isFinite(v)) return;                   // mid-typing
         b.times[+el.closest('.vid-block-time').dataset.ti][+el.dataset.t] = Math.max(0, v);
       } else return;
       vidBlocksChanged();
     });
     box.addEventListener('change', e => {
-      if (e.target.dataset.k === 'fade') { blockOf(e.target).fade = e.target.checked; vidBlocksChanged(); }
+      const el = e.target;
+      if (el.dataset.k === 'fade') { blockOf(el).fade = el.checked; vidBlocksChanged(); }
+      // a time typed: shown back as m:ss
+      else if (el.dataset.t !== undefined) {
+        const b = blockOf(el);
+        if (b) el.value = vidSecs(b.times[+el.closest('.vid-block-time').dataset.ti][+el.dataset.t]);
+      }
     });
     box.addEventListener('click', e => {
       const btn = e.target.closest('button');
       if (!btn) return;
       const b = blockOf(btn);
       if (!b) return;
-      if (btn.dataset.act === 'del') {
+      if (btn.dataset.act === 'full') {
+        const ta = btn.closest('.vid-block').querySelector('textarea');
+        openTextFull(ta, 'Text block ' + (vidBlocks.indexOf(b) + 1), 'Enter starts a new line in the video.',
+                     () => vidPlaceFull(vidBlockShowAt(b)));
+        return;
+      } else if (btn.dataset.act === 'place') {
+        vidPlaceFull(vidBlockShowAt(b));
+        return;
+      } else       if (btn.dataset.act === 'del') {
         vidBlocks.splice(vidBlocks.indexOf(b), 1);
         renderVidBlocks();
         toast('Text block removed');
@@ -9225,7 +9528,7 @@
       });
       // how wide, while it is held or pointed at
       if (isHot) {
-        const label = (b.en ? 'English ' : 'Gujarati ') + vidLineW(b.line, b.en) + '%';
+        const label = (b.en ? 'English ' : 'Gujarati ') + vidWPx(vidLineW(b.line, b.en));
         ctx.font = '600 ' + Math.round(13 * k) + 'px system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const lw = ctx.measureText(label).width + 14 * k, lh = 22 * k;
@@ -9256,7 +9559,28 @@
     const show = l >= 0 && l < lineCount;
     $('vidWidthAll').hidden = !show;
     if (show) $('vidWidthAll').textContent = 'Line ' + (l + 1) + '\u2019s widths for every line (Gujarati ' +
-      vidLineW(l) + '%, English ' + vidLineW(l, true) + '%)';
+      vidWPx(vidLineW(l)) + ', English ' + vidWPx(vidLineW(l, true)) + ')';
+  }
+
+  // the pixel position of what is under or held by the pointer, in a pill
+  // beside it — on the preview only, never in a video
+  function vidDrawTag(c, ctx, tag) {
+    if (!tag || !tag.text) return;
+    const k = vidScreenK(c), fs = Math.round(13 * k), pad = 6 * k;
+    ctx.save();
+    ctx.font = '600 ' + fs + 'px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const w = ctx.measureText(tag.text).width + pad * 2, h = fs + pad * 2;
+    let x = tag.x + 16 * k, y = tag.y - 16 * k - h;
+    if (x + w > c.width - 4) x = tag.x - 16 * k - w;
+    if (y < 4) y = tag.y + 16 * k;
+    x = Math.max(4, x); y = Math.min(c.height - h - 4, y);
+    ctx.fillStyle = 'rgba(0,0,0,0.78)';
+    vidRoundRect(ctx, x, y, w, h, 6 * k);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tag.text, x + pad, y + h / 2);
+    ctx.restore();
   }
 
   function vidLoop() {
@@ -9275,6 +9599,7 @@
     drawVidFrame(vidCanvas, vidCtx, fr.st, fr.roll, fr.bright, t);
     // the width handles are drawn on the preview only — never into a video
     if (!vidRecording && !vidRendering) vidDrawGuides(vidCanvas, vidCtx);
+    if (vidDragTag && !vidRecording && !vidRendering) vidDrawTag(vidCanvas, vidCtx, vidDragTag);
     // geometry of the frame just drawn — handy when checking the scroll
     window.__vidDebug = { scroll: vidScroll, focus: vidFocus, page: vidPageY, boxes: vidBoxes, line: fr.st.line,
                           n: ((window.__vidDebug && window.__vidDebug.n) || 0) + 1 };
@@ -10002,6 +10327,8 @@
       enSameColor: $('vidEnSameColor').checked, enActive: $('vidEnActiveColor').value,
       enBase: $('vidEnBaseColor').value, enNext: $('vidEnNextColor').value,
       glow: +$('vidGlow').value, glowSpread: +$('vidGlowSpread').value, glowSame: $('vidGlowSame').checked,
+      opacity: +$('vidTextOpacity').value, enOpacity: +$('vidEnOpacity').value,
+      otherOpacity: +$('vidOtherOpacity').value, titleOpacity: +$('vidTitleOpacity').value,
       hlGlow: +$('vidHlGlowStrength').value, hlGlowUnder: $('vidHlGlowUnder').checked,
       hlShadowOwn: $('vidHlShadowOwn').checked, hlShadow: +$('vidHlShadow').value,
       hlShadowDark: +$('vidHlShadowDark').value, hlShadowColor: $('vidHlShadowColor').value,
@@ -10076,6 +10403,9 @@
     if (v.glow != null) $('vidGlow').value = v.glow;
     if (v.glowSpread != null) $('vidGlowSpread').value = v.glowSpread;
     if (v.glowSame != null) $('vidGlowSame').checked = !!v.glowSame;
+    // opacity (v7.5): fully opaque before
+    [['vidTextOpacity', 'opacity'], ['vidEnOpacity', 'enOpacity'], ['vidOtherOpacity', 'otherOpacity'],
+     ['vidTitleOpacity', 'titleOpacity']].forEach(([id, k]) => { $(id).value = v[k] != null ? v[k] : 100; });
     // highlighted words: before v7.4 the glow was 70% strong and over the shadow
     $('vidHlGlowStrength').value = v.hlGlow != null ? v.hlGlow : 70;
     $('vidHlGlowUnder').checked = !!v.hlGlowUnder;
@@ -10274,6 +10604,20 @@
 
   $('videoBtn').addEventListener('click', () => { $('menuPanel').classList.remove('open'); openVideoModal(); });
   $('sideVideoBtn').addEventListener('click', openVideoModal);
+  $('topVideoBtn').addEventListener('click', openVideoModal);
+  /* #server */
+  // the offline copy, built by the server from this very version
+  $('downloadHtmlBtn').addEventListener('click', () => {
+    $('menuPanel').classList.remove('open');
+    const a = document.createElement('a');
+    a.href = '/download/word-stamper.html';
+    a.download = 'word-stamper.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('Downloading word-stamper.html — open it in Chrome or Edge to work offline');
+  });
+  /* #server-end */
   $('videoClose').addEventListener('click', closeVideoModal);
   $('vidPlayBtn').addEventListener('click', vidTogglePlay);
   $('vidRestartBtn').addEventListener('click', () => {
@@ -10300,6 +10644,7 @@
   // the song played or moved by hand: the preview follows it again
   player.addEventListener('play', () => { if (vidVClock !== null) { vidVClock = null; vidVPlaying = false; } });
   wireVidBlocks();
+  wireTextFull();
   $('vidTabs').addEventListener('click', e => {
     const tab = e.target.closest('.vid-tab');
     if (!tab) return;
@@ -10341,10 +10686,44 @@
     };
     // a finger is wider than a mouse pointer
     const tol = e => (e.pointerType === 'mouse' ? 10 : 22) * vidScreenK(c);
+    // The title and the text blocks move on their own, apart from the lyrics
+    // (v7.5): whatever is under the pointer is what is picked up, the topmost
+    // first, as they are drawn.
+    const inBox = (b, p, t) => b && p.x >= b.l - t && p.x <= b.r + t && p.y >= b.t - t && p.y <= b.b + t;
+    const pickText = (p, t) => {
+      for (let bi = vidBlockBoxes.length - 1; bi >= 0; bi--)
+        if (inBox(vidBlockBoxes[bi], p, t) && vidBlocks[bi]) return { kind: 'block', bi };
+      if (inBox(vidTitleHit, p, t)) return { kind: 'title', bi: -1 };
+      return null;
+    };
+    // where it is, in the exported frame's pixels: its centre, from the top left
+    const where = (kind, bi) => {
+      const s = vidExportSize(), W = s.w, H = s.h, toH = H / c.height;
+      let name, x, y;
+      if (kind === 'block') {
+        const b = vidBlocks[bi];
+        if (!b) return '';
+        name = 'Text block ' + (bi + 1); x = W / 2 + W * b.x / 100; y = H * b.y / 100;
+      } else if (kind === 'title') {
+        name = 'Title'; x = W / 2 + W * num('vidTitlePosX') / 100;
+        y = $('vidTitlePos').value === 'custom' || !vidTitleHit
+          ? H * num('vidTitlePosY') / 100 : (vidTitleHit.t + vidTitleHit.b) / 2 * toH;
+      } else {
+        name = 'Lyrics'; x = W / 2 + W * num('vidPosX') / 100;
+        y = $('vidPos').value === 'custom' || !vidLastBlock
+          ? H * num('vidPosY') / 100 : (vidLastBlock.base + vidLastBlock.height / 2) * toH;
+      }
+      return name + ' — x ' + Math.round(x) + ' px, y ' + Math.round(y) + ' px';
+    };
+    let hoverText = null;
     const idleLook = () => {
       if (busy()) {
         c.style.cursor = 'not-allowed';
         c.title = 'The text stays where it is while the video is being made';
+      } else if (hoverText) {
+        c.style.cursor = 'move';
+        c.title = hoverText.kind === 'title' ? 'Drag to place the title — the lyrics stay where they are'
+                                             : 'Drag to place this text block — the lyrics stay where they are';
       } else {
         c.style.cursor = vidGuide.hot ? 'ew-resize' : 'grab';
         c.title = vidGuide.hot ? 'Drag to change this line\'s width — double-click for 90%'
@@ -10359,6 +10738,16 @@
         return;
       }
       const p = at(e);
+      const pick = pickText(p, tol(e));
+      if (pick) {
+        const b = vidBlocks[pick.bi];
+        drag = { kind: pick.kind, bi: pick.bi, x: e.clientX, y: e.clientY, moved: false,
+                 px: b ? b.x : num('vidTitlePosX'), py: b ? b.y : num('vidTitlePosY') };
+        vidDragTag = { x: p.x, y: p.y, text: where(pick.kind, pick.bi) };
+        c.setPointerCapture(e.pointerId);
+        c.style.cursor = 'grabbing';
+        return;
+      }
       if (e.pointerType !== 'mouse') {            // a touch shows the handles of the line touched
         vidGuide.picked = vidGuideLineAt(p.y);
         vidGuide.until = performance.now() + 5000;
@@ -10367,7 +10756,7 @@
       if (hit) {
         vidGuide.drag = { u: hit.b.u, side: hit.side, line: hit.b.line, en: hit.b.en, cx: hit.b.cx, moved: false };
       } else {
-        drag = { x: e.clientX, y: e.clientY, px: num('vidPosX'), py: num('vidPosY'), moved: false };
+        drag = { kind: 'lyrics', x: e.clientX, y: e.clientY, px: num('vidPosX'), py: num('vidPosY'), moved: false };
       }
       c.setPointerCapture(e.pointerId);
       c.style.cursor = hit ? 'ew-resize' : 'grabbing';
@@ -10386,9 +10775,12 @@
       }
       if (!drag) {
         if (e.pointerType === 'mouse') {
+          hoverText = busy() ? null : pickText(p, tol(e));
           const u = vidGuideLineAt(p.y);
-          vidGuide.hover = u >= 0 ? u : -2;      // -2: over the preview, not over a line
-          vidGuide.hot = busy() ? null : vidGuideHit(c, p.x, p.y, tol(e));
+          vidGuide.hover = hoverText ? -2 : u >= 0 ? u : -2;      // -2: over the preview, not over a line
+          vidGuide.hot = busy() || hoverText ? null : vidGuideHit(c, p.x, p.y, tol(e));
+          // over the title or a text block: where it is, in pixels
+          vidDragTag = hoverText ? { x: p.x, y: p.y, text: where(hoverText.kind, hoverText.bi) } : null;
         }
         idleLook();
         return;
@@ -10397,22 +10789,53 @@
       const k = vidScreenK(c);
       const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
-      if (!drag.moved) {
+      if (drag.kind === 'block') {
         drag.moved = true;
-        // Switching to Custom keeps the text exactly where it is: its vertical
-        // centre is read off the last frame rather than guessed, so picking it
-        // up does not move it first. A tap alone changes nothing.
-        if ($('vidPos').value !== 'custom') {
-          const mid = vidLastBlock
-            ? (vidLastBlock.base + vidLastBlock.height / 2) / c.height * 100 : 50;
-          $('vidPos').value = 'custom';
-          $('vidPos').dispatchEvent(new Event('change', { bubbles: true }));
-          setRange('vidPosY', Math.round(mid));
-          drag.py = num('vidPosY');
+        const b = vidBlocks[drag.bi];
+        if (!b) return;
+        b.x = Math.max(-50, Math.min(50, drag.px + dx / c.width * 100));
+        b.y = Math.max(0, Math.min(100, drag.py + dy / c.height * 100));
+        // its sliders follow, in pixels
+        const card = $('vidBlocks').querySelector('.vid-block[data-bi="' + drag.bi + '"]');
+        if (card) ['x', 'y'].forEach(kk => {
+          const r = card.querySelector('[data-k="' + kk + '"]');
+          if (r) { r.value = b[kk]; if (r._num) r._num.value = sliderShow(r); }
+        });
+        vidBlocksChanged();
+      } else if (drag.kind === 'title') {
+        if (!drag.moved) {
+          drag.moved = true;
+          // to Custom where it stands, as the lyrics do: picking it up does not move it
+          if ($('vidTitlePos').value !== 'custom') {
+            const mid = vidTitleHit ? (vidTitleHit.t + vidTitleHit.b) / 2 / c.height * 100 : 50;
+            $('vidTitlePos').value = 'custom';
+            $('vidTitlePos').dispatchEvent(new Event('input', { bubbles: true }));
+            $('vidTitlePos').dispatchEvent(new Event('change', { bubbles: true }));
+            setRange('vidTitlePosY', mid);
+            drag.py = num('vidTitlePosY');
+          }
         }
+        setRange('vidTitlePosX', drag.px + dx / c.width * 100);
+        setRange('vidTitlePosY', drag.py + dy / c.height * 100);
+      } else {
+        if (!drag.moved) {
+          drag.moved = true;
+          // Switching to Custom keeps the text exactly where it is: its vertical
+          // centre is read off the last frame rather than guessed, so picking it
+          // up does not move it first. A tap alone changes nothing.
+          if ($('vidPos').value !== 'custom') {
+            const mid = vidLastBlock
+              ? (vidLastBlock.base + vidLastBlock.height / 2) / c.height * 100 : 50;
+            $('vidPos').value = 'custom';
+            $('vidPos').dispatchEvent(new Event('change', { bubbles: true }));
+            setRange('vidPosY', mid);
+            drag.py = num('vidPosY');
+          }
+        }
+        setRange('vidPosX', drag.px + dx / c.width * 100);
+        setRange('vidPosY', drag.py + dy / c.height * 100);
       }
-      setRange('vidPosX', drag.px + dx / c.width * 100);
-      setRange('vidPosY', drag.py + dy / c.height * 100);
+      vidDragTag = { x: p.x, y: p.y, text: where(drag.kind, drag.bi) };
     });
     const end = e => {
       try { c.releasePointerCapture(e.pointerId); } catch (err) {}
@@ -10422,19 +10845,21 @@
         if (g.moved) {
           saveLocal();
           toast('Line ' + (g.line + 1) + (g.en ? ', English' : ', Gujarati') + ' — ' +
-                vidLineW(g.line, g.en) + '% of the frame wide');
+                vidWPx(vidLineW(g.line, g.en)) + ' wide');
         }
       } else if (drag) {
-        if (drag.moved) toast('Text placed — ' + Math.round(num('vidPosX')) + '% across, ' +
-                              Math.round(num('vidPosY')) + '% down');
+        if (drag.moved) { saveLocal(); toast(where(drag.kind, drag.bi)); }
         drag = null;
       }
+      vidDragTag = null;
       idleLook();
     };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('pointerleave', e => {
-      if (e.pointerType === 'mouse' && !drag && !vidGuide.drag) { vidGuide.hover = -1; vidGuide.hot = null; }
+      if (e.pointerType === 'mouse' && !drag && !vidGuide.drag) {
+        vidGuide.hover = -1; vidGuide.hot = null; hoverText = null; vidDragTag = null;
+      }
     });
     // double-click (or double-tap) a handle: that line back to the width every line has
     c.addEventListener('dblclick', e => {
@@ -10445,7 +10870,7 @@
       const w = vidSetLineWidth(hit.b.line, hit.b.en, vidAllW(hit.b.en));
       vidFrameCheckSoon();
       saveLocal();
-      toast('Line ' + (hit.b.line + 1) + (hit.b.en ? ', English' : ', Gujarati') + ' back to ' + w + '% of the frame wide');
+      toast('Line ' + (hit.b.line + 1) + (hit.b.en ? ', English' : ', Gujarati') + ' back to ' + vidWPx(w) + ' wide');
     });
     idleLook();
   })();
@@ -10455,7 +10880,7 @@
     vidRefreshWidthNote();
     vidFrameCheckSoon();
     saveLocal();
-    toast('Every line back to Gujarati ' + vidAllW() + '%, English ' + vidAllW(true) + '%');
+    toast('Every line back to Gujarati ' + vidWPx(vidAllW()) + ', English ' + vidWPx(vidAllW(true)));
   });
   // the widths of the line last dragged, for every line: they become the
   // width every line has, and no line keeps widths of its own
@@ -10470,7 +10895,7 @@
     vidRefreshWidthNote();
     vidFrameCheckSoon();
     saveLocal();
-    toast('Every line: Gujarati ' + gw + '%, English ' + ew + '% of the frame wide');
+    toast('Every line: Gujarati ' + vidWPx(gw) + ', English ' + vidWPx(ew) + ' wide');
   });
 
   $('vidFullBtn').addEventListener('click', toggleVidFullscreen);
@@ -10533,6 +10958,7 @@
   refreshFontSelects();
   restoreCustomFonts();
   restoreVidAssets();
+  vidMakeSections();
   attachSliderNumbers($('vidSettingsCol'));
   // H.265 is far from universal — only offer it where this browser can make
   // it, by recording or by encoding frame by frame
@@ -10573,6 +10999,7 @@
    'vidOtherFont', 'vidOtherWeight', 'vidOtherSize', 'vidOtherGlow',
    'vidOtherPosX', 'vidOtherRotate',
    'vidBg', 'vidActiveColor', 'vidBaseColor', 'vidNextColor', 'vidGlow', 'vidGlowSpread', 'vidGlowSame',
+   'vidTextOpacity', 'vidEnOpacity', 'vidOtherOpacity', 'vidTitleOpacity',
    'vidHlGlowStrength', 'vidHlGlowUnder', 'vidHlShadowOwn', 'vidHlShadow', 'vidHlShadowDark', 'vidHlShadowColor',
    'vidGlowColor', 'vidStyle',
    'vidPos', 'vidPosY', 'vidPosX', 'vidRotate', 'vidEnPosX', 'vidEnRotate', 'vidTextSize', 'vidNextLine', 'vidEnglish',
@@ -10597,6 +11024,11 @@
       if (id === 'vidPos') vidShowSlider('vidPosY', $('vidPos').value === 'custom');
       if (id === 'vidTitlePos') vidShowSlider('vidTitlePosY', $('vidTitlePos').value === 'custom');
       if (id === 'vidGjWidth' || id === 'vidEnWidth') vidRefreshWidthNote();
+      // the pixels a size comes to follow the frame, and the English its Gujarati
+      if (id === 'vidFormat' || id === 'vidQuality' || id === 'vidTextSize') {
+        syncSliderNumbers($('vidSettingsCol'));
+        vidRefreshWidthNote();
+      }
       vidFrameCheckSoon();
       saveLocal();
     }));
@@ -10698,6 +11130,9 @@
   }
 
   function loadProject(d, fromAutosave) {
+    // a project loaded any other way is not the file Save writes back to
+    // (the picker sets it again after this, for the one it opened)
+    if (!fromAutosave) projectHandle = null;
     const k = fromKirtanJson(d);
     if (k) d = k;                     // a kirtan-lyrics file, converted on the way in
     if (!d || !Array.isArray(d.words)) { toast('Not a valid project file', true); return; }
@@ -11288,6 +11723,13 @@
   });
   $('resetBtn').addEventListener('click', resetAll);
   $('offset').addEventListener('change', saveLocal);
+  // the video panel's offset sets the one offset
+  $('vidOffset').addEventListener('input', () => {
+    $('offset').value = Math.round(+$('vidOffset').value);
+    refreshOffsetChip();
+    vidFrameCheckSoon();
+    saveLocal();
+  });
   $('offset').addEventListener('input', refreshOffsetChip);
   $('offsetBtn').addEventListener('click', openOffset);
   $('offsetChip').addEventListener('click', openOffset);
@@ -11535,6 +11977,7 @@
       row.appendChild(txt);
       box.appendChild(row);
     }
+    refreshSaveButtons();
     updateSaveSize();
     $('saveModal').classList.add('show');
   }
@@ -11552,16 +11995,67 @@
   function closeSaveModal() { $('saveModal').classList.remove('show'); }
   $('saveClose').addEventListener('click', closeSaveModal);
   $('saveCancel').addEventListener('click', closeSaveModal);
-  $('saveGo').addEventListener('click', doSaveProject);
+  $('saveGo').addEventListener('click', () => doSaveProject(false));
+  $('saveAsGo').addEventListener('click', () => doSaveProject(true));
 
-  async function doSaveProject() {
+  // ---- where a project is saved (v7.5) ----
+  // Opened from a file, a project saves back to that same file; saved for the
+  // first time — or with "Save as…" — it asks where. Where the browser cannot
+  // write files (Safari, Firefox), it is downloaded, as it always was.
+  const canPickFiles = () => typeof window.showSaveFilePicker === 'function';
+  async function projectWritable(h) {
+    try {
+      if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true;
+      return (await h.requestPermission({ mode: 'readwrite' })) === 'granted';
+    } catch (e) { return false; }
+  }
+  function refreshSaveButtons() {
+    const same = !!projectHandle && canPickFiles();
+    $('saveGo').textContent = same ? 'Save to ' + projectHandle.name : canPickFiles() ? 'Save file…' : 'Save file';
+    $('saveGo').title = same ? 'Save over the project file it was opened from' : 'Save the project — choosing where';
+    $('saveAsGo').style.display = same ? '' : 'none';
+  }
+  // asAsk: "Save as…" — always ask where
+  async function doSaveProject(asAsk) {
+    asAsk = asAsk === true;
     const picked = {};
     $('saveList').querySelectorAll('input[type="checkbox"]').forEach(cb => { picked[cb.dataset.key] = cb.checked; });
+    // where, asked while the click still counts — before the packing, which
+    // can take long enough that the browser would no longer let it ask
+    let target = null;
+    if (canPickFiles()) {
+      if (!asAsk && projectHandle && await projectWritable(projectHandle)) target = projectHandle;
+      else {
+        try {
+          target = await window.showSaveFilePicker({
+            suggestedName: projectHandle ? projectHandle.name : baseName() + '_project.json',
+            types: [{ description: 'Word Stamper project', accept: { 'application/json': ['.json'] } }]
+          });
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;          // cancelled: nothing saved, the box stays
+          target = null;                                     // could not ask: downloaded instead
+        }
+      }
+    }
     closeSaveModal();
     toast('Packing the project…');
     const data = await packProject(picked);
-    download(JSON.stringify(data), baseName() + '_project.json', 'application/json');
-    toast('Project saved' + (data.missing.length ? ' (without ' + data.missing.join(', ') + ')' : ' with everything'));
+    const json = JSON.stringify(data);
+    const what = data.missing.length ? ' (without ' + data.missing.join(', ') + ')' : ' with everything';
+    if (target) {
+      try {
+        const w = await target.createWritable();
+        await w.write(json);
+        await w.close();
+        projectHandle = target;
+        toast('Project saved to ' + target.name + what);
+        return;
+      } catch (e) {
+        toast('Could not write ' + target.name + ' — downloading it instead', true);
+      }
+    }
+    download(json, baseName() + '_project.json', 'application/json');
+    toast('Project saved' + what);
   }
 
   // The project as one file that opens anywhere: everything the song is, and
@@ -11596,25 +12090,47 @@
   }
 
   $('saveProject').addEventListener('click', openSaveModal);
+  // a project or SRT file's text, loaded; `handle`, when the browser gave
+  // one, is where Save puts the project back (v7.5)
+  function loadProjectText(name, txt, handle) {
+    if (name.toLowerCase().endsWith('.srt')) {
+      if (okToReplace(name)) { importSrt(txt); projectHandle = null; }
+    } else {
+      try {
+        const d = JSON.parse(txt);
+        if (okToReplace(name)) { loadProject(d); projectHandle = handle || null; }
+      } catch (err) { toast('Could not parse that file', true); }
+    }
+    saveLocal();
+  }
   $('loadProjectFile').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      const txt = reader.result;
-      if (f.name.toLowerCase().endsWith('.srt')) {
-        if (okToReplace(f.name)) importSrt(txt);
-      } else {
-        try {
-          const d = JSON.parse(txt);
-          if (okToReplace(f.name)) loadProject(d);
-        } catch (err) { toast('Could not parse that file', true); }
-      }
-      saveLocal();
-    };
+    reader.onload = () => loadProjectText(f.name, reader.result, null);
     reader.readAsText(f, 'utf-8');
     e.target.value = '';
   });
+  // where the browser can, the file is opened through its own picker, so the
+  // project can be saved back to the very file it came from
+  document.querySelectorAll('label[for="loadProjectFile"]').forEach(lb => lb.addEventListener('click', async e => {
+    if (typeof window.showOpenFilePicker !== 'function') return;     // the file box, as before
+    e.preventDefault();
+    $('menuPanel').classList.remove('open');
+    let h;
+    try {
+      [h] = await window.showOpenFilePicker({ types: [{ description: 'Project or SRT',
+        accept: { 'application/json': ['.json'], 'application/x-subrip': ['.srt'] } }] });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;            // cancelled
+      $('loadProjectFile').click();                                // could not: the file box
+      return;
+    }
+    try {
+      const f = await h.getFile();
+      loadProjectText(f.name, await f.text(), /\.json$/i.test(f.name) ? h : null);
+    } catch (err) { toast('Could not read that file', true); }
+  }));
 
   // Click puts the cursor on a word and does nothing else — the song keeps
   // playing from wherever it is. Clicking used to also jump playback to that
@@ -11647,8 +12163,8 @@
   const BUTTON_KEYS = [
     ['#versionBtn', 'N'], ['#sungVersionBtn, #enVersionBtn', 'N, then ← → to its tab'],
     ['#menuBtn', 'K'], ['#helpBtn', 'H'], ['#shortcutsBtn', '?'],
-    ['#offsetBtn, #offsetChip', 'O'], ['#logoutBtn', '⇧Q'],
-    ['#exportBtn', 'X'], ['#videoBtn, #sideVideoBtn', 'V'], ['#saveProject', '⌘S / Ctrl+S'],
+    ['#offsetBtn, #offsetChip', 'O'], ['#downloadHtmlBtn', 'U'], ['#logoutBtn', '⇧Q'],
+    ['#exportBtn', 'X'], ['#videoBtn, #sideVideoBtn, #topVideoBtn', 'V'], ['#saveProject', '⌘S / Ctrl+S'],
     ['#copyDataBtn', 'C'], ['#pasteDataBtn', '⇧V'],
     ['#clearBtn', '⇧⌫ (Shift+Backspace)'], ['#resetBtn', '⇧N'],
     ['#loadWordsBtn', '⌘↵ / Ctrl+Enter'], ['#lyricsFullBtn', 'F'], ['#lyricsEnFullBtn', '⇧F'],
@@ -11669,10 +12185,10 @@
     ['.reviewline', 'R (the next line worth a listen)'], ['.reviewdone', '⇧R (the line R last played)'],
     ['#previewClose', 'Esc'], ['#previewPlay', 'Space or ↵ Enter'],
     ['#videoClose', 'Esc'], ['#vidTabs .vid-tab', '1 2 3 4'],
-    ['#vidBgRemove, #vidWmRemove', '⌫ (on its tab)'], ['#vidWidthReset', 'W (on the Lines tab)'], ['#vidWidthAll', '⇧W (on the Lines tab)'], ['#vidBlockAdd', 'T (on the Extras tab)'], ['#vidRecordBtn', '⌘↵ / Ctrl+Enter'],
+    ['#vidBgRemove, #vidWmRemove', '⌫ (on its tab)'], ['#vidWidthReset', 'W (on the Lines tab)'], ['#vidWidthAll', '⇧W (on the Lines tab)'], ['#vidBlockAdd', 'T (on the Extras tab)'], ['#textFullClose, #textFullDone', 'Esc'], ['#vidRecordBtn', '⌘↵ / Ctrl+Enter'],
     ['#vidSheetCancel', 'Esc'], ['#vidSheetGo', '↵ Enter'], ['#vidCancelBtn', 'S'],
     ['#vidPlayBtn', 'Space or ↵ Enter'], ['#vidFullBtn', 'F'],
-    ['#saveClose, #saveCancel', 'Esc'], ['#saveGo', '↵ Enter'],
+    ['#saveClose, #saveCancel', 'Esc'], ['#saveGo', '↵ Enter'], ['#saveAsGo', '⇧↵ Shift+Enter'],
     ['#offsetClose, #offsetDone', '↵ Enter or Esc'], ['#offsetZero', 'Z'],
     ['#exportClose, #exportCancel', 'Esc'], ['#exportCopy', 'C'], ['#exportGo', '↵ Enter'],
     ['#runClose, #runCancel', 'Esc'], ['#runGo', '↵ Enter'],
@@ -11790,7 +12306,10 @@
     // --- save chooser ---
     if ($('saveModal').classList.contains('show')) {
       if (e.code === 'Escape') { e.preventDefault(); closeSaveModal(); }
-      else if (e.code === 'Enter') { e.preventDefault(); doSaveProject(); }
+      else if (e.code === 'Enter') {
+        e.preventDefault();
+        doSaveProject(e.shiftKey && $('saveAsGo').style.display !== 'none');
+      }
       return;
     }
     // --- data box: only Escape ---
@@ -11913,6 +12432,9 @@
         J: !sh && cursorLineButton('.joinline'), K: !sh && $('menuBtn'),
         L: sh ? $('tlHelpBtn') : $('timelineBtn').getClientRects().length ? $('timelineBtn') : $('tlClose'), N: sh ? $('resetBtn') : $('versionBtn'),
         O: !sh && $('offsetBtn'), P: !sh && $('previewBtn'), Q: sh && $('logoutBtn'),
+        /* #server */
+        U: !sh && $('downloadHtmlBtn'),
+        /* #server-end */
         S: !sh && $('sideBtn'), V: sh ? $('pasteDataBtn') : $('videoBtn'), X: !sh && $('exportBtn'),
       }[k];
       if (b) { e.preventDefault(); pressKey(b, !b.closest('#menuPanel')); }

@@ -15,7 +15,7 @@ const ck = (n, o) => { console.log((o ? '  PASS ' : '  FAIL ') + n); o ? pass++ 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // buttons made for one moment's result, with no key of their own
-const NO_KEY = /Remove this font|Show line|Show\b|instead|Discard|this text block|this time/;   // v7.3: each text block's own buttons
+const NO_KEY = /Remove this font|Show line|Show\b|instead|Discard|this text block|this time|full screen|full-screen/;   // v7.3/7.5: each text block's own buttons; writing and placing text full screen
 
 function tone() {
   const WAV = path.join(os.tmpdir(), 'keys-tone.wav');

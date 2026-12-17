@@ -50,7 +50,11 @@ const P={app:'word-stamper',v:1,lyrics:'aaa bbb\nccc ddd',
   '⇧Space','D','J','A','⇧A','⇧⌫','⇧H','⇧R','Home','fn ←','P','L','⇧L','[',']','\\','⌘↵','Ctrl+Enter','F','⇧F',
   'B','G','S','K','X','V','⌘S','Ctrl+S','C','⇧V','H','N','⇧N','⇧Q','⌥','Alt','1','4','Z',
   // v7.2: every line's widths
-  '⇧W']);
+  '⇧W',
+  // v7.5: save as
+  '⇧↵',
+  // v7.6: download the offline app
+  'U']);
   const unknown=listed.filter(k=>!known.has(k));
   ck('the table lists only real keys'+(unknown.length?': '+unknown.join(','):''), unknown.length===0);
 

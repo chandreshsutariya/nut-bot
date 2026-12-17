@@ -52,6 +52,8 @@ API (used by stamper.html; same-origin only):
     GET  /api/render/<id> → {status, frames, total, ahead?, eta?, error?}
     GET  /api/render/<id>/file       → the finished MP4 (?download=1)
     GET  /fonts/<file>    → the fonts every device draws with
+    GET  /download/word-stamper.html → the offline copy, built from this
+                          stamper.html by tools/make-share.js (needs Node)
     POST /api/login|signup|logout, /api/admin/*  → auth (stamper_auth.py);
                                       /api/admin/setadmin {username, admin} makes
                                       a user an admin, or not
@@ -86,6 +88,8 @@ import hashlib
 import importlib
 import json
 import re
+import shutil
+import subprocess
 import ssl
 import sys
 import tempfile
@@ -289,6 +293,39 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _offline_copy(self):
+        """The Word Stamper to work offline with: word-stamper.html, built from
+        the stamper.html being served by tools/make-share.js, so it is always
+        this version. Without Node, the copy kept in the repo is sent instead."""
+        html, why = None, ""
+        node = shutil.which("node")
+        if node:
+            try:
+                r = subprocess.run([node, str(ROOT / "tools" / "make-share.js"), "--stdout"],
+                                   cwd=str(ROOT), capture_output=True, timeout=60)
+                if r.returncode == 0 and r.stdout:
+                    html = r.stdout
+                else:
+                    why = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1]
+            except (OSError, subprocess.SubprocessError) as e:
+                why = str(e)
+        else:
+            why = "Node.js is not installed"
+        if html is None:
+            kept = ROOT / "word-stamper.html"
+            if not kept.exists():
+                self._json(500, {"error": "the offline copy could not be built: " + why})
+                return
+            print(f"[offline copy] not built ({why}) — sending the copy in the repo", flush=True)
+            html = kept.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Disposition", 'attachment; filename="word-stamper.html"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(html)))
+        self.end_headers()
+        self.wfile.write(html)
+
     def _redirect(self, where):
         self.send_response(302)
         self.send_header("Location", where)
@@ -339,6 +376,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._redirect("/login")
                 return
             self._html((ROOT / "stamper.html").read_text(encoding="utf-8"))
+        elif path == "/download/word-stamper.html":
+            if not self._session():
+                self._redirect("/login")
+                return
+            self._offline_copy()
         elif path == "/login":
             if self._session():
                 self._redirect("/")

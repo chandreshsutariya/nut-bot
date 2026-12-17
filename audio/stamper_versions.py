@@ -24,6 +24,34 @@ import sys
 import textwrap
 
 VERSIONS = [
+    {"v": "7.6", "date": "17 December 2026", "title": "The timing offset in the video panel, and the offline app to download",
+     "notes": [
+         "Video, Video tab → Timing offset: the project's one timing offset, kept in step with ⋮ → Timing offset… "
+         "and the chip by the clock — change it in either place and both change. The preview and every export of "
+         "the video follow it, as the highlighting on the page does.",
+         "⋮ → Download the offline app (HTML) (U), on the hosted app: word-stamper.html, built by the server from "
+         "the version it is running (tools/make-share.js --stdout, which needs Node — pm2 brings it), to hand to "
+         "anyone who wants to work offline. Without Node it sends the copy kept in the repo.",
+     ]},
+    {"v": "7.5", "date": "17 December 2026", "title": "Sizes in pixels, the title and text blocks moved on their own, saving back to the file",
+     "notes": [
+         "Video: dragging the title or a text block on the preview moves it alone — it used to move the lyrics. "
+         "The lyrics move only when neither is under the pointer.",
+         "Video: sizes and places are in pixels of the exported frame — text sizes, glows, shadows, outlines, "
+         "line widths, gaps, the logo and watermark, and each text's centre (across from the left, down from "
+         "the top). Hovering or dragging the title, a text block or the lyrics shows where it is in pixels. "
+         "Projects keep their look; the numbers follow the resolution.",
+         "Video: every group of settings opens and closes on its heading, only the main ones open at first; "
+         "what is left open is remembered.",
+         "Video: an Opacity (%) for the Gujarati, the English, the surrounding lines, the title and each text "
+         "block (the watermark had one).",
+         "Video: the title and each text block can be written in a full-screen box, and placed on the "
+         "full-screen preview at a moment they show.",
+         "Video: extra time (now up to ten minutes each) and text block times are minutes:seconds.",
+         "An Export video button at the top of the side panel.",
+         "Save project writes back to the project file it was opened from (Chrome and Edge), with Save as… "
+         "(⇧↵) for somewhere else; saved for the first time, it asks where. Other browsers download it.",
+     ]},
     {"v": "7.4", "date": "15 December 2026", "title": "Choose where a video is made, and the highlighted words' glow and shadow",
      "notes": [
          "Export video now asks where it is made, with the bitrate: on the server, in this browser frame by "

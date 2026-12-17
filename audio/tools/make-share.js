@@ -6,6 +6,8 @@
  *
  *   node tools/make-share.js            write it
  *   node tools/make-share.js --check    fail if the file on disk is stale
+ *   node tools/make-share.js --stdout   print it instead: the server hands it
+ *                                       out as "Download the offline app"
  *
  * The output is a single self-contained file that runs from a double-click,
  * with no server and no dependencies. It is GENERATED, so edit stamper.html
@@ -89,7 +91,9 @@ function build(src) {
 
 const out = build(fs.readFileSync(SRC, 'utf8'));
 
-if (process.argv.includes('--check')) {
+if (process.argv.includes('--stdout')) {
+  process.stdout.write(out);
+} else if (process.argv.includes('--check')) {
   const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
   // the provenance line carries the commit, which moves on its own
   const strip = t => t.replace(/  Generated from stamper\.html \([^)]*\)/, '');
