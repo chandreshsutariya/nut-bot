@@ -24,7 +24,7 @@ import sys
 import textwrap
 
 VERSIONS = [
-    {"v": "7.6", "date": "17 December 2026", "title": "The timing offset in the video panel, and the offline app to download",
+    {"v": "7.6", "date": "19 December 2026", "title": "The timing offset in the video panel, and the offline app to download",
      "notes": [
          "Video, Video tab → Timing offset: the project's one timing offset, kept in step with ⋮ → Timing offset… "
          "and the chip by the clock — change it in either place and both change. The preview and every export of "
@@ -33,7 +33,7 @@ VERSIONS = [
          "the version it is running (tools/make-share.js --stdout, which needs Node — pm2 brings it), to hand to "
          "anyone who wants to work offline. Without Node it sends the copy kept in the repo.",
      ]},
-    {"v": "7.5", "date": "17 December 2026", "title": "Sizes in pixels, the title and text blocks moved on their own, saving back to the file",
+    {"v": "7.5", "date": "19 December 2026", "title": "Sizes in pixels, the title and text blocks moved on their own, saving back to the file",
      "notes": [
          "Video: dragging the title or a text block on the preview moves it alone — it used to move the lyrics. "
          "The lyrics move only when neither is under the pointer.",
